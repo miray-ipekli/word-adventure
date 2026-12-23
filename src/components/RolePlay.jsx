@@ -3,6 +3,7 @@ import { islandContent, topicById } from '../data/topics.js'
 import { caps, listen, matchSentence, MIC_ERRORS, speakThen } from '../lib/speech.js'
 import { play } from '../lib/sound.js'
 import { useT } from '../lib/i18n.js'
+import Glossed from './Glossed.jsx'
 import { SentenceBuilder, SpeakerButton } from './Questions.jsx'
 
 const PASS = 70
@@ -89,15 +90,17 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit }) 
       </header>
 
       <main className="session-stage">
-        <p className="scene-note">{roleplay.scene}</p>
+        <p className="scene-note">
+          <Glossed text={roleplay.scene} />
+        </p>
 
         <div className="chat">
           {log.map((l, i) => (
             <p key={i} className={`bubble bubble-${l[0]}`}>
-              {l[1]}
+              <Glossed text={l[1]} />
             </p>
           ))}
-          {line && !yourTurn && <p className="bubble bubble-npc is-speaking">{line[1]}</p>}
+          {line && !yourTurn && <p className="bubble bubble-npc is-speaking"><Glossed text={line[1]} /></p>}
         </div>
 
         {line && yourTurn && (
@@ -107,11 +110,7 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit }) 
               {voice ? (
                 <>
                   <p className="studio-sentence">
-                    {line[1].split(/\s+/).map((w, i) => (
-                      <span key={i} className={result ? (result.hits[i] ? 'hit' : 'miss') : ''}>
-                        {w}{' '}
-                      </span>
-                    ))}
+                    <Glossed text={line[1]} hits={result?.hits} />
                   </p>
                   <p className="muted">{line[2]}</p>
                   <div className="listen-prompt">
@@ -168,7 +167,7 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit }) 
                   {built !== null && (
                     <>
                       <p className={built ? 'success-note' : 'error-note'}>
-                        {built ? t('Well said!') : t('Almost. Your line is:')} <strong>{line[1]}</strong> <SpeakerButton text={line[1]} />
+                        {built ? t('Well said!') : t('Almost. Your line is:')} <strong><Glossed text={line[1]} /></strong> <SpeakerButton text={line[1]} />
                       </p>
                       <button type="button" className="btn btn-primary" onClick={moveOn} autoFocus>
                         {t('Continue')}

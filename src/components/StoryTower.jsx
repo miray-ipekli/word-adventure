@@ -4,18 +4,8 @@ import { activeWords } from '../lib/srs.js'
 import { caps, speak, speakLines } from '../lib/speech.js'
 import { play } from '../lib/sound.js'
 import { useT } from '../lib/i18n.js'
+import Glossed from './Glossed.jsx'
 import { SentenceBuilder, SpeakerButton } from './Questions.jsx'
-
-// Highlights the island's words and phrases inside a line of the story.
-function Highlighted({ text, terms }) {
-  const parts = useMemo(() => {
-    if (!terms.length) return [text]
-    const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length)
-    return text.split(new RegExp(`\\b(${escaped.join('|')})\\b`, 'i'))
-  }, [text, terms])
-  const set = new Set(terms.map((t) => t.toLowerCase()))
-  return parts.map((p, i) => (set.has(p.toLowerCase()) ? <mark key={i}>{p}</mark> : <span key={i}>{p}</span>))
-}
 
 // "Waiter: Hello!" is shown with the speaker's name, but only the words are read aloud.
 const spoken = (line) => line.replace(/^[A-Z][\w ]{0,20}:\s*/, '')
@@ -79,7 +69,10 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
         {phase === 'read' && (
           <div className="panel sticker story">
             <span className="q-kicker">{t('Read and listen')}</span>
-            <h2 className="title-lg">{story.title}</h2>
+            <h2 className="title-lg">
+              <Glossed text={story.title} />
+            </h2>
+            <p className="muted gloss-hint">{t('Point at a word or tap it to see its Turkish.')}</p>
             {caps.tts && (
               <button type="button" className="btn" onClick={listenAll}>
                 {reading >= 0 ? `⏹ ${t('Stop')}` : `▶ ${t('Listen to the story')}`}
@@ -92,7 +85,7 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
                     🔊
                   </button>
                   <span>
-                    <Highlighted text={line} terms={terms} />
+                    <Glossed text={line} marked={terms} />
                   </span>
                 </p>
               ))}
@@ -114,14 +107,16 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
           <div className="panel sticker q-panel">
             <div className="q-card">
               <span className="q-kicker">{t('Question {n} of {total}', { n: q + 1, total: story.questions.length })}</span>
-              <h2 className="title-md">{story.questions[q][0]}</h2>
+              <h2 className="title-md">
+                <Glossed text={story.questions[q][0]} />
+              </h2>
               <div className="options options-1">
                 {story.questions[q][1].map((opt, i) => {
                   const state = picked === null ? '' : i === story.questions[q][2] ? 'is-right' : i === picked ? 'is-wrong' : 'is-dim'
                   return (
                     <button key={i} type="button" className={`option ${state}`} disabled={picked !== null} onClick={() => answer(i)}>
                       <span className="option-key">{i + 1}</span>
-                      {opt}
+                      <Glossed text={opt} tap={false} />
                     </button>
                   )
                 })}
@@ -151,7 +146,9 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
               {built !== null && (
                 <>
                   <p className={built ? 'success-note' : 'error-note'}>
-                    {built ? t('Perfect sentence!') : t('Almost. The sentence is:')} <strong>{story.build[b]}</strong>{' '}
+                    {built ? t('Perfect sentence!') : t('Almost. The sentence is:')} <strong>
+                      <Glossed text={story.build[b]} />
+                    </strong>{' '}
                     <SpeakerButton text={story.build[b]} />
                   </p>
                   <button type="button" className="btn btn-primary" onClick={nextBuild} autoFocus>

@@ -16,9 +16,10 @@ import { withTimeout } from './lib/timeout.js'
 import { browserLang, LangRoot, langOf, withLang } from './lib/i18n.js'
 import { applyAnswer, buildSession, discoverCard, focusCard, isStarred } from './lib/srs.js'
 import { buildExam, islandKey, islandSessionOptions, legacyOpenCount } from './lib/islands.js'
+import { familyCards, newWins, recordWins } from './lib/family.js'
 import { finishGame } from './lib/games.js'
 import { caps } from './lib/speech.js'
-import { setSoundEnabled } from './lib/sound.js'
+import { play, setSoundEnabled } from './lib/sound.js'
 import { playMusic, setMusicEnabled, trackFor } from './lib/music.js'
 import ProfilePicker from './components/ProfilePicker.jsx'
 import Onboarding from './components/Onboarding.jsx'
@@ -171,6 +172,21 @@ export default function App() {
     clearTimeout(timer.current)
     timer.current = setTimeout(flush, SAVE_DELAY)
   }
+  // ---- The family's weekly goal ----
+  // Judged only with everyone's cards from the cloud at hand; this explorer alone is not the family.
+  const [familyWon, setFamilyWon] = useState(false)
+  const familyKnown = listStatus === 'ok' && !!profile && explorers.some((e) => e.id === profile.id)
+  useEffect(() => {
+    if (screen !== 'map' || !familyKnown) return
+    const { add, celebrate } = newWins(profile, familyCards(explorers, profile))
+    if (!add.length) return
+    updateProfile((p) => recordWins(p, add))
+    if (celebrate.length) {
+      setFamilyWon(true)
+      play('fanfare')
+    }
+  }, [screen, familyKnown, explorers, profile])
+
   const setCard = (wordId, fn) => updateProfile((p) => ({ ...p, cards: { ...p.cards, [wordId]: fn(p.cards[wordId]) } }))
   const changeSettings = (changes) => updateProfile((p) => ({ ...p, ...changes, settingsAt: Date.now() }))
 
@@ -462,6 +478,9 @@ export default function App() {
           sound={soundToggle}
           music={musicToggle}
           sync={sync}
+          family={familyCards(explorers, profile)}
+          familyWon={familyWon}
+          onFamilySeen={() => setFamilyWon(false)}
           onIsland={openIsland}
           onReview={() => startRun({ mode: 'review' })}
           onTricky={() => startRun({ mode: 'tricky' })}

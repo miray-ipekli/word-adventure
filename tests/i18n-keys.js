@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { LEVELS, TOPICS, CUSTOM_TOPIC } from '../src/data/topics.js'
 import { QUESTION_LABEL } from '../src/lib/srs.js'
 import { MIC_ERRORS } from '../src/lib/speech.js'
+import { PIECES } from '../src/lib/family.js'
 import { AVATAR_GROUPS } from '../src/lib/storage.js'
 
 const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]))
@@ -46,6 +47,7 @@ export function dataKeys() {
     ...Object.values(QUESTION_LABEL),
     ...Object.values(MIC_ERRORS),
     ...AVATAR_GROUPS.map((g) => g.name),
+    ...PIECES.map((p) => p.name),
     // texts picked in code (t(cond ? a : b)) or passed as props, translated where they are shown
     'Not quite',
     'Castle exam',

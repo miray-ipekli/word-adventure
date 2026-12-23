@@ -4,6 +4,7 @@ import { activeWords } from '../lib/srs.js'
 import { caps, listen, matchSentence, MIC_ERRORS } from '../lib/speech.js'
 import { play } from '../lib/sound.js'
 import { useT } from '../lib/i18n.js'
+import Glossed from './Glossed.jsx'
 import { SpeakerButton } from './Questions.jsx'
 
 function starsFor(score) {
@@ -107,14 +108,7 @@ export default function SpeakStudio({ profile, actions, onExit }) {
             <div className="q-card">
               <span className="q-kicker">{t('Listen, then say the whole sentence')}</span>
               <p className="studio-sentence">
-                {word.ex.split(/\s+/).map((w, i) => (
-                  <span
-                    key={i}
-                    className={result ? (result.hits[i] ? 'hit' : 'miss') : ''}
-                  >
-                    {w}{' '}
-                  </span>
-                ))}
+                <Glossed text={word.ex} prefer={word} hits={result?.hits} />
               </p>
               <p className="muted">
                 {t('Key word:')} <strong>{word.en}</strong> · {word.tr}

@@ -1,10 +1,11 @@
 // Cloud storage in Firestore.
 //
-// profiles/{id}   name, avatar, level, rank, streak: shown to everyone on the start screen
+// profiles/{id}   name, avatar, level, rank, streak, weekly XP: shown to everyone
 // progress/{key}  everything else. `key` is a SHA-256 of the profile id and its PIN, so only
 //                 someone who knows the PIN can find it. The PIN itself is never stored.
 import { collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc } from 'firebase/firestore'
 import { db } from './firebase.js'
+import { familyFields } from './family.js'
 import { mergeProgress, publicFields } from './progress.js'
 import { withTimeout } from './timeout.js'
 
@@ -12,6 +13,19 @@ export async function keyFor(profileId, pin) {
   const bytes = new TextEncoder().encode(`${profileId}:${pin}:word-adventure`)
   const hash = await crypto.subtle.digest('SHA-256', bytes)
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// Writes the public card. Until the security rules that allow the family fields are published, the
+// cloud refuses them; then the card is saved without them, so nobody's progress stops saving.
+async function savePublic(progress, extra) {
+  const ref = doc(db, 'profiles', progress.id)
+  const card = { ...publicFields(progress), ...extra }
+  try {
+    await setDoc(ref, { ...card, ...familyFields(progress) })
+  } catch (e) {
+    if (e?.code !== 'permission-denied') throw e
+    await setDoc(ref, card)
+  }
 }
 
 export function newProfileId() {
@@ -56,7 +70,7 @@ export async function saveProgress(key, local, { allowCreate = false } = {}) {
     tx.set(ref, { profileId: local.id, data: result, updatedAt: Date.now() })
     return result
   })
-  await setDoc(doc(db, 'profiles', local.id), publicFields(merged))
+  await savePublic(merged)
   return merged
 }
 
@@ -72,6 +86,6 @@ export async function changePin(progress, oldKey, newPin) {
 }
 
 export async function deleteProfile(progress, key) {
-  await withTimeout(setDoc(doc(db, 'profiles', progress.id), { ...publicFields(progress), hidden: true }), CLOUD_TIMEOUT)
+  await withTimeout(savePublic(progress, { hidden: true }), CLOUD_TIMEOUT)
   await withTimeout(deleteDoc(doc(db, 'progress', key)), CLOUD_TIMEOUT)
 }

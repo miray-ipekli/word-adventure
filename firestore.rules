@@ -7,14 +7,17 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function validProfile(d) {
-      return d.keys().hasOnly(['name', 'avatar', 'color', 'level', 'rank', 'streak', 'hidden', 'createdAt', 'updatedAt'])
+      return d.keys().hasOnly(['name', 'avatar', 'color', 'level', 'rank', 'streak', 'hidden', 'createdAt', 'updatedAt', 'weeks', 'wins'])
         && d.name is string && d.name.size() > 0 && d.name.size() <= 20
         && d.avatar is string && d.avatar.size() <= 16
         && d.color is string && d.color.size() <= 9
         && d.level in ['beginner', 'intermediate', 'advanced']
         && d.rank is int && d.streak is int
         && d.hidden is bool
-        && d.createdAt is int && d.updatedAt is int;
+        && d.createdAt is int && d.updatedAt is int
+        // the family's weekly goal: XP of the last weeks, and the weeks won so far
+        && (!('weeks' in d) || (d.weeks is map && d.weeks.size() <= 4))
+        && (!('wins' in d) || (d.wins is list && d.wins.size() <= 500));
     }
 
     function validProgress(d) {

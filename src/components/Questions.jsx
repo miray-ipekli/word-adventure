@@ -3,6 +3,7 @@ import { checkTyped, distractors, gapSentence, QUESTION_LABEL } from '../lib/srs
 import { caps, listen, matchWord, MIC_ERRORS, speak } from '../lib/speech.js'
 import { play } from '../lib/sound.js'
 import { useT } from '../lib/i18n.js'
+import Glossed from './Glossed.jsx'
 
 export function SpeakerButton({ text, slow, big, label = 'Listen' }) {
   const t = useT()
@@ -26,17 +27,9 @@ function shuffle(list) {
 // Shows the example sentence with the target word highlighted.
 export function Example({ word }) {
   if (!word.ex) return null
-  const escaped = word.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const parts = word.ex.split(new RegExp(`(\\b${escaped}\\b)`, 'i'))
   return (
     <p className="example">
-      {parts.map((p, i) =>
-        p.toLowerCase() === word.en.toLowerCase() ? (
-          <mark key={i}>{p}</mark>
-        ) : (
-          <span key={i}>{p}</span>
-        ),
-      )}
+      <Glossed text={word.ex} prefer={word} marked={[word.en]} />
     </p>
   )
 }
@@ -172,7 +165,9 @@ function ChoiceQuestion({ word, type, profile, locked, onResult }) {
         )}
         {type === 'gap' && (
           <>
-            <p className="gap-sentence">{gap ?? word.ex}</p>
+            <p className="gap-sentence">
+              <Glossed text={gap ?? word.ex} />
+            </p>
             <p className="muted">{t('Hint: {tr}', { tr: word.tr })}</p>
           </>
         )}
@@ -301,7 +296,7 @@ export function SentenceBuilder({ sentence, locked, onResult }) {
             disabled={done || placed.some((p) => p.i === tile.i)}
             onClick={() => add(tile)}
           >
-            {tile.t}
+            <Glossed text={tile.t} tap={false} />
           </button>
         ))}
       </div>

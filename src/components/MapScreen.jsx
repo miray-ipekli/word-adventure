@@ -7,6 +7,7 @@ import { play } from '../lib/sound.js'
 import { langOf, useT } from '../lib/i18n.js'
 import { Avatar, LangSwitch } from './Pickers.jsx'
 import IslandMap from './IslandMap.jsx'
+import FamilyQuest from './FamilyQuest.jsx'
 import Modal from './Modal.jsx'
 import Companion, { PipProgress, usePip } from './Companion.jsx'
 import { mascotStage, strongCount } from '../lib/mascot.js'
@@ -91,7 +92,7 @@ function formatWait(ms, t) {
 }
 
 export default function MapScreen(props) {
-  const { profile, sound, music, sync, onStarred, onIsland, onReview, onTricky, onDive, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
+  const { profile, sound, music, sync, family, familyWon, onFamilySeen, onStarred, onIsland, onReview, onTricky, onDive, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
   const t = useT()
   const [chestOpen, setChestOpen] = useState(false)
 
@@ -167,6 +168,8 @@ export default function MapScreen(props) {
               {due ? t.plural(due, 'Review {n} word', 'Review {n} words') : t('Nothing to review')}
             </button>
           </article>
+
+          <FamilyQuest cards={family} won={familyWon} onWonSeen={onFamilySeen} />
 
           <article className="quest sticker quest-dive">
             <div className="quest-head">

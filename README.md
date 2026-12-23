@@ -52,6 +52,18 @@ Tarayıcı testleri: `npm run e2e`. Oyunu bu bilgisayardaki Chrome'da gerçekten
 XP ya da oynanmayan günler Pip'i etkilemez. Çizim `src/components/Parrot.jsx`, tepkiler `Companion.jsx`; doğru cevapta
 uçan altınlar `src/lib/juice.js` içinde. Kombo kutlamaları 3, 5 ve 10 doğru üst üste gelince çıkar.
 
+## Aile görevi
+
+Başlangıç ekranındaki herkes haftalık bir çubuğu birlikte doldurur: o hafta oynayan kişi başına 150 XP, hafta pazartesi başlar.
+Kazanılan her hafta ortak koleksiyona bir parça ekler. Kurallar `src/lib/family.js`, kart `FamilyQuest.jsx`. Haftalık XP ve kazanılan
+haftalar herkese açık profil kartında (`weeks`, `wins`) paylaşılır; bunun için `firestore.rules` konsolda yayınlanmış olmalı.
+Yayınlanmadıysa oyun kaydetmeye devam eder ama aile çubuğunda başkalarının XP'si görünmez.
+
+## Kelime anlamları
+
+Hikâye, rol yapma ve örnek cümlelerde her kelimenin üzerine gelince ya da dokununca Türkçesi çıkar (`Glossed.jsx`, `src/lib/gloss.js`).
+Oyunun kendi kelimeleri dışındaki anlamlar `src/data/glossary.js` dosyasında. Yeni metin eklersen eksik kelimeleri test söyler.
+
 ## Mini oyunlar
 
 `src/lib/games.js` ortak kuralları tutar: sadece keşfedilmiş kelimeler çıkar, cevaplar kelimelerin kutusunu değiştirmez,
