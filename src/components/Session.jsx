@@ -9,6 +9,8 @@ import Companion, { PipProgress, usePip } from './Companion.jsx'
 import Parrot from './Parrot.jsx'
 import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
 import { centerOf, flyCoins } from '../lib/juice.js'
+import { tierOf } from '../lib/album.js'
+import WordPicture from './WordPicture.jsx'
 import { playMusic, playStinger } from '../lib/music.js'
 import { useT } from '../lib/i18n.js'
 
@@ -291,6 +293,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
       {feedback && (
         <div className={`feedback ${feedback.correct ? 'is-right' : 'is-wrong'}`} role="status">
           <div className="feedback-inner">
+            <WordPicture word={word} tier={tierOf(profile.cards[word.id])} />
             <div className="feedback-text">
               <strong className="feedback-title">{feedback.title}</strong>
               {feedback.note && <span>{feedback.note}</span>}

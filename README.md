@@ -64,6 +64,14 @@ Yayınlanmadıysa oyun kaydetmeye devam eder ama aile çubuğunda başkalarını
 Hikâye, rol yapma ve örnek cümlelerde her kelimenin üzerine gelince ya da dokununca Türkçesi çıkar (`Glossed.jsx`, `src/lib/gloss.js`).
 Oyunun kendi kelimeleri dışındaki anlamlar `src/data/glossary.js` dosyasında. Yeni metin eklersen eksik kelimeleri test söyler.
 
+## Kelime resimleri ve kart albümü
+
+Her kelimenin resmi `src/data/pictures.js` dosyasında bir emoji olarak seçilir ve `public/words/` içindeki 3D çizimle gösterilir
+(Microsoft Fluent Emoji, MIT lisansı). Listeyi değiştirince `scripts/word-pictures.mjs` gereken çizimleri kopyalar; eksik çizimi test söyler.
+Resim, kelime keşfedilirken ve cevaptan sonra görünür; soruda görünmez, çünkü cevabı ele verir.
+Albüm (`Album.jsx`, `src/lib/album.js`) ayrıca bir şey kaydetmez: kartın rengi kelimenin kutusundan gelir (keşfedildi bronz, kutu 5 gümüş,
+kutu 6 altın). Yanlış cevap kutuyu düşürdüğü için kart da bir alt renge inebilir.
+
 ## Mini oyunlar
 
 `src/lib/games.js` ortak kuralları tutar: sadece keşfedilmiş kelimeler çıkar, cevaplar kelimelerin kutusunu değiştirmez,

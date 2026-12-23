@@ -397,6 +397,22 @@ export default {
 
   'Point at a word or tap it to see its Turkish.': "Türkçesini görmek için kelimenin üzerine gel ya da kelimeye dokun.",
 
+  // ---- Card album ----
+  'Card album': 'Kart albümü',
+  'Album pages': 'Albüm sayfaları',
+  '{found} of {total} cards found': '{total} karttan {found} tanesi bulundu',
+  '{n} gold': '{n} altın',
+  'Discover a word to get its card. Remember it on more days and it turns silver, then gold.':
+    'Kelimeyi keşfedince kartını alırsın. Farklı günlerde hatırladıkça kart önce gümüş, sonra altın olur.',
+  'Card not found yet': 'Bu kart henüz bulunmadı',
+  'Bronze card': 'Bronz kart',
+  'Silver card': 'Gümüş kart',
+  'Gold card': 'Altın kart',
+  '{n} more right answer for silver': 'Gümüş için {n} doğru cevap daha',
+  '{n} more right answers for silver': 'Gümüş için {n} doğru cevap daha',
+  '{n} more right answer for gold': 'Altın için {n} doğru cevap daha',
+  '{n} more right answers for gold': 'Altın için {n} doğru cevap daha',
+
   // ---- Family quest ----
   'Family quest': 'Aile görevi',
   'Goal reached! A new goal starts on Monday.': 'Hedef tamam! Yeni hedef pazartesi başlıyor.',

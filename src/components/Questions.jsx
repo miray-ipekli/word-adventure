@@ -4,6 +4,7 @@ import { caps, listen, matchWord, MIC_ERRORS, speak } from '../lib/speech.js'
 import { play } from '../lib/sound.js'
 import { useT } from '../lib/i18n.js'
 import Glossed from './Glossed.jsx'
+import WordPicture from './WordPicture.jsx'
 
 export function SpeakerButton({ text, slow, big, label = 'Listen' }) {
   const t = useT()
@@ -63,6 +64,7 @@ export function Discover({ word, starred, onStar, onDone }) {
   return (
     <div className="q-card discover">
       <span className="q-kicker">{t('New word discovered!')}</span>
+      <WordPicture word={word} className="is-discover" />
       <div className="discover-word">
         <h2 className="word-xl">{word.en}</h2>
         <SpeakerButton text={word.en} />

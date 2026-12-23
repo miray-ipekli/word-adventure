@@ -30,6 +30,7 @@ import StoryTower from './components/StoryTower.jsx'
 import RolePlay from './components/RolePlay.jsx'
 import TreasureDive from './components/TreasureDive.jsx'
 import SpeakStudio from './components/SpeakStudio.jsx'
+import Album from './components/Album.jsx'
 import MyWords from './components/MyWords.jsx'
 import Settings from './components/Settings.jsx'
 
@@ -416,6 +417,8 @@ export default function App() {
           onExit={goMap}
         />
       )
+    case 'album':
+      return <Album profile={profile} actions={actions} onExit={goMap} />
     case 'words':
       return (
         <MyWords
@@ -485,6 +488,7 @@ export default function App() {
           onReview={() => startRun({ mode: 'review' })}
           onTricky={() => startRun({ mode: 'tricky' })}
           onDive={() => setScreen('dive')}
+          onAlbum={() => setScreen('album')}
           onSpeak={() => setScreen('speak')}
           onWords={(filter) => {
             setWordsFilter(filter ?? 'all')

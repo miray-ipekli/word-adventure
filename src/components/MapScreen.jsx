@@ -11,6 +11,7 @@ import FamilyQuest from './FamilyQuest.jsx'
 import Modal from './Modal.jsx'
 import Companion, { PipProgress, usePip } from './Companion.jsx'
 import { mascotStage, strongCount } from '../lib/mascot.js'
+import { albumCount, albumPages } from '../lib/album.js'
 import { weekStatus } from '../lib/family.js'
 import { bestOf, canPlay, gameWords, rewardsLeft } from '../lib/games.js'
 
@@ -93,7 +94,7 @@ function formatWait(ms, t) {
 }
 
 export default function MapScreen(props) {
-  const { profile, sound, music, sync, family, familyWon, onFamilySeen, onStarred, onIsland, onReview, onTricky, onDive, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
+  const { profile, sound, music, sync, family, familyWon, onFamilySeen, onStarred, onIsland, onReview, onTricky, onDive, onAlbum, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
   const t = useT()
   const [chestOpen, setChestOpen] = useState(false)
 
@@ -116,6 +117,7 @@ export default function MapScreen(props) {
   }
 
   // The buttons on the map: on phones the quest cards are far below it.
+  const album = albumCount(albumPages(profile))
   const familyWeek = weekStatus(family)
   const showQuest = (selector) => {
     const card = document.querySelector(selector)
@@ -151,6 +153,9 @@ export default function MapScreen(props) {
             >
               <span aria-hidden="true">🤿</span>
               {t('Dive!')}
+            </button>
+            <button type="button" className="map-shortcut is-icon" aria-label={t('Card album')} title={t('Card album')} onClick={onAlbum}>
+              <span aria-hidden="true">🖼️</span>
             </button>
             <button type="button" className="map-shortcut" aria-label={t('Family quest')} onClick={() => showQuest('.quest-family')}>
               <span aria-hidden="true">🏴‍☠️</span>
@@ -285,6 +290,19 @@ export default function MapScreen(props) {
               )}
             </div>
           </article>
+
+          <button type="button" className="quest quest-small quest-album sticker" onClick={onAlbum}>
+            <span className="quest-icon" aria-hidden="true">
+              🖼️
+            </span>
+            <span>
+              <strong>{t('Card album')}</strong>
+              <span className="muted">
+                {t('{found} of {total} cards found', { found: album.found, total: album.total })}
+                {album.gold > 0 && ` · ${t('{n} gold', { n: album.gold })}`}
+              </span>
+            </span>
+          </button>
 
           <div className="quest-row">
             <button type="button" className="quest quest-small sticker" onClick={onSpeak}>
