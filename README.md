@@ -52,6 +52,15 @@ Tarayıcı testleri: `npm run e2e`. Oyunu bu bilgisayardaki Chrome'da gerçekten
 XP ya da oynanmayan günler Pip'i etkilemez. Çizim `src/components/Parrot.jsx`, tepkiler `Companion.jsx`; doğru cevapta
 uçan altınlar `src/lib/juice.js` içinde. Kombo kutlamaları 3, 5 ve 10 doğru üst üste gelince çıkar.
 
+## Mini oyunlar
+
+`src/lib/games.js` ortak kuralları tutar: sadece keşfedilmiş kelimeler çıkar, cevaplar kelimelerin kutusunu değiştirmez,
+günün ilk 3 oyunu XP verir (oyun başına en çok 30), sonrası rekor içindir. Rekor ve günlük sayaç profilin `games` alanında
+saklanır ve cihazlar arasında birleşir.
+
+- Hazine dalışı (`TreasureDive.jsx`, deniz çizimi `DiveSea.jsx`): 60 saniyelik hava, doğru baloncuk 5 m derine indirir,
+  yanlış 3 saniye götürür ve doğrusunu gösterirken süre durur. Bilinemeyen kelime birkaç soru sonra yeniden gelir.
+
 ## Müzik
 
 `public/music/` içindeki parçalar acemusic.ai'de ACE-Step v1.5 XL ile üretildi (bu model ücretsiz ve ticari kullanıma açık):

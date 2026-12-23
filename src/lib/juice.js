@@ -38,7 +38,7 @@ export function flyCoins(from, to, count = 5) {
         { transform: `translate(${mx}px, ${my}px) scale(1)`, opacity: 1, offset: 0.55 },
         { transform: `translate(${end.x}px, ${end.y}px) scale(0.55)`, opacity: 0.9 },
       ],
-      { duration: 620 + i * 55, delay: i * 45, easing: 'cubic-bezier(0.45, 0, 0.7, 1)', fill: 'forwards' },
+      { duration: 620 + i * 55, delay: i * 45, easing: 'cubic-bezier(0.45, 0, 0.7, 1)', fill: 'both' },
     )
     anim.onfinish = () => {
       coin.remove()

@@ -3527,3 +3527,293 @@ body:has(.map-screen) {
   opacity: 0.5;
   filter: grayscale(1);
 }
+
+/* ---------- Treasure dive ---------- */
+
+.map-screen .btn-dive {
+  --rim: #0b6f8f;
+  --glow: rgba(11, 111, 143, 0.7);
+  background: linear-gradient(#4fd3e6, #1796bd);
+  color: #fff;
+}
+
+.map-screen .quest-dive .quest-icon {
+  background: linear-gradient(#d8f7fb, #a5e6f0);
+}
+
+.dive-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+  isolation: isolate;
+  background: #0c2f66;
+}
+
+.dive-sea {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.dive-world {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 300%;
+  background: linear-gradient(#6fe0ea 0, #25a9cf 18%, #1573b0 45%, #0f4482 72%, #0b2a5c 100%);
+  transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.dive-rays {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40%;
+  background: repeating-linear-gradient(105deg, rgba(255, 255, 255, 0.2) 0 40px, transparent 70px 150px, rgba(255, 255, 255, 0.1) 180px 200px, transparent 230px 300px);
+  mask-image: linear-gradient(#000, transparent);
+}
+
+.dive-motes {
+  position: absolute;
+  inset: -200px 0 0;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.35) 2px, transparent 3px) 0 0 / 130px 200px,
+    radial-gradient(circle, rgba(255, 255, 255, 0.2) 4px, transparent 5px) 60px 90px / 190px 200px;
+  animation: dive-motes 9s linear infinite;
+}
+
+.dive-fish,
+.dive-jelly {
+  position: absolute;
+  width: 58px;
+}
+
+.dive-fish {
+  animation: dive-swim 24s linear infinite;
+}
+
+.dive-fish.f1 { top: 21%; }
+.dive-fish.f2 { top: 40%; width: 44px; animation-duration: 18s; animation-delay: -7s; }
+.dive-fish.f3 { top: 56%; width: 72px; animation-duration: 30s; animation-delay: -19s; }
+.dive-fish.f4 { top: 80%; width: 50px; animation-delay: -12s; }
+
+.dive-jelly { animation: dive-float 5s ease-in-out infinite alternate; opacity: 0.8; }
+.dive-jelly.j1 { top: 62%; left: 5%; }
+.dive-jelly.j2 { top: 74%; right: 6%; width: 42px; animation-delay: -2.5s; }
+
+.dive-bed {
+  position: absolute;
+  inset: auto 0 0;
+  height: 130px;
+}
+
+.dive-sand { position: absolute; bottom: 0; width: 100%; height: 80px; }
+.dive-weed { position: absolute; bottom: 30px; width: 70px; }
+.dive-weed.is-left { left: 6%; }
+.dive-weed.is-right { right: 8%; }
+.dive-chest { position: absolute; bottom: 22px; left: calc(50% - 48px); width: 96px; }
+
+.dive-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(820px, 100%);
+  margin: 0 auto;
+}
+
+.dive-air {
+  position: relative;
+  flex: 1;
+  height: 30px;
+  border: var(--line);
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.9);
+  overflow: hidden;
+}
+
+.dive-air span {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#a9eef5, #4cc7dc);
+  transform-origin: 0 50%;
+}
+
+.dive-air b {
+  position: relative;
+  display: block;
+  line-height: 24px;
+  text-align: center;
+  font-family: var(--display);
+}
+
+.dive-air.is-low span {
+  background: linear-gradient(#ffb0a6, var(--coral));
+}
+
+.dive-air.is-low {
+  animation: dive-low 1s ease-in-out infinite;
+}
+
+.dive-depth {
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(6, 30, 66, 0.7);
+  white-space: nowrap;
+}
+
+.dive-card {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.dive-card > .panel {
+  width: min(520px, 100%);
+}
+
+.dive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.dive-play {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(820px, 100%);
+  margin: 0 auto;
+}
+
+/* Pip travels in an air bubble. */
+.diver {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  padding: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95) 0 7%, rgba(255, 255, 255, 0.3) 16%, rgba(150, 228, 245, 0.35) 62%, rgba(255, 255, 255, 0.75) 100%);
+  box-shadow: 0 6px 18px rgba(6, 30, 66, 0.25);
+  animation: dive-float 2.4s ease-in-out infinite alternate;
+}
+
+.end-card .diver {
+  margin: 0 auto;
+}
+
+.dive-ask {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dive-prompt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--paper);
+  text-align: center;
+}
+
+.dive-prompt strong {
+  font-family: var(--display);
+  font-size: clamp(1.4rem, 6vw, 2.2rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.dive-bubbles {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  place-items: center;
+  gap: 14px;
+}
+
+.dive-bubble {
+  display: grid;
+  place-items: center;
+  width: min(100%, 180px);
+  aspect-ratio: 1;
+  padding: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 22%, #fff 0 8%, rgba(255, 255, 255, 0.88) 20%, rgba(214, 246, 252, 0.88) 70%, #fff 100%);
+  box-shadow: 0 10px 24px rgba(6, 30, 66, 0.3);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.2rem;
+  line-height: 1.15;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: dive-rise 0.35s ease-out backwards, dive-float 2.2s ease-in-out 0.35s infinite alternate;
+}
+
+.dive-bubble span {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.dive-bubble.is-long { font-size: 0.95rem; }
+.dive-bubble:nth-child(2) { animation-delay: 0.05s, -0.8s; }
+.dive-bubble:nth-child(3) { animation-delay: 0.1s, -1.5s; }
+.dive-bubble:nth-child(4) { animation-delay: 0.15s, -0.4s; }
+
+.dive-bubble:focus-visible {
+  outline: 4px solid var(--sun);
+  outline-offset: 3px;
+}
+
+.dive-bubble.is-right {
+  background: radial-gradient(circle at 30% 22%, #fff 0 8%, #c9f7d6 30%, #7bd389 100%);
+  border-color: #fff;
+  animation: xp-pop 0.4s ease-out;
+}
+
+.dive-bubble.is-wrong {
+  background: var(--bad-bg);
+  border-color: var(--bad);
+  animation: shake 0.4s;
+}
+
+.dive-bubble.is-dim { opacity: 0.4; animation: none; }
+
+@keyframes dive-low {
+  50% { box-shadow: 0 0 0 5px rgba(255, 107, 94, 0.55); }
+}
+
+@keyframes dive-float {
+  from { transform: translateY(-5px); }
+  to { transform: translateY(6px); }
+}
+
+@keyframes dive-rise {
+  from { opacity: 0; transform: translateY(70px) scale(0.6); }
+}
+
+@keyframes dive-motes {
+  from { transform: translateY(200px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes dive-swim {
+  from { transform: translateX(105vw); }
+  to { transform: translateX(-90px); }
+}
+
+@media (max-width: 620px) {
+  .dive-bubbles { grid-template-columns: 1fr 1fr; }
+  .diver { width: 84px; height: 84px; padding: 11px; }
+  .dive-play { gap: 10px; }
+}

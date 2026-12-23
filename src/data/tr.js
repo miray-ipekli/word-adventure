@@ -395,6 +395,30 @@ export default {
   Serious: 'Ciddi',
   Intense: 'Yoğun',
 
+  // ---- Treasure dive ----
+  'Treasure dive': 'Hazine dalışı',
+  'Dive!': 'Dal!',
+  'Not enough words yet': 'Henüz yeterli kelime yok',
+  'Discover a few words on an island, then dive for treasure with them.': 'Önce bir adada birkaç kelime keşfet, sonra onlarla hazineye dal.',
+  '{n} more dive gives XP today.': 'Bugün {n} dalış daha XP kazandırır.',
+  '{n} more dives give XP today.': 'Bugün {n} dalış daha XP kazandırır.',
+  "Today's XP dives are done. Now dive for your record!": "Bugünün XP'li dalışları bitti. Şimdi rekorun için dal!",
+  'Your record: {n}': 'Rekorun: {n}',
+  'Dive with {name}! Tap the bubble that matches the word at the top. Right answers take you deeper, wrong ones cost a little air.':
+    '{name} ile dal! Yukarıdaki kelimenin karşılığı olan baloncuğa dokun. Doğru cevaplar seni derine indirir, yanlışlar biraz hava kaybettirir.',
+  'Leave the dive': 'Dalıştan çık',
+  '{n} seconds of air left': '{n} saniyelik hava kaldı',
+  '{n} treasure': '{n} hazine',
+  'Find the Turkish': 'Türkçesini bul',
+  'Find the English': 'İngilizcesini bul',
+  'New record!': 'Yeni rekor!',
+  'Back on the surface!': 'Yüzeye döndük!',
+  'A short dive this time': 'Bu sefer kısa bir dalış oldu',
+  Treasure: 'Hazine',
+  Depth: 'Derinlik',
+  'Worth another look:': 'Bir daha bakmaya değer:',
+  'Dive again': 'Tekrar dal',
+
   // ---- Pip the parrot and game feel ----
   Egg: 'Yumurta',
   Chick: 'Yavru',

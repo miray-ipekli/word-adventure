@@ -8,6 +8,7 @@
 // - settings (name, level, islands...) carry one `settingsAt`; the newer set wins
 // - island records (story read, exam passed...) only move forward, so the later time wins
 // - stars carry the time they were set or removed; the newer change wins
+// - mini games keep the best score, and today's rewarded games per device
 
 export const SETTINGS = ['name', 'avatar', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang']
 
@@ -103,6 +104,19 @@ export function publicFields(p, now = Date.now()) {
   }
 }
 
+function mergeGames(a = {}, b = {}) {
+  const games = { ...a }
+  for (const [id, game] of Object.entries(b)) {
+    const plays = { ...games[id]?.plays }
+    for (const [device, p] of Object.entries(game.plays ?? {})) {
+      const mine = plays[device]
+      if (!mine || p.day > mine.day || (p.day === mine.day && p.n > mine.n)) plays[device] = p
+    }
+    games[id] = { best: Math.max(games[id]?.best ?? 0, game.best ?? 0), plays }
+  }
+  return games
+}
+
 export function mergeProgress(a, b) {
   if (!a) return b
   if (!b) return a
@@ -174,6 +188,7 @@ export function mergeProgress(a, b) {
     createdAt: Math.min(a.createdAt ?? Infinity, b.createdAt ?? Infinity),
   }
   for (const k of SETTINGS) merged[k] = settingsFrom[k]
+  if (a.games || b.games) merged.games = mergeGames(a.games, b.games)
   // Firestore refuses undefined values, so leave the field out until it is known.
   if (openIslands) merged.openIslands = openIslands
   else delete merged.openIslands

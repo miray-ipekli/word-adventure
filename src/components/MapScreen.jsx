@@ -10,6 +10,7 @@ import IslandMap from './IslandMap.jsx'
 import Modal from './Modal.jsx'
 import Companion, { PipProgress, usePip } from './Companion.jsx'
 import { mascotStage, strongCount } from '../lib/mascot.js'
+import { bestOf, canPlay, gameWords, rewardsLeft } from '../lib/games.js'
 
 function GoalRing({ value, goal }) {
   const pct = Math.min(1, value / goal)
@@ -90,7 +91,7 @@ function formatWait(ms, t) {
 }
 
 export default function MapScreen(props) {
-  const { profile, sound, music, sync, onStarred, onIsland, onReview, onTricky, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
+  const { profile, sound, music, sync, onStarred, onIsland, onReview, onTricky, onDive, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
   const t = useT()
   const [chestOpen, setChestOpen] = useState(false)
 
@@ -100,6 +101,9 @@ export default function MapScreen(props) {
   const nextDue = nextDueAt(profile)
   const chest = chestProgress(profile)
   const upcoming = nextLevel(profile.level)
+  const canDive = canPlay(gameWords(profile))
+  const divesLeft = rewardsLeft(profile)
+  const diveBest = bestOf(profile, 'dive')
   const stage = mascotStage(strongCount(profile))
   const [pip, pipReact] = usePip()
   // Tapping Pip on the map: a hop and a tip.
@@ -161,6 +165,28 @@ export default function MapScreen(props) {
             </div>
             <button type="button" className="btn btn-primary btn-block" disabled={!due} onClick={onReview}>
               {due ? t.plural(due, 'Review {n} word', 'Review {n} words') : t('Nothing to review')}
+            </button>
+          </article>
+
+          <article className="quest sticker quest-dive">
+            <div className="quest-head">
+              <span className="quest-icon" aria-hidden="true">
+                🤿
+              </span>
+              <div>
+                <h3>{t('Treasure dive')}</h3>
+                <p className="muted">
+                  {!canDive
+                    ? t('Discover a few words on an island, then dive for treasure with them.')
+                    : divesLeft
+                      ? t.plural(divesLeft, '{n} more dive gives XP today.', '{n} more dives give XP today.')
+                      : t("Today's XP dives are done. Now dive for your record!")}
+                  {diveBest > 0 && ` ${t('Your record: {n}', { n: diveBest })}`}
+                </p>
+              </div>
+            </div>
+            <button type="button" className="btn btn-dive btn-block" disabled={!canDive} onClick={onDive}>
+              {canDive ? t('Dive!') : t('Not enough words yet')}
             </button>
           </article>
 

@@ -16,6 +16,7 @@ import { withTimeout } from './lib/timeout.js'
 import { browserLang, LangRoot, langOf, withLang } from './lib/i18n.js'
 import { applyAnswer, buildSession, discoverCard, focusCard, isStarred } from './lib/srs.js'
 import { buildExam, islandKey, islandSessionOptions, legacyOpenCount } from './lib/islands.js'
+import { finishGame } from './lib/games.js'
 import { caps } from './lib/speech.js'
 import { setSoundEnabled } from './lib/sound.js'
 import { playMusic, setMusicEnabled, trackFor } from './lib/music.js'
@@ -26,6 +27,7 @@ import Session from './components/Session.jsx'
 import IslandScreen from './components/IslandScreen.jsx'
 import StoryTower from './components/StoryTower.jsx'
 import RolePlay from './components/RolePlay.jsx'
+import TreasureDive from './components/TreasureDive.jsx'
 import SpeakStudio from './components/SpeakStudio.jsx'
 import MyWords from './components/MyWords.jsx'
 import Settings from './components/Settings.jsx'
@@ -389,6 +391,15 @@ export default function App() {
       )
     case 'speak':
       return <SpeakStudio profile={profile} actions={actions} onExit={goMap} />
+    case 'dive':
+      return (
+        <TreasureDive
+          profile={profile}
+          soundOn={prefs.sound}
+          onFinish={(result) => updateProfile((p) => finishGame(p, 'dive', result, prefs.deviceId))}
+          onExit={goMap}
+        />
+      )
     case 'words':
       return (
         <MyWords
@@ -454,6 +465,7 @@ export default function App() {
           onIsland={openIsland}
           onReview={() => startRun({ mode: 'review' })}
           onTricky={() => startRun({ mode: 'tricky' })}
+          onDive={() => setScreen('dive')}
           onSpeak={() => setScreen('speak')}
           onWords={(filter) => {
             setWordsFilter(filter ?? 'all')
