@@ -43,6 +43,15 @@ Profiller ve ilerleme Firebase Firestore'da (proje: `word-adventure-game`, konum
 
 Testler: `npm test`
 
+Tarayıcı testleri: `npm run e2e`. Oyunu bu bilgisayardaki Chrome'da gerçekten oynar ve ekran görüntülerini
+`e2e/screenshots/` klasörüne kaydeder. Firestore'a giden her istek engellenir, yani canlı veritabanına hiçbir şey yazılmaz.
+
+## Pip (papağan maskot)
+
+`src/lib/mascot.js`: Pip, güçlü kelime sayısıyla büyür: yumurta (0) → yavru (3) → genç papağan (25) → kaptan (75).
+XP ya da oynanmayan günler Pip'i etkilemez. Çizim `src/components/Parrot.jsx`, tepkiler `Companion.jsx`; doğru cevapta
+uçan altınlar `src/lib/juice.js` içinde. Kombo kutlamaları 3, 5 ve 10 doğru üst üste gelince çıkar.
+
 ## Yayına alma
 
 `npm run build` komutu `dist/` klasörünü üretir. Bu klasör GitHub Pages gibi herhangi bir statik barındırma servisine yüklenebilir.

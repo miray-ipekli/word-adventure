@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { topicById } from '../data/topics.js'
 import { isStarred, wordIndex } from '../lib/srs.js'
 import { passMark } from '../lib/islands.js'
 import { play } from '../lib/sound.js'
 import { Discover, Example, Question, SpeakerButton, StarButton } from './Questions.jsx'
 import Confetti from './Confetti.jsx'
+import Companion, { PipProgress, usePip } from './Companion.jsx'
+import Parrot from './Parrot.jsx'
+import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
+import { centerOf, flyCoins } from '../lib/juice.js'
 import { useT } from '../lib/i18n.js'
 
 const PRAISE = ['Great!', 'Nice one!', 'Excellent!', 'You got it!', 'Brilliant!', 'Perfect!']
@@ -23,19 +27,27 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
   const [combo, setCombo] = useState(0)
   const [tally, setTally] = useState({ xp: 0, right: 0, wrong: 0, words: {} })
   const [retries, setRetries] = useState({})
+  const t = useT()
+  // Pip's stage when the session started, to celebrate if Pip grows during it.
+  const [startStage] = useState(() => mascotStage(strongCount(profile)).index)
+  const [pip, pipReact] = usePip(t("Ahoy! Let's collect some words."))
+  const [burst, setBurst] = useState(null)
+  const xpRef = useRef(null)
+  const panelRef = useRef(null)
+  const tapAt = useRef(null)
 
   const step = steps[at]
   const word = step ? index.get(step.wordId) : null
   const finished = at >= steps.length
   const exam = mode === 'exam'
-  const t = useT()
+  const stage = mascotStage(strongCount(profile))
   const title = t({ island: topicById(topicId)?.name, exam: 'Castle exam', tricky: 'Tricky words', starred: 'Starred words' }[mode] ?? 'Daily review')
   const score = tally.right + tally.wrong ? tally.right / (tally.right + tally.wrong) : 0
   const passed = exam && score >= passMark(profile.level)
 
   useEffect(() => {
     if (!finished || !steps.length) return
-    play(exam && !passed ? 'wrong' : 'fanfare')
+    play(exam && !passed ? 'wrong' : stage.index > startStage ? 'grow' : 'fanfare')
     if (exam) onExamDone(passed)
     // Runs once, when the last step is answered.
   }, [finished])
@@ -53,6 +65,8 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
   const onDiscover = (known) => {
     actions.discover(word.id, known)
     gain(5)
+    flyCoins(tapAt.current ?? centerOf(panelRef.current), xpRef.current, 3)
+    pipReact('happy')
     if (known) {
       // Remove the follow-up "meaning" quiz: a known word is checked tomorrow instead.
       setSteps((s) => s.filter((x, i) => i <= at || x.wordId !== word.id))
@@ -73,8 +87,20 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
     if (correct) {
       play('correct')
       gain((kind === 'speak' ? 15 : 10) + (newCombo >= 3 ? 5 : 0))
+      flyCoins(tapAt.current ?? centerOf(panelRef.current), xpRef.current, newCombo >= 3 ? 7 : 5)
+      const tier = comboMilestone(newCombo)
+      if (tier) {
+        setBurst({ tier, combo: newCombo, n: (burst?.n ?? 0) + 1 })
+        setTimeout(() => play(`combo${tier}`), 180)
+        setTimeout(() => play('chirp'), 520)
+        pipReact('cheer')
+      } else {
+        pipReact('happy')
+      }
     } else {
       play('wrong')
+      const lines = encourage(t)
+      pipReact('oops', lines[Math.floor(Math.random() * lines.length)])
       const used = retries[word.id] ?? 0
       if (!exam && used < MAX_RETRIES) {
         setRetries((r) => ({ ...r, [word.id]: used + 1 }))
@@ -114,6 +140,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
   if (finished) {
     const total = tally.right + tally.wrong
     const accuracy = total ? Math.round((tally.right / total) * 100) : 100
+    const grew = stage.index > startStage
     const missed = Object.entries(tally.words)
       .filter(([, ok]) => ok === false)
       .map(([id]) => index.get(id))
@@ -121,9 +148,16 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
       <div className="screen sea-screen">
         {(!exam || passed) && <Confetti />}
         <div className="panel sticker end-card">
-          <div className="big-icon" aria-hidden="true">
-            {exam ? (passed ? '🏰' : '🛡️') : '🏆'}
-          </div>
+          {grew ? (
+            <div className="pip-grew">
+              <Parrot stage={stage.id} mood="grow" className="pip-hero" label={t('{name} the parrot', { name: MASCOT_NAME })} />
+              <p className="pip-grew-title">{grownLine(t, stage.id)}</p>
+            </div>
+          ) : (
+            <div className="big-icon" aria-hidden="true">
+              {exam ? (passed ? '🏰' : '🛡️') : '🏆'}
+            </div>
+          )}
           <h2 className="title-lg">
             {!exam
               ? t('Adventure complete!')
@@ -155,6 +189,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
               <span>{t('Words')}</span>
             </div>
           </div>
+          <PipProgress stage={stage} />
           {missed.length > 0 && (
             <div className="missed">
               <p>
@@ -197,9 +232,30 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
         <span className={`combo ${combo >= 3 ? 'is-hot' : ''}`} aria-live="polite">
           {combo >= 2 ? t('{n}× combo', { n: combo }) : title}
         </span>
+        <span className="session-xp" ref={xpRef} aria-label={t('{n} XP this round', { n: tally.xp })}>
+          <span className="coin" aria-hidden="true" />
+          <span className="tabular">{tally.xp}</span>
+        </span>
       </header>
 
-      <main className="session-stage">
+      <main
+        className="session-stage"
+        onPointerDown={(e) => {
+          tapAt.current = { x: e.clientX, y: e.clientY }
+        }}
+        onKeyDown={() => {
+          tapAt.current = null
+        }}
+      >
+        {burst && (
+          <div className={`combo-burst tier-${burst.tier}`} key={burst.n} aria-hidden="true">
+            <strong>{[t('Hot streak!'), t('Unstoppable!'), t('Legendary!')][burst.tier - 1]}</strong>
+            <span>{t('{n} in a row', { n: burst.combo })}</span>
+          </div>
+        )}
+        {burst?.tier === 3 && <Confetti key={`c-${burst.n}`} />}
+        <div className="stage-card" ref={panelRef}>
+        <Companion stage={stage.id} pip={pip} className="pip-perch" />
         <div className="panel sticker q-panel" key={`${at}-${step.type}`}>
           {step.retry && <span className="retry-tag">{t('Second chance')}</span>}
           {step.practice && <span className="retry-tag">{step.starred ? t('★ Starred · practice') : t('Practice')}</span>}
@@ -220,6 +276,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
               onSwitchType={switchType}
             />
           )}
+        </div>
         </div>
       </main>
 
@@ -243,4 +300,15 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
       )}
     </div>
   )
+}
+
+// What Pip says after a miss: no blame, the word simply comes back.
+const encourage = (t) => [t("Almost! We'll meet this word again."), t('Mistakes help you remember.'), t('No worries, the next one is yours!')]
+
+function grownLine(t, stage) {
+  return {
+    chick: t('{name} hatched!', { name: MASCOT_NAME }),
+    young: t('{name} is a young parrot now!', { name: MASCOT_NAME }),
+    captain: t('{name} became a captain!', { name: MASCOT_NAME }),
+  }[stage]
 }

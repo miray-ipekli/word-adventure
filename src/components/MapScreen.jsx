@@ -8,6 +8,8 @@ import { langOf, useT } from '../lib/i18n.js'
 import { Avatar, LangSwitch } from './Pickers.jsx'
 import IslandMap from './IslandMap.jsx'
 import Modal from './Modal.jsx'
+import Companion, { PipProgress, usePip } from './Companion.jsx'
+import { mascotStage, strongCount } from '../lib/mascot.js'
 
 function GoalRing({ value, goal }) {
   const pct = Math.min(1, value / goal)
@@ -89,6 +91,14 @@ export default function MapScreen(props) {
   const nextDue = nextDueAt(profile)
   const chest = chestProgress(profile)
   const upcoming = nextLevel(profile.level)
+  const stage = mascotStage(strongCount(profile))
+  const [pip, pipReact] = usePip()
+  // Tapping Pip on the map: a hop and a tip.
+  const tapPip = () => {
+    const tips = [t("Let's review a little every day!"), t('Say the words out loud. I do!'), t("Let's sail to the next island!")]
+    play('chirp')
+    pipReact('happy', tips[Math.floor(Math.random() * tips.length)])
+  }
 
   const openIsland = (topicId, order) => {
     play('tap')
@@ -110,6 +120,18 @@ export default function MapScreen(props) {
         </section>
 
         <aside className="quests">
+          <article className="quest sticker pip-card">
+            <Companion stage={stage.id} pip={pip} quiet onTap={tapPip} />
+            {/* While Pip talks, the line takes the place of the progress text. */}
+            {pip.say ? (
+              <p className="pip-bubble is-inline" key={pip.n} role="status">
+                {pip.say}
+              </p>
+            ) : (
+              <PipProgress stage={stage} compact />
+            )}
+          </article>
+
           <h2 className="quests-title">{t("Today's quests")}</h2>
 
           <article className={`quest sticker ${due ? 'quest-hot' : ''}`}>
