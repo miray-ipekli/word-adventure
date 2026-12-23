@@ -11,6 +11,7 @@ import FamilyQuest from './FamilyQuest.jsx'
 import Modal from './Modal.jsx'
 import Companion, { PipProgress, usePip } from './Companion.jsx'
 import { mascotStage, strongCount } from '../lib/mascot.js'
+import { weekStatus } from '../lib/family.js'
 import { bestOf, canPlay, gameWords, rewardsLeft } from '../lib/games.js'
 
 function GoalRing({ value, goal }) {
@@ -114,6 +115,16 @@ export default function MapScreen(props) {
     pipReact('happy', tips[Math.floor(Math.random() * tips.length)])
   }
 
+  // The buttons on the map: on phones the quest cards are far below it.
+  const familyWeek = weekStatus(family)
+  const showQuest = (selector) => {
+    const card = document.querySelector(selector)
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    play('tap')
+    card?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' })
+    card?.animate([{ outline: '5px solid #ffc83c', outlineOffset: '2px' }, { outline: '5px solid transparent', outlineOffset: '2px' }], 1800)
+  }
+
   const openIsland = (topicId, order) => {
     play('tap')
     onIsland(topicId, order)
@@ -131,6 +142,23 @@ export default function MapScreen(props) {
             onCustom={() => (activeWords(profile, CUSTOM_TOPIC.id).length ? openIsland(CUSTOM_TOPIC.id, -1) : onWords())}
             onChest={() => setChestOpen(true)}
           />
+          <div className="map-shortcuts">
+            <button
+              type="button"
+              className="map-shortcut"
+              aria-label={t('Treasure dive')}
+              onClick={() => (canDive ? onDive() : showQuest('.quest-dive'))}
+            >
+              <span aria-hidden="true">🤿</span>
+              {t('Dive!')}
+            </button>
+            <button type="button" className="map-shortcut" aria-label={t('Family quest')} onClick={() => showQuest('.quest-family')}>
+              <span aria-hidden="true">🏴‍☠️</span>
+              <span className="tabular">
+                {familyWeek.total}/{familyWeek.goal}
+              </span>
+            </button>
+          </div>
         </section>
 
         <aside className="quests">
