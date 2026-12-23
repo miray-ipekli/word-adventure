@@ -24,7 +24,7 @@ function GoalRing({ value, goal }) {
 
 const SYNC_LABEL = { saved: 'Saved', saving: 'Saving…', offline: 'Offline · will sync', gone: 'Not saved · sign in again' }
 
-function Hud({ profile, sound, sync, onSwitch, onSettings, onLang }) {
+function Hud({ profile, sound, music, sync, onSwitch, onSettings, onLang }) {
   const t = useT()
   const rank = rankInfo(totalXp(profile))
   const xpToday = todayXp(profile)
@@ -60,6 +60,15 @@ function Hud({ profile, sound, sync, onSwitch, onSettings, onLang }) {
         <button type="button" className="icon-btn" onClick={sound.toggle} aria-label={sound.on ? t('Mute sounds') : t('Turn sounds on')}>
           {sound.on ? '🔊' : '🔈'}
         </button>
+        <button
+          type="button"
+          className={`icon-btn music-btn ${music.on ? '' : 'is-off'}`}
+          onClick={music.toggle}
+          aria-label={music.on ? t('Turn music off') : t('Turn music on')}
+          aria-pressed={music.on}
+        >
+          🎵
+        </button>
         <button type="button" className="icon-btn" onClick={onSettings} aria-label={t('Settings')}>
           ⚙️
         </button>
@@ -81,7 +90,7 @@ function formatWait(ms, t) {
 }
 
 export default function MapScreen(props) {
-  const { profile, sound, sync, onStarred, onIsland, onReview, onTricky, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
+  const { profile, sound, music, sync, onStarred, onIsland, onReview, onTricky, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
   const t = useT()
   const [chestOpen, setChestOpen] = useState(false)
 
@@ -107,7 +116,7 @@ export default function MapScreen(props) {
 
   return (
     <div className="screen map-screen">
-      <Hud profile={profile} sound={sound} sync={sync} onSwitch={onSwitch} onSettings={onSettings} onLang={onLang} />
+      <Hud profile={profile} sound={sound} music={music} sync={sync} onSwitch={onSwitch} onSettings={onSettings} onLang={onLang} />
 
       <div className="map-layout">
         <section className="map-frame sticker" aria-label={t('Map')}>

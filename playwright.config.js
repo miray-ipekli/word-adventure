@@ -10,6 +10,8 @@ export default defineConfig({
   outputDir: 'e2e/results',
   // One browser at a time: the dev server is too slow here to feed several at once.
   workers: 1,
+  // The first phone test after the desktop ones can be slow on this machine.
+  timeout: 60_000,
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,

@@ -3521,3 +3521,9 @@ body:has(.map-screen) {
     font-size: 1.25rem;
   }
 }
+
+/* Music on/off in the map bar */
+.map-screen .music-btn.is-off {
+  opacity: 0.5;
+  filter: grayscale(1);
+}

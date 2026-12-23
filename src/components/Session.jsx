@@ -9,6 +9,7 @@ import Companion, { PipProgress, usePip } from './Companion.jsx'
 import Parrot from './Parrot.jsx'
 import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
 import { centerOf, flyCoins } from '../lib/juice.js'
+import { playMusic, playStinger } from '../lib/music.js'
 import { useT } from '../lib/i18n.js'
 
 const PRAISE = ['Great!', 'Nice one!', 'Excellent!', 'You got it!', 'Brilliant!', 'Perfect!']
@@ -47,7 +48,14 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
 
   useEffect(() => {
     if (!finished || !steps.length) return
-    play(exam && !passed ? 'wrong' : stage.index > startStage ? 'grow' : 'fanfare')
+    if (exam && !passed) {
+      play('wrong')
+      playMusic(null)
+    } else {
+      // With music on, a recorded stinger takes the place of the synthesized fanfare.
+      const grew = stage.index > startStage
+      if (!playStinger(grew ? 'grow' : 'win')) play(grew ? 'grow' : 'fanfare')
+    }
     if (exam) onExamDone(passed)
     // Runs once, when the last step is answered.
   }, [finished])

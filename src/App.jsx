@@ -18,6 +18,7 @@ import { applyAnswer, buildSession, discoverCard, focusCard, isStarred } from '.
 import { buildExam, islandKey, islandSessionOptions, legacyOpenCount } from './lib/islands.js'
 import { caps } from './lib/speech.js'
 import { setSoundEnabled } from './lib/sound.js'
+import { playMusic, setMusicEnabled, trackFor } from './lib/music.js'
 import ProfilePicker from './components/ProfilePicker.jsx'
 import Onboarding from './components/Onboarding.jsx'
 import MapScreen from './components/MapScreen.jsx'
@@ -68,6 +69,9 @@ export default function App() {
     if (profileLang) setPrefs((p) => (p.menuLang === profileLang ? p : { ...p, menuLang: profileLang }))
   }, [profileLang])
   useEffect(() => setSoundEnabled(prefs.sound), [prefs.sound])
+  // Music is its own setting (on unless turned off) and follows the screen.
+  useEffect(() => setMusicEnabled(prefs.music !== false), [prefs.music])
+  useEffect(() => playMusic(trackFor(profile ? screen : 'profiles', run?.mode)), [screen, run?.mode, run?.key, !!profile])
 
   // ---- The shared explorer list ----
   useEffect(() => {
@@ -333,6 +337,7 @@ export default function App() {
 
   // ---- Playing ----
   const soundToggle = { on: prefs.sound, toggle: () => setPrefs((p) => ({ ...p, sound: !p.sound })) }
+  const musicToggle = { on: prefs.music !== false, toggle: () => setPrefs((p) => ({ ...p, music: p.music === false })) }
 
   switch (screen) {
     case 'session':
@@ -444,6 +449,7 @@ export default function App() {
         <MapScreen
           profile={profile}
           sound={soundToggle}
+          music={musicToggle}
           sync={sync}
           onIsland={openIsland}
           onReview={() => startRun({ mode: 'review' })}

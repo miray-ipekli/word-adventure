@@ -118,6 +118,8 @@ export default {
   'Daily goal': 'Günlük hedef',
   'Mute sounds': 'Sesleri kapat',
   'Turn sounds on': 'Sesleri aç',
+  'Turn music off': 'Müziği kapat',
+  'Turn music on': 'Müziği aç',
   Settings: 'Ayarlar',
   'Back to the explorer list': 'Kâşif listesine dön',
   'Sign out': 'Çıkış yap',

@@ -1,5 +1,6 @@
 // Text-to-speech and speech recognition from the browser. Chrome and Edge support both;
 // other browsers may only speak, in which case speaking questions are swapped for typing.
+import { duckMusic } from './music.js'
 import { editDistance, norm } from './srs.js'
 
 const Recognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)
@@ -86,6 +87,8 @@ export function listen({ onStart } = {}) {
     rec.interimResults = false
     rec.maxAlternatives = 5
     let done = false
+    duckMusic(true)
+    const finish = () => duckMusic(false)
     rec.onstart = () => onStart?.()
     rec.onresult = (e) => {
       done = true
@@ -94,12 +97,19 @@ export function listen({ onStart } = {}) {
     }
     rec.onerror = (e) => {
       done = true
+      finish()
       reject(new Error(e.error || 'error'))
     }
     rec.onend = () => {
+      finish()
       if (!done) resolve([])
     }
-    rec.start()
+    try {
+      rec.start()
+    } catch (e) {
+      finish()
+      throw e
+    }
   })
 }
 

@@ -52,6 +52,14 @@ Tarayıcı testleri: `npm run e2e`. Oyunu bu bilgisayardaki Chrome'da gerçekten
 XP ya da oynanmayan günler Pip'i etkilemez. Çizim `src/components/Parrot.jsx`, tepkiler `Companion.jsx`; doğru cevapta
 uçan altınlar `src/lib/juice.js` içinde. Kombo kutlamaları 3, 5 ve 10 doğru üst üste gelince çıkar.
 
+## Müzik
+
+`public/music/` içindeki parçalar acemusic.ai'de ACE-Step v1.5 XL ile üretildi (bu model ücretsiz ve ticari kullanıma açık):
+`map` (harita, döngü), `session` (oturum, hikâye, rol yapma), `castle` (kale sınavı), `win` (oturum bitişi), `grow` (Pip büyüdü).
+`src/lib/music.js` ekrana göre parçayı seçer, döngünün sonunu başına yumuşak geçişle bağlar, mikrofon dinlerken müziği kısar
+ve Speak Studio'da susar. Tarayıcılar ses için bir dokunuş beklediğinden müzik ilk dokunuşla başlar. Haritadaki 🎵 düğmesi
+müziği efekt seslerinden ayrı açıp kapatır (bu cihazda saklanır).
+
 ## Yayına alma
 
 `npm run build` komutu `dist/` klasörünü üretir. Bu klasör GitHub Pages gibi herhangi bir statik barındırma servisine yüklenebilir.
