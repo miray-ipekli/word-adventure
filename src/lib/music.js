@@ -5,10 +5,11 @@
 
 const TRACKS = {
   map: { volume: 0.35, loop: true },
-  session: { volume: 0.25, loop: true },
-  castle: { volume: 0.25, loop: true },
-  win: { volume: 0.45 },
-  grow: { volume: 0.45 },
+  // Barely there while the explorer reads, listens and answers.
+  session: { volume: 0.07, loop: true },
+  castle: { volume: 0.07, loop: true },
+  win: { volume: 0.3 },
+  grow: { volume: 0.3 },
 }
 const FADE = 1.2 // seconds, when the screen changes
 const SEAM = 2.5 // seconds of overlap when a loop wraps around, so the end blends into the start
@@ -18,7 +19,7 @@ const DUCK = 0.15 // share of the volume left while the microphone listens
 export function trackFor(screen, mode) {
   if (screen === 'speak') return null
   if (screen === 'session') return mode === 'exam' ? 'castle' : 'session'
-  if (screen === 'story' || screen === 'roleplay') return 'session'
+  if (['story', 'roleplay', 'dive'].includes(screen)) return 'session'
   return 'map'
 }
 

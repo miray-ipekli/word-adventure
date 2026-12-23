@@ -12,6 +12,7 @@ test('the music follows the screen', () => {
   assert.equal(trackFor('session', 'exam'), 'castle')
   assert.equal(trackFor('story'), 'session')
   assert.equal(trackFor('roleplay'), 'session')
+  assert.equal(trackFor('dive'), 'session')
 })
 
 test('Speak Studio stays silent so the microphone hears the explorer', () => {

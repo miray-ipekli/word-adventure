@@ -64,7 +64,7 @@ saklanır ve cihazlar arasında birleşir.
 ## Müzik
 
 `public/music/` içindeki parçalar acemusic.ai'de ACE-Step v1.5 XL ile üretildi (bu model ücretsiz ve ticari kullanıma açık):
-`map` (harita, döngü), `session` (oturum, hikâye, rol yapma), `castle` (kale sınavı), `win` (oturum bitişi), `grow` (Pip büyüdü).
+`map` (harita, döngü), `session` (oturum, hikâye, rol yapma, hazine dalışı), `castle` (kale sınavı), `win` (oturum bitişi), `grow` (Pip büyüdü).
 `src/lib/music.js` ekrana göre parçayı seçer, döngünün sonunu başına yumuşak geçişle bağlar, mikrofon dinlerken müziği kısar
 ve Speak Studio'da susar. Tarayıcılar ses için bir dokunuş beklediğinden müzik ilk dokunuşla başlar. Haritadaki 🎵 düğmesi
 müziği efekt seslerinden ayrı açıp kapatır (bu cihazda saklanır).
