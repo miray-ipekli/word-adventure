@@ -20,7 +20,7 @@ async function answer(page, right) {
 test('a dive collects treasure, gives XP and a record, and leaves the boxes alone', async ({ page }, testInfo) => {
   await page.clock.install()
   await signedIn(page, explorer({ cards }))
-  await expect(page.locator('.quest-dive')).toContainText('3 more dives give XP today.')
+  await expect(page.locator('.quest-dive')).toContainText('3 more mini games give XP today.')
   await page.locator('.quest-dive').getByRole('button').click()
   await page.clock.runFor(500)
   await shot(page, 'dive-ready', testInfo)
@@ -48,7 +48,7 @@ test('a dive collects treasure, gives XP and a record, and leaves the boxes alon
   expect(after.games.dive.best).toBe(1 + 1 + 2 + 2 + 2 + 3)
   expect(after.cards).toEqual(cards)
   await page.getByRole('button', { name: 'Back to the map' }).click()
-  await expect(page.locator('.quest-dive')).toContainText('2 more dives give XP today. Your record: 11')
+  await expect(page.locator('.quest-dive')).toContainText('2 more mini games give XP today. Your record: 11')
 })
 
 test('running out of air on a wrong bubble ends the dive', async ({ page }) => {

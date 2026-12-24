@@ -177,7 +177,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit }) {
               })}
             </p>
             <p className="muted">
-              {left ? t.plural(left, '{n} more dive gives XP today.', '{n} more dives give XP today.') : t("Today's XP dives are done. Now dive for your record!")}
+              {left ? t.plural(left, '{n} more mini game gives XP today.', '{n} more mini games give XP today.') : t("Today's XP games are done. Now play for your record!")}
               {best > 0 && ` ${t('Your record: {n}', { n: best })}`}
             </p>
             <button type="button" className="btn btn-primary" onClick={start} autoFocus>

@@ -16,7 +16,7 @@ export const METERS = 5 // deeper with every right bubble
 // Treasure for a right answer: more from the 3rd and the 6th in a row.
 export const treasureFor = (combo) => (combo >= 6 ? 3 : combo >= 3 ? 2 : 1)
 
-function shuffle(list, rng) {
+export function shuffle(list, rng) {
   const a = [...list]
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))

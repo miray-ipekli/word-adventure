@@ -13,6 +13,7 @@ import Companion, { PipProgress, usePip } from './Companion.jsx'
 import { mascotStage, strongCount } from '../lib/mascot.js'
 import { albumCount, albumPages } from '../lib/album.js'
 import { weekStatus } from '../lib/family.js'
+import { canPlayMemory } from '../lib/memory.js'
 import { bestOf, canPlay, gameWords, rewardsLeft } from '../lib/games.js'
 
 function GoalRing({ value, goal }) {
@@ -94,7 +95,7 @@ function formatWait(ms, t) {
 }
 
 export default function MapScreen(props) {
-  const { profile, sound, music, sync, family, familyWon, onFamilySeen, onStarred, onIsland, onReview, onTricky, onDive, onAlbum, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
+  const { profile, sound, music, sync, family, familyWon, onFamilySeen, onStarred, onIsland, onReview, onTricky, onDive, onMemory, onAlbum, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
   const t = useT()
   const [chestOpen, setChestOpen] = useState(false)
 
@@ -104,9 +105,16 @@ export default function MapScreen(props) {
   const nextDue = nextDueAt(profile)
   const chest = chestProgress(profile)
   const upcoming = nextLevel(profile.level)
-  const canDive = canPlay(gameWords(profile))
-  const divesLeft = rewardsLeft(profile)
+  const met = gameWords(profile)
+  const canDive = canPlay(met)
+  const canMemory = canPlayMemory(met)
+  const gamesLeft = rewardsLeft(profile)
   const diveBest = bestOf(profile, 'dive')
+  const memoryBest = bestOf(profile, 'memory')
+  // The mini games share the day's three rewards.
+  const gameNews = gamesLeft
+    ? t.plural(gamesLeft, '{n} more mini game gives XP today.', '{n} more mini games give XP today.')
+    : t("Today's XP games are done. Now play for your record!")
   const stage = mascotStage(strongCount(profile))
   const [pip, pipReact] = usePip()
   // Tapping Pip on the map: a hop and a tip.
@@ -156,6 +164,15 @@ export default function MapScreen(props) {
             </button>
             <button type="button" className="map-shortcut is-icon" aria-label={t('Card album')} title={t('Card album')} onClick={onAlbum}>
               <span aria-hidden="true">🖼️</span>
+            </button>
+            <button
+              type="button"
+              className="map-shortcut is-icon"
+              aria-label={t('Memory cards')}
+              title={t('Memory cards')}
+              onClick={() => (canMemory ? onMemory() : showQuest('.quest-memory'))}
+            >
+              <span aria-hidden="true">🃏</span>
             </button>
             <button type="button" className="map-shortcut" aria-label={t('Family quest')} onClick={() => showQuest('.quest-family')}>
               <span aria-hidden="true">🏴‍☠️</span>
@@ -214,15 +231,31 @@ export default function MapScreen(props) {
                 <p className="muted">
                   {!canDive
                     ? t('Discover a few words on an island, then dive for treasure with them.')
-                    : divesLeft
-                      ? t.plural(divesLeft, '{n} more dive gives XP today.', '{n} more dives give XP today.')
-                      : t("Today's XP dives are done. Now dive for your record!")}
+                    : gameNews}
                   {diveBest > 0 && ` ${t('Your record: {n}', { n: diveBest })}`}
                 </p>
               </div>
             </div>
             <button type="button" className="btn btn-dive btn-block" disabled={!canDive} onClick={onDive}>
               {canDive ? t('Dive!') : t('Not enough words yet')}
+            </button>
+          </article>
+
+          <article className="quest sticker quest-memory">
+            <div className="quest-head">
+              <span className="quest-icon" aria-hidden="true">
+                🃏
+              </span>
+              <div>
+                <h3>{t('Memory cards')}</h3>
+                <p className="muted">
+                  {canMemory ? gameNews : t('Discover a few words on an island, then match them with their pictures.')}
+                  {memoryBest > 0 && ` ${t('Your record: {n}', { n: memoryBest })}`}
+                </p>
+              </div>
+            </div>
+            <button type="button" className="btn btn-memory btn-block" disabled={!canMemory} onClick={onMemory}>
+              {canMemory ? t('Play cards') : t('Not enough words yet')}
             </button>
           </article>
 

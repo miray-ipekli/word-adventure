@@ -3993,6 +3993,9 @@ button .gloss { cursor: inherit; }
   object-fit: contain;
 }
 
+/* Stands in for a drawing that could not be loaded. */
+.word-emoji { font-size: 2.6rem; line-height: 1; }
+
 .word-picture.is-discover {
   width: 116px;
   height: 116px;
@@ -4244,4 +4247,208 @@ button.stage-node {
   .stage-stars .is-new {
     animation: none;
   }
+}
+
+/* ---------- Memory cards ---------- */
+
+.map-screen .btn-memory {
+  --rim: #a3532a;
+  --glow: rgba(163, 83, 42, 0.7);
+  background: linear-gradient(#ffb765, #e97f3a);
+  color: #fff;
+}
+
+.map-screen .quest-memory .quest-icon {
+  background: linear-gradient(#ffeccf, #ffd09a);
+}
+
+/* The captain's table: warm planks under the cards. */
+.memory-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255, 226, 160, 0.4), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(74, 36, 12, 0.35) 0 3px, transparent 3px 92px),
+    linear-gradient(#c98a4e, #a5652f);
+}
+
+.memory-info {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(62, 30, 10, 0.72);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.memory-moves { margin-left: auto; }
+
+.memory-play {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.memory-say {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(720px, 100%);
+}
+
+.memory-say p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 16px;
+  background: var(--paper);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.memory-say strong {
+  margin-right: 6px;
+  font-family: var(--display);
+  font-size: 1.25rem;
+}
+
+.memory-pip { flex: none; width: 68px; height: 68px; }
+.end-card .memory-pip { width: 96px; height: 96px; margin: 0 auto; }
+
+.memory-board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  /* four rows always fit under the top bar and Pip */
+  grid-auto-rows: clamp(84px, calc((100dvh - 260px) / 4), 150px);
+  align-content: center;
+  gap: 12px;
+  width: min(720px, 100%);
+}
+
+.memory-card {
+  container-type: inline-size;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: pointer;
+  perspective: 700px;
+  touch-action: manipulation;
+  animation: memory-deal 0.35s ease-out backwards;
+  animation-delay: calc(var(--i) * 35ms);
+}
+
+.memory-card:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
+.memory-card.is-found { cursor: default; }
+
+.memory-flip {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.3, 1.1);
+}
+
+.memory-card.is-open .memory-flip { transform: rotateY(180deg); }
+
+.memory-back,
+.memory-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: var(--line);
+  border-radius: 16px;
+  box-shadow: var(--lift-sm);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.memory-back {
+  background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.1) 0 8px, transparent 8px 16px), linear-gradient(#35bdd3, #1487ae);
+  box-shadow: var(--lift-sm), inset 0 0 0 4px rgba(255, 255, 255, 0.35);
+  color: #ffe9a8;
+}
+
+.memory-back svg { width: min(46%, 64px); }
+
+.memory-face {
+  padding: 4px;
+  background: var(--paper);
+  transform: rotateY(180deg);
+}
+
+.memory-face strong {
+  max-width: 100%;
+  font-family: var(--display);
+  font-size: clamp(0.6rem, calc(150cqw / var(--len)), 1.6rem);
+  line-height: 1.1;
+  text-align: center;
+}
+
+.memory-face .word-picture {
+  flex: 0 1 84px;
+  width: 84px;
+  max-width: 82%;
+  min-height: 0;
+}
+
+.memory-face small {
+  max-width: 100%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.memory-card.is-found .memory-face { background: var(--good-bg); border-color: var(--good); }
+.memory-card.is-found { animation: xp-pop 0.4s ease-out 0.25s; }
+.memory-card.is-missed .memory-face { background: var(--bad-bg); }
+
+.memory-stars { font-size: 2.2rem; line-height: 1; color: #d9d3c4; }
+.memory-stars .is-on { color: #f5a800; }
+
+.memory-rounds {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-rounds li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+}
+
+.memory-rounds .memory-stars { font-size: 1.3rem; }
+
+@keyframes memory-deal {
+  from {
+    transform: translateY(-40px) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 620px) {
+  .memory-board { gap: 8px; }
+  .memory-board.pairs-4 { grid-template-columns: 1fr 1fr; }
+  .memory-board.pairs-5 { grid-template-columns: 1fr 1fr; grid-auto-rows: clamp(76px, calc((100dvh - 260px) / 5), 120px); }
+  .memory-board.pairs-6 { grid-template-columns: repeat(3, 1fr); }
+  .memory-pip { width: 54px; height: 54px; }
+  .memory-info { padding: 4px 10px; font-size: 0.9rem; }
+  .memory-face small { font-size: 0.72rem; }
 }

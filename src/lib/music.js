@@ -19,7 +19,7 @@ const DUCK = 0.15 // share of the volume left while the microphone listens
 export function trackFor(screen, mode) {
   if (screen === 'speak') return null
   if (screen === 'session') return mode === 'exam' ? 'castle' : 'session'
-  if (['story', 'roleplay', 'dive'].includes(screen)) return 'session'
+  if (['story', 'roleplay', 'dive', 'memory'].includes(screen)) return 'session'
   return 'map'
 }
 

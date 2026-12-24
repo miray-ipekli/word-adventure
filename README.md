@@ -99,11 +99,14 @@ saklanır ve cihazlar arasında birleşir.
 
 - Hazine dalışı (`TreasureDive.jsx`, deniz çizimi `DiveSea.jsx`): 60 saniyelik hava, doğru baloncuk 5 m derine indirir,
   yanlış 3 saniye götürür ve doğrusunu gösterirken süre durur. Bilinemeyen kelime birkaç soru sonra yeniden gelir.
+- Hafıza kartları (`MemoryGame.jsx`, kurallar `src/lib/memory.js`): resim ile İngilizce kelimeyi eşleştirme, 4, 6 ve 8 çiftlik üç tur.
+  Süre yok; az hamle daha çok puan ve yıldız verir. Yanlış eşleşmede resmin Türkçesi görünür. Aynı tabloda resmi veya anlamı
+  karışabilecek iki kelime çıkmaz. Resimler kartlar dağıtılmadan önce iner, inmezse yerine emoji görünür. Yarıda çıkılırsa biten turlar sayılır.
 
 ## Müzik
 
 `public/music/` içindeki parçalar acemusic.ai'de ACE-Step v1.5 XL ile üretildi (bu model ücretsiz ve ticari kullanıma açık):
-`map` (harita, döngü), `session` (oturum, hikâye, rol yapma, hazine dalışı), `castle` (kale sınavı), `win` (oturum bitişi), `grow` (Pip büyüdü).
+`map` (harita, döngü), `session` (oturum, hikâye, rol yapma, mini oyunlar), `castle` (kale sınavı), `win` (oturum bitişi), `grow` (Pip büyüdü).
 `src/lib/music.js` ekrana göre parçayı seçer, döngünün sonunu başına yumuşak geçişle bağlar, mikrofon dinlerken müziği kısar
 ve Speak Studio'da susar. Tarayıcılar ses için bir dokunuş beklediğinden müzik ilk dokunuşla başlar. Haritadaki 🎵 düğmesi
 müziği efekt seslerinden ayrı açıp kapatır (bu cihazda saklanır).
