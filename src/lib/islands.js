@@ -1,16 +1,17 @@
-// Island conquest. Each island has four stations that open in order:
-//   Word Camp     12 words, open from the start
-//   Phrase Cave   6 phrases, opens once 6 words reached box 3 (recalled on two days)
-//   Story Tower   a story to read and listen to, opens once every word and phrase was seen
-//   Castle        a role-play scene and a final exam, opens once every word and phrase is
-//                 strong (box 5) and the story is done
-// Passing the exam conquers the island and opens the next one. Islands stay open forever.
+// Island conquest. An island is a path of short stages with the Story Tower and the Castle on it:
+//   Stages        up to five words and phrases each, for 1-3 stars (see stagesOf in srs.js)
+//   Story Tower   a story to read and listen to, opens after the third stage's first star
+//   Castle        a role-play scene and a final exam, opens once every stage has two stars
+//                 and the story is done
+// The next island opens when every stage here has a star; the exam plants the flag. Islands stay
+// open forever.
 import { CUSTOM_TOPIC } from '../data/topics.js'
-import { activeWords, isDue, STRONG_BOX, WAIT_AFTER } from './srs.js'
+import { activeWords, bestBox, isDue, stagesOf, STRONG_BOX } from './srs.js'
 import { todayKey } from './progress.js'
 
-const DAY = 24 * 60 * 60 * 1000
-export const CAVE_NEED = 6
+export const TOWER_STAGE = 3
+export const CASTLE_STARS = 2
+export const EXAM_SIZE = 18
 
 export const islandKey = (level, topicId) => `${level}:${topicId}`
 
@@ -26,19 +27,11 @@ export function isConquered(profile, topicId) {
   return !!islandRecord(profile, topicId).examPassedAt
 }
 
-// Shortest time until every item can reach box 5, if each review is done the moment it is due.
-export function castleEta(items, cards, now = Date.now()) {
-  let longest = 0
-  for (const w of items) {
-    const card = cards[w.id]
-    const box = card?.box ?? 0
-    if (box >= STRONG_BOX) continue
-    let ms = card ? Math.max(0, card.due - now) : 0
-    for (let k = box + 1; k < STRONG_BOX; k++) ms += WAIT_AFTER[k]
-    longest = Math.max(longest, ms)
-  }
-  return longest
-}
+const starred = (stages, n) => stages.length > 0 && stages.every((s) => s.stars >= n)
+
+// How far a word is along the island, by the best box it reached. The first right answers count
+// the most, so the map moves from the first session on.
+const WORD_PROGRESS = [0, 0.2, 0.5, 0.75, 0.85, 1]
 
 export function islandState(profile, topicId, order, now = Date.now()) {
   const items = activeWords(profile, topicId)
@@ -51,42 +44,46 @@ export function islandState(profile, topicId, order, now = Date.now()) {
   const conquered = !!rec.examPassedAt
   const previous = order > 0 ? profile.topics[order - 1] : null
   const grandfathered = order < (profile.openIslands?.[profile.level] ?? 0)
-  const unlocked = topicId === CUSTOM_TOPIC.id || order <= 0 || conquered || grandfathered || isConquered(profile, previous)
+  const unlocked = topicId === CUSTOM_TOPIC.id || order <= 0 || conquered || grandfathered || isConquered(profile, previous) || starred(stagesOf(profile, previous), 1)
 
-  const caveOpen = count(words, 3) >= CAVE_NEED || phrases.some((p) => box(p) > 0)
-  const towerOpen = items.length > 0 && items.every((w) => box(w) >= 1)
+  const stages = stagesOf(profile, topicId)
   const storyDone = !!rec.storyAt
-  const allStrong = items.length > 0 && items.every((w) => box(w) >= STRONG_BOX)
-  const castleOpen = allStrong && storyDone
+  const towerOpen = storyDone || (stages.length > 0 && stages.slice(0, TOWER_STAGE).every((s) => s.stars >= 1))
+  // Explorers who had the castle open before the second set of words came keep it open.
+  const first = items.filter((w) => !w.extra)
+  const wasReady = first.length > 0 && first.every((w) => box(w) >= STRONG_BOX)
+  const castleOpen = !!rec.roleplayAt || (storyDone && (starred(stages, CASTLE_STARS) || wasReady))
 
   return {
     unlocked,
     conquered,
     previous,
-    words: { total: words.length, seen: count(words, 1), cave: count(words, 3), strong: count(words, STRONG_BOX) },
+    words: { total: words.length, seen: count(words, 1), strong: count(words, STRONG_BOX) },
     phrases: { total: phrases.length, seen: count(phrases, 1), strong: count(phrases, STRONG_BOX) },
-    caveOpen,
+    stages,
+    stars: stages.reduce((n, s) => n + s.stars, 0),
+    // the stage being played: the first one without a star, or -1
+    current: stages.findIndex((s) => !s.stars),
     towerOpen,
     storyDone,
     roleplayDone: !!rec.roleplayAt,
     castleOpen,
     examBlocked: !conquered && rec.examFailedOn === todayKey(new Date(now)),
     due: items.filter((w) => isDue(profile.cards[w.id], now)).length,
-    fresh: items.filter((w) => !profile.cards[w.id] && (caveOpen || w.kind !== 'phrase')).length,
-    etaDays: allStrong ? 0 : Math.ceil(castleEta(items, profile.cards, now) / DAY),
+    fresh: items.filter((w) => !profile.cards[w.id]).length,
     // 0..1 for the progress bar under the island on the map
     progress: items.length
-      ? (items.reduce((sum, w) => sum + Math.min(box(w), STRONG_BOX), 0) / (items.length * STRONG_BOX)) * 0.8 +
+      ? (items.reduce((sum, w) => sum + WORD_PROGRESS[Math.min(bestBox(profile.cards[w.id]), STRONG_BOX)], 0) / items.length) * 0.8 +
         (storyDone ? 0.1 : 0) +
         (conquered ? 0.1 : 0)
       : 0,
   }
 }
 
-// The final exam: every word and phrase, asked so the answer has to be produced.
+// The final exam: a random pick of the island's words and phrases, asked so the answer has to be produced.
 export function buildExam(profile, topicId, caps) {
   const canSpeak = caps.mic && profile.micOn !== false && profile.level !== 'beginner'
-  const items = activeWords(profile, topicId).sort(() => Math.random() - 0.5)
+  const items = activeWords(profile, topicId).sort(() => Math.random() - 0.5).slice(0, EXAM_SIZE)
   return items.map((w, i) => {
     let type
     if (profile.level === 'beginner') type = i % 2 ? 'gap' : w.kind === 'phrase' ? 'order' : 'build'
@@ -95,10 +92,9 @@ export function buildExam(profile, topicId, caps) {
   })
 }
 
-// Word Camp and Phrase Cave practice for one island.
+// Playing the stages of one island.
 export function islandSessionOptions(profile, topicId) {
-  const order = profile.topics.indexOf(topicId)
-  return { mode: 'island', topicId, allowPhrases: islandState(profile, topicId, order).caveOpen }
+  return { mode: 'island', topicId }
 }
 
 export function chestProgress(profile) {

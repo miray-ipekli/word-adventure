@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { ALL_ITEMS } from '../src/data/topics.js'
 import { newProgress, mergeProgress, todayKey } from '../src/lib/progress.js'
-import { activeWords, buildSession, applyAnswer, discoverCard } from '../src/lib/srs.js'
-import { buildExam, chestProgress, islandKey, islandState, legacyOpenCount, passMark } from '../src/lib/islands.js'
+import { activeWords, buildSession, applyAnswer, discoverCard, dueCount, stagesOf } from '../src/lib/srs.js'
+import { buildExam, chestProgress, EXAM_SIZE, islandKey, islandState, legacyOpenCount, passMark } from '../src/lib/islands.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const caps = { tts: true, mic: true }
@@ -27,12 +28,13 @@ test('only the first island is open for a new explorer', () => {
   assert.equal(islandState(p, 'tech', 1).unlocked, false)
 })
 
-test('the next island opens only after the previous one is conquered', () => {
-  let p = withBoxes(explorer(), 'travel', 5)
-  assert.equal(islandState(p, 'tech', 1).unlocked, false, 'strong words alone are not enough')
-  p = conquer(p, 'travel')
+test('the next island opens once every stage of the previous one has a star', () => {
+  let p = withBoxes(explorer(), 'travel', 1)
+  assert.equal(islandState(p, 'tech', 1).unlocked, false)
+  p = withBoxes(p, 'travel', 2)
   assert.equal(islandState(p, 'tech', 1).unlocked, true)
   assert.equal(islandState(p, 'music', 2).unlocked, false)
+  assert.equal(islandState(conquer(explorer(), 'travel'), 'tech', 1).unlocked, true, 'conquering still opens it')
 })
 
 test('conquered islands stay open, even if the island before them is changed', () => {
@@ -40,56 +42,76 @@ test('conquered islands stay open, even if the island before them is changed', (
   assert.equal(islandState(p, 'music', 2).unlocked, true)
 })
 
-test('the Phrase Cave opens once six words were recalled on two days', () => {
+test('every stage is short and mixes in a phrase or a new word', () => {
+  for (const level of ['beginner', 'intermediate', 'advanced'])
+    for (const topic of topics) {
+      const stages = stagesOf(explorer(level), topic)
+      assert.ok(stages.length >= 5 && stages.length <= 6)
+      const all = stages.flatMap((s) => s.words.map((w) => w.id))
+      assert.deepEqual([...all].sort(), activeWords(explorer(level), topic).map((w) => w.id).sort())
+      for (const s of stages) {
+        assert.ok(s.words.length >= 4 && s.words.length <= 5)
+        assert.ok(s.words.some((w) => w.extra || w.kind === 'phrase'))
+      }
+    }
+})
+
+test('one session without a miss earns the first star', () => {
   let p = explorer()
-  assert.equal(islandState(p, 'travel', 0).caveOpen, false)
-  let n = 0
-  p = withBoxes(p, 'travel', 3, (w) => w.kind === 'word' && n++ < 5)
-  assert.equal(islandState(p, 'travel', 0).caveOpen, false)
-  n = 0
-  p = withBoxes(p, 'travel', 3, (w) => w.kind === 'word' && n++ < 6)
-  assert.equal(islandState(p, 'travel', 0).caveOpen, true)
+  const steps = buildSession(p, { mode: 'island', topicId: 'travel', caps })
+  assert.equal(steps.filter((s) => s.kind === 'discover').length, 5)
+  for (const s of steps) p.cards[s.wordId] = s.kind === 'discover' ? discoverCard(false) : applyAnswer(p.cards[s.wordId], true)
+  const s = islandState(p, 'travel', 0)
+  assert.equal(s.stages[0].stars, 1)
+  assert.equal(s.current, 1)
+  assert.ok(s.progress > 0.05)
+  // Right away again: only new words, nothing from the first session.
+  const next = buildSession(p, { mode: 'island', topicId: 'travel', caps })
+  assert.ok(next.every((x) => !p.cards[x.wordId]))
 })
 
-test('island sessions only introduce phrases when the cave is open', () => {
+test('a pile of due reviews never crowds out new words', () => {
+  let p = explorer()
+  const words = activeWords(p, 'travel').slice(0, 15)
+  for (const w of words) p.cards[w.id] = { box: 3, due: 0, lapses: 0, right: 2, wrong: 0, at: 1 }
+  const steps = buildSession(p, { mode: 'island', topicId: 'travel', caps })
+  assert.equal(steps.filter((s) => s.kind === 'discover').length, 5)
+  assert.equal(steps.filter((s) => s.kind === 'quiz' && p.cards[s.wordId]).length, 4)
+})
+
+test('a wrong answer drops one box and never takes a star away', () => {
+  let p = withBoxes(explorer(), 'travel', 5)
+  assert.ok(stagesOf(p, 'travel').every((s) => s.stars === 3))
+  for (const w of activeWords(p, 'travel')) p.cards[w.id] = applyAnswer(p.cards[w.id], false)
+  assert.equal(p.cards[activeWords(p, 'travel')[0].id].box, 4)
+  assert.ok(stagesOf(p, 'travel').every((s) => s.stars === 3))
+})
+
+test('reviews leave out words below the level and words that are too easy now', () => {
   const p = explorer()
-  const closed = buildSession(p, { mode: 'island', topicId: 'travel', caps, allowPhrases: false, size: 40 })
-  assert.ok(closed.every((s) => !s.wordId.includes('.p.')))
-  const open = withBoxes(p, 'travel', 3, (w) => w.kind === 'word')
-  const steps = buildSession(open, { mode: 'island', topicId: 'travel', caps, allowPhrases: true, size: 40 })
-  assert.ok(steps.some((s) => s.kind === 'discover' && s.wordId.includes('.p.')))
+  const low = ALL_ITEMS.find((w) => w.level === 'beginner' && w.topic === 'travel')
+  const easy = ALL_ITEMS.find((w) => w.easy && w.topic === 'travel' && w.level === 'intermediate')
+  const good = activeWords(p, 'travel')[0]
+  for (const w of [low, easy, good]) p.cards[w.id] = { box: 2, due: 0, lapses: 0, right: 1, wrong: 0, at: 1 }
+  assert.equal(dueCount(p), 1)
+  assert.deepEqual(buildSession(p, { mode: 'review', caps }).map((s) => s.wordId), [good.id])
 })
 
-test('the Story Tower opens once every word and phrase was seen', () => {
-  let p = withBoxes(explorer(), 'travel', 1, (w) => w.kind === 'word')
-  assert.equal(islandState(p, 'travel', 0).towerOpen, false)
-  p = withBoxes(p, 'travel', 1)
-  assert.equal(islandState(p, 'travel', 0).towerOpen, true)
+test('the Story Tower opens after the first three stages have a star', () => {
+  let p = explorer()
+  const stages = stagesOf(p, 'travel')
+  const upTo = (n) => new Set(stages.slice(0, n).flatMap((s) => s.words.map((w) => w.id)))
+  assert.equal(islandState(withBoxes(p, 'travel', 2, (w) => upTo(2).has(w.id)), 'travel', 0).towerOpen, false)
+  assert.equal(islandState(withBoxes(p, 'travel', 2, (w) => upTo(3).has(w.id)), 'travel', 0).towerOpen, true)
 })
 
-test('the Castle needs every item strong and the story read', () => {
-  let p = withBoxes(explorer(), 'travel', 4)
-  assert.equal(islandState(p, 'travel', 0).castleOpen, false)
-  p = withBoxes(p, 'travel', 5)
-  assert.equal(islandState(p, 'travel', 0).castleOpen, false, 'story not read yet')
-  p = { ...p, islands: { [islandKey('intermediate', 'travel')]: { storyAt: 1 } } }
-  assert.equal(islandState(p, 'travel', 0).castleOpen, true)
-})
-
-test('a brand-new island needs at least 4 days to reach the castle', () => {
-  const s = islandState(explorer(), 'travel', 0)
-  assert.equal(s.etaDays, 4, 'discover today, then 10 min + 1 day + 2 days of waiting, rounded up')
-  // Simulate the fastest possible path: answer every word the moment it is due.
-  let card = discoverCard(false, 0)
-  let now = 0
-  const days = new Set([Math.floor(now / DAY)])
-  while (card.box < 5) {
-    now = Math.max(now, card.due)
-    card = applyAnswer(card, true, now)
-    days.add(Math.floor(now / DAY))
-  }
-  assert.ok(now >= 3 * DAY && now < 4 * DAY, 'box 5 is reached on day 3, i.e. the fourth day')
-  assert.equal(days.size, 3, 'recalled correctly on three different days')
+test('the Castle needs two stars in every stage and the story read', () => {
+  const story = { islands: { [islandKey('intermediate', 'travel')]: { storyAt: 1 } } }
+  assert.equal(islandState({ ...withBoxes(explorer(), 'travel', 2), ...story }, 'travel', 0).castleOpen, false)
+  assert.equal(islandState(withBoxes(explorer(), 'travel', 3), 'travel', 0).castleOpen, false, 'story not read yet')
+  assert.equal(islandState({ ...withBoxes(explorer(), 'travel', 3), ...story }, 'travel', 0).castleOpen, true)
+  // Ready before the second set of words came: stays open.
+  assert.equal(islandState({ ...withBoxes(explorer(), 'travel', 5, (w) => !w.extra), ...story }, 'travel', 0).castleOpen, true)
 })
 
 test('a failed exam blocks the castle until tomorrow', () => {
@@ -100,9 +122,9 @@ test('a failed exam blocks the castle until tomorrow', () => {
   assert.equal(islandState(p, 'travel', 0).examBlocked, false)
 })
 
-test('the exam asks for every item by recall, without speaking for beginners', () => {
+test('the exam asks by recall, without speaking for beginners', () => {
   const adv = buildExam(explorer('intermediate'), 'travel', caps)
-  assert.equal(adv.length, 18)
+  assert.equal(adv.length, EXAM_SIZE)
   assert.ok(adv.every((s) => s.exam && ['type', 'speak'].includes(s.type)))
   const kid = buildExam(explorer('beginner'), 'travel', caps)
   assert.ok(kid.every((s) => s.type !== 'speak'))

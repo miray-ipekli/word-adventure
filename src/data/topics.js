@@ -20,6 +20,8 @@ import sports from './content/sports.js'
 import movies from './content/movies.js'
 import shopping from './content/shopping.js'
 
+import { MORE_WORDS, TOO_EASY } from './more-words.js'
+
 const CONTENT = { daily, food, travel, airport, office, interviews, school, tech, hobbies, nature, animals, feelings, music, sports, movies, shopping }
 
 export const LEVELS = [
@@ -509,25 +511,16 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)
 export const ALL_ITEMS = TOPICS.flatMap((topic) =>
   LEVELS.flatMap((level) => {
     const extra = CONTENT[topic.id][level.id]
-    const words = [...topic.words[level.id], ...extra.words].map(([en, tr, ex]) => ({
-      id: `${topic.id}.${level.id}.${slug(en)}`,
-      kind: 'word',
-      en,
-      tr,
-      ex,
-      topic: topic.id,
-      level: level.id,
-    }))
-    const phrases = extra.phrases.map(([en, tr, ex]) => ({
-      id: `${topic.id}.${level.id}.p.${slug(en)}`,
-      kind: 'phrase',
-      en,
-      tr,
-      ex,
-      topic: topic.id,
-      level: level.id,
-    }))
-    return [...words, ...phrases]
+    const base = { topic: topic.id, level: level.id }
+    const island = `${topic.id}.${level.id}`
+    // easy: no longer taught at this level. extra: from the second set of words.
+    const words = [...topic.words[level.id], ...extra.words].map(([en, tr, ex]) => {
+      const id = `${island}.${slug(en)}`
+      return { id, kind: 'word', en, tr, ex, ...base, ...(TOO_EASY.has(id) && { easy: true }) }
+    })
+    const more = MORE_WORDS[island].map(([en, tr, pic, ex]) => ({ id: `${island}.${slug(en)}`, kind: 'word', en, tr, ex, pic, ...base, extra: true }))
+    const phrases = extra.phrases.map(([en, tr, ex]) => ({ id: `${island}.p.${slug(en)}`, kind: 'phrase', en, tr, ex, ...base }))
+    return [...words, ...more, ...phrases]
   }),
 )
 

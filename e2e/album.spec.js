@@ -26,7 +26,7 @@ test('the album shows found cards by tier and keeps the others hidden', async ({
   await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-album-card.png` })
   await dialog.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Back to the map' }).click()
-  await expect(page.locator('.quest-album')).toContainText('12 of 90 cards found · 4 gold')
+  await expect(page.locator('.quest-album')).toContainText('12 of 120 cards found · 4 gold')
 })
 
 test('a session shows the picture for a new word and after the answer, never in the question', async ({ page }, testInfo) => {

@@ -1,13 +1,13 @@
 // Spaced repetition. Each word climbs through boxes 1-6; every box asks a harder kind of
 // question, and a word only counts as mastered after passing all of them on different days.
-// A wrong answer drops the word two boxes and marks it as tricky, so it comes back sooner.
+// A wrong answer drops the word one box and marks it as tricky, so it comes back sooner.
 import { ALL_ITEMS, CUSTOM_TOPIC, LEVELS } from '../data/topics.js'
 
-const MIN = 60 * 1000
-const DAY = 24 * 60 * MIN
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
 
 // How long to wait before showing a word again once it reaches a box.
-export const WAIT_AFTER = { 1: 0, 2: 10 * MIN, 3: DAY, 4: 2 * DAY, 5: 4 * DAY, 6: 10 * DAY }
+export const WAIT_AFTER = { 1: 0, 2: 4 * HOUR, 3: DAY, 4: 2 * DAY, 5: 4 * DAY, 6: 10 * DAY }
 const MASTERED_REVIEW = 30 * DAY
 export const MASTERED_BOX = 6
 // A word or phrase at box 5 has been recalled correctly on three different days.
@@ -37,9 +37,43 @@ export function wordIndex(profile) {
 // plus their own words.
 export function activeWords(profile, topicId) {
   return wordsFor(profile).filter((w) => {
+    if (w.easy) return false
     if (topicId) return w.topic === topicId && (w.topic === CUSTOM_TOPIC.id || w.level === profile.level)
     if (w.topic === CUSTOM_TOPIC.id) return true
     return profile.topics.includes(w.topic) && w.level === profile.level
+  })
+}
+
+const RANK = Object.fromEntries(LEVELS.map((l, i) => [l.id, i]))
+
+// Reviews skip words that are too easy now: those of a lower level than the explorer's, and
+// words that are no longer taught at their level.
+const reviewable = (profile, word) => !!word && !word.easy && RANK[word.level] >= RANK[profile.level]
+
+// ---- Stages ----
+// An island's words and phrases come in short stages of up to five, one play session each. Every
+// stage mixes words of both sets with a phrase or two. A stage earns stars from its weakest word:
+// 1 = answered right once, 2 = recalled again in a later session, 3 = strong.
+export const STAGE_SIZE = 5
+const STAR_BOXES = [2, 3, STRONG_BOX]
+
+// The highest box a word has ever reached. Stars use this, so a wrong answer never takes one away.
+export const bestBox = (card) => Math.max(card?.best ?? 0, card?.box ?? 0)
+
+export function stagesOf(profile, topicId) {
+  const items = activeWords(profile, topicId)
+  if (topicId === CUSTOM_TOPIC.id || !items.length) return []
+  const groups = [items.filter((w) => w.kind === 'word' && !w.extra), items.filter((w) => w.extra), items.filter((w) => w.kind === 'phrase')]
+  const mixed = groups
+    .flatMap((list) => list.map((word, i) => ({ word, at: (i + 0.5) / list.length })))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.word)
+  const count = Math.ceil(mixed.length / STAGE_SIZE)
+  const stages = Array.from({ length: count }, () => [])
+  mixed.forEach((w, i) => stages[Math.floor((i * count) / mixed.length)].push(w))
+  return stages.map((words) => {
+    const boxes = words.map((w) => bestBox(profile.cards[w.id]))
+    return { words, stars: STAR_BOXES.filter((b) => boxes.every((x) => x >= b)).length, done: boxes.filter((b) => b >= STAR_BOXES[0]).length }
   })
 }
 
@@ -87,15 +121,17 @@ export function topicStats(profile, topicId) {
 export function dueCount(profile) {
   const now = Date.now()
   const index = wordIndex(profile)
-  return Object.entries(profile.cards).filter(([id, c]) => index.has(id) && isDue(c, now)).length
+  return Object.entries(profile.cards).filter(([id, c]) => reviewable(profile, index.get(id)) && isDue(c, now)).length
 }
 
 export function trickyWords(profile) {
   const index = wordIndex(profile)
   return Object.entries(profile.cards)
-    .filter(([id, c]) => index.has(id) && isTricky(c))
+    .filter(([id, c]) => reviewable(profile, index.get(id)) && isTricky(c))
     .map(([id]) => index.get(id))
 }
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)]
 
 export function questionTypeFor(card, profile, caps, word) {
   const box = card?.box ?? 1
@@ -103,6 +139,13 @@ export function questionTypeFor(card, profile, caps, word) {
   const canSpeak = caps.mic && profile.micOn !== false
   // Beginners build words from letter tiles and phrases from word tiles instead of typing.
   const build = profile.level !== 'beginner' ? 'type' : word?.kind === 'phrase' ? 'order' : 'build'
+  // Above beginner each step has more than one kind of question, so the same word does not come
+  // back in the same form, and English has to be produced sooner.
+  if (profile.level !== 'beginner' && box < 4) {
+    if (box === 1) return pick(['meaning', 'reverse', 'gap'])
+    if (box === 2) return pick(canListen ? ['listen', 'reverse', 'gap'] : ['reverse', 'gap'])
+    return pick(['gap', 'type'])
+  }
   switch (box) {
     case 1:
       return 'meaning'
@@ -117,7 +160,7 @@ export function questionTypeFor(card, profile, caps, word) {
     default: {
       const mix = ['reverse', 'gap', build]
       if (canSpeak) mix.push('speak')
-      return mix[Math.floor(Math.random() * mix.length)]
+      return pick(mix)
     }
   }
 }
@@ -125,11 +168,12 @@ export function questionTypeFor(card, profile, caps, word) {
 export function applyAnswer(card, correct, now = Date.now()) {
   const base = card ?? { box: 1, due: now, lapses: 0, right: 0, wrong: 0, focus: false }
   if (correct) {
-    if (base.box >= MASTERED_BOX) return { ...base, right: base.right + 1, due: now + MASTERED_REVIEW, at: now }
+    if (base.box >= MASTERED_BOX) return { ...base, right: base.right + 1, due: now + MASTERED_REVIEW, at: now, best: MASTERED_BOX }
     const box = base.box + 1
     return {
       ...base,
       box,
+      best: Math.max(bestBox(base), box),
       right: base.right + 1,
       due: now + WAIT_AFTER[box],
       at: now,
@@ -139,7 +183,8 @@ export function applyAnswer(card, correct, now = Date.now()) {
   }
   return {
     ...base,
-    box: Math.max(1, base.box - 2),
+    box: Math.max(1, base.box - 1),
+    best: bestBox(base),
     lapses: base.lapses + 1,
     wrong: base.wrong + 1,
     due: now,
@@ -156,7 +201,7 @@ export function discoverCard(alreadyKnown, now = Date.now()) {
 
 export function focusCard(card, now = Date.now()) {
   const base = card ?? { box: 1, lapses: 0, right: 0, wrong: 0 }
-  return { ...base, box: Math.min(base.box, 3), due: now, focus: true, at: now }
+  return { ...base, best: bestBox(base), box: Math.min(base.box, 3), due: now, focus: true, at: now }
 }
 
 function shuffle(list) {
@@ -185,13 +230,12 @@ export const STARRED_IN_REVIEW = 3
 // Builds the list of steps for one play session.
 // mode: 'island' (one topic), 'review' (everything due), 'tricky' (boss words only),
 // 'starred' (every starred word, as practice)
-// allowPhrases: an island only introduces its phrases once the Phrase Cave is open.
-export function buildSession(profile, { mode, topicId, caps, allowPhrases = true, size = 10 }) {
+export function buildSession(profile, { mode, topicId, caps, size = 10 }) {
   const now = Date.now()
   if (mode === 'starred') return starredPractice(profile, caps, starredWords(profile)).slice(0, 15)
   const index = wordIndex(profile)
   const started = Object.entries(profile.cards)
-    .filter(([id]) => index.has(id))
+    .filter(([id]) => reviewable(profile, index.get(id)))
     .map(([id, card]) => ({ word: index.get(id), card }))
 
   let reviews
@@ -200,18 +244,21 @@ export function buildSession(profile, { mode, topicId, caps, allowPhrases = true
   } else {
     reviews = started.filter(({ word, card }) => isDue(card, now) && (!topicId || word.topic === topicId))
   }
-  // Tricky words first, then the ones that have waited longest.
-  reviews.sort((a, b) => Number(isTricky(b.card)) - Number(isTricky(a.card)) || a.card.due - b.card.due)
+  // On an island, words that hold back a stage's first star come first. Then tricky words, then
+  // the ones that have waited longest.
+  const holdsStar = ({ card }) => mode === 'island' && bestBox(card) < 2
+  reviews.sort((a, b) => Number(holdsStar(b)) - Number(holdsStar(a)) || Number(isTricky(b.card)) - Number(isTricky(a.card)) || a.card.due - b.card.due)
 
-  // Islands mix reviews with a few new words; review and tricky runs only revisit known words.
-  const unseen =
-    mode === 'island'
-      ? activeWords(profile, topicId).filter((w) => !profile.cards[w.id] && (allowPhrases || w.kind !== 'phrase'))
-      : []
-  const maxNew = profile.level === 'beginner' ? 3 : 4
-  const freshCount = Math.min(maxNew, unseen.length, Math.max(1, Math.floor((size - reviews.length) / 2)))
-  const fresh = unseen.slice(0, freshCount)
-  const chosenReviews = reviews.slice(0, Math.max(0, size - fresh.length * 2))
+  // An island session always brings new words while there are any (a stage's worth above beginner),
+  // in stage order, with only a few reviews next to them; the daily review picks up the rest.
+  // Review and tricky runs only revisit known words.
+  let unseen = []
+  if (mode === 'island') {
+    const inOrder = topicId === CUSTOM_TOPIC.id ? activeWords(profile, topicId) : stagesOf(profile, topicId).flatMap((s) => s.words)
+    unseen = inOrder.filter((w) => !profile.cards[w.id])
+  }
+  const fresh = unseen.slice(0, profile.level === 'beginner' ? 3 : STAGE_SIZE)
+  const chosenReviews = reviews.slice(0, fresh.length ? Math.max(4, size - fresh.length * 2) : size)
 
   const reviewSteps = shuffle(
     chosenReviews.map(({ word, card }) => ({ kind: 'quiz', wordId: word.id, type: questionTypeFor(card, profile, caps, word) })),
@@ -219,12 +266,13 @@ export function buildSession(profile, { mode, topicId, caps, allowPhrases = true
 
   // New words are quizzed one step after the next word is introduced, so the answer
   // is not still on screen: D1 D2 Q1 D3 Q2 Q3.
+  const firstQuiz = (word) => ({ kind: 'quiz', wordId: word.id, type: questionTypeFor({ box: 1 }, profile, caps, word) })
   const newSteps = []
   fresh.forEach((word, i) => {
     newSteps.push({ kind: 'discover', wordId: word.id })
-    if (i > 0) newSteps.push({ kind: 'quiz', wordId: fresh[i - 1].id, type: 'meaning' })
+    if (i > 0) newSteps.push(firstQuiz(fresh[i - 1]))
   })
-  if (fresh.length) newSteps.push({ kind: 'quiz', wordId: fresh.at(-1).id, type: 'meaning' })
+  if (fresh.length) newSteps.push(firstQuiz(fresh.at(-1)))
 
   // Spread reviews between the new-word steps.
   const mixed = []
@@ -249,7 +297,11 @@ export function buildSession(profile, { mode, topicId, caps, allowPhrases = true
   // Nothing due and nothing new: offer extra practice. Practice answers earn XP but do not
   // move words forward, so the spacing between real reviews stays intact.
   if (!mixed.length && mode === 'island') {
-    const known = shuffle(started.filter(({ word }) => word.topic === topicId)).slice(0, 8)
+    // The words seen longest ago, so extra practice is not the same handful every time.
+    const known = started
+      .filter(({ word }) => word.topic === topicId && (topicId === CUSTOM_TOPIC.id || word.level === profile.level))
+      .sort((a, b) => (a.card.at ?? 0) - (b.card.at ?? 0))
+      .slice(0, 8)
     return known.map(({ word, card }) => ({
       kind: 'quiz',
       wordId: word.id,
@@ -263,7 +315,7 @@ export function buildSession(profile, { mode, topicId, caps, allowPhrases = true
 export function nextDueAt(profile) {
   const index = wordIndex(profile)
   const times = Object.entries(profile.cards)
-    .filter(([id]) => index.has(id))
+    .filter(([id]) => reviewable(profile, index.get(id)))
     .map(([, c]) => c.due)
   return times.length ? Math.min(...times) : null
 }

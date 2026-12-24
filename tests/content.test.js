@@ -25,7 +25,9 @@ for (const topic of TOPICS) {
   for (const level of LEVELS) {
     test(`${topic.id} · ${level.id}`, () => {
       const items = ALL_ITEMS.filter((w) => w.topic === topic.id && w.level === level.id)
-      assert.equal(items.filter((w) => w.kind === 'word').length, 12, 'word count')
+      assert.equal(items.filter((w) => w.kind === 'word' && !w.extra).length, 12, 'word count')
+      assert.equal(items.filter((w) => w.extra).length, level.id === 'beginner' ? 6 : 12, 'second set count')
+      assert.ok(items.filter((w) => !w.easy).length >= 24, 'words left to learn')
       assert.equal(items.filter((w) => w.kind === 'phrase').length, 6, 'phrase count')
       for (const w of items) {
         assert.ok(w.en && w.tr && w.ex, `incomplete ${w.id}`)

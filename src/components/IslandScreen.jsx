@@ -1,6 +1,7 @@
 import { CUSTOM_TOPIC, topicById } from '../data/topics.js'
 import { activeWords, levelName, STRONG_BOX } from '../lib/srs.js'
-import { CAVE_NEED, islandState, passMark } from '../lib/islands.js'
+import { CASTLE_STARS, islandState, passMark, TOWER_STAGE } from '../lib/islands.js'
+import StagePath from './StagePath.jsx'
 import { useT } from '../lib/i18n.js'
 
 function strength(box) {
@@ -35,17 +36,18 @@ export default function IslandScreen({ profile, topicId, onPlay, onStory, onRole
   const s = islandState(profile, topicId, order)
   const items = activeWords(profile, topicId)
   const custom = topicId === CUSTOM_TOPIC.id
-  const totalItems = s.words.total + s.phrases.total
-  const strongItems = s.words.strong + s.phrases.strong
+  const maxStars = s.stages.length * 3
+  const left = s.current < 0 ? 0 : s.stages[s.current].words.length - s.stages[s.current].done
+  const atTwo = s.stages.filter((x) => x.stars >= CASTLE_STARS).length
   const practiceLabel = s.due || s.fresh ? t('Play · {due} to review, {fresh} new', { due: s.due, fresh: s.fresh }) : t('Extra practice')
-  const days = (n) => (n <= 1 ? t('tomorrow') : t('in {n} days', { n }))
 
   // The one thing worth doing next, shown at the top.
   let next
-  if (!s.unlocked) next = { text: t('Conquer {name} first to sail here.', { name: t(topicById(s.previous)?.name ?? '') }) }
+  if (!s.unlocked) next = { text: t('Earn a star in every stage of {name} to sail here.', { name: t(topicById(s.previous)?.name ?? '') }) }
   else if (s.castleOpen && !s.conquered && !s.roleplayDone) next = { text: t('The castle gates are open!'), label: t('Start the role-play'), action: onRolePlay }
   else if (s.castleOpen && !s.conquered && !s.examBlocked) next = { text: t('One last challenge.'), label: t('Take the final exam'), action: onExam }
   else if (s.towerOpen && !s.storyDone) next = { text: t('A story is waiting in the tower.'), label: t('Read the story'), action: onStory }
+  else if (s.current >= 0) next = { text: t.plural(left, 'Stage {n}: answer 1 more word right to earn its star.', 'Stage {n}: answer {left} more words right to earn its star.', { n: s.current + 1, left }), label: t('Play now'), action: onPlay }
   else if (s.due || s.fresh) next = { text: t('{due} to review and {fresh} new today.', { due: s.due, fresh: s.fresh }), label: t('Play now'), action: onPlay }
   else if (s.conquered) next = { text: t('You conquered this island. Reviews keep your words fresh.'), label: t('Extra practice'), action: onPlay }
   else if (s.examBlocked) next = { text: t('The castle held today. Practice your tricky words and try again tomorrow.') }
@@ -76,21 +78,53 @@ export default function IslandScreen({ profile, topicId, onPlay, onStory, onRole
               </button>
             )}
             {!custom && s.unlocked && (
-              <div className="meter" aria-label={t('{n} of {total} strong', { n: strongItems, total: totalItems })}>
-                <span style={{ width: `${totalItems ? (strongItems / totalItems) * 100 : 0}%` }} />
-              </div>
-            )}
-            {!custom && s.unlocked && (
-              <p className="muted tabular">
-                {t('{n}/{total} words and phrases strong', { n: strongItems, total: totalItems })}
-                {!s.conquered && s.etaDays > 0 && ` · ${t('castle {when} at the earliest', { when: days(s.etaDays) })}`}
-              </p>
+              <>
+                <div className="meter" aria-label={t('{n} of {total} stars', { n: s.stars, total: maxStars })}>
+                  <span style={{ width: `${(s.stars / maxStars) * 100}%` }} />
+                </div>
+                <p className="muted tabular">★ {t('{n} of {total} stars', { n: s.stars, total: maxStars })}</p>
+              </>
             )}
           </div>
         </section>
 
         {s.unlocked && (
           <ol className="stations" aria-label={t('Stations')}>
+            <Station
+              icon="🏕️"
+              name={custom ? t('My words') : t('Stages')}
+              tone={custom ? (s.words.strong === s.words.total ? 'done' : 'open') : s.stars === maxStars ? 'done' : 'open'}
+              status={custom ? t('{n}/{total} strong', { n: s.words.strong, total: s.words.total }) : `★ ${s.stars}/${maxStars}`}
+              detail={
+                custom
+                  ? t('New words and reviews. A word is strong once you recall it right on three different days.')
+                  : t('One star when every word was answered right, two when you recall them again later, three when all are strong. Stars are never lost.')
+              }
+            >
+              {!custom && <StagePath stages={s.stages} current={s.current} onPlay={onPlay} />}
+              <button type="button" className="btn btn-small btn-primary" onClick={onPlay}>
+                {practiceLabel}
+              </button>
+            </Station>
+            {!custom && (
+              <Station
+                icon="📖"
+                name={t('Story Tower')}
+                tone={s.storyDone ? 'done' : s.towerOpen ? 'open' : 'locked'}
+                status={s.storyDone ? t('Done') : s.towerOpen ? t('Open') : t('Locked')}
+                detail={
+                  s.towerOpen
+                    ? t('Read and listen to a story with your words, answer questions and build sentences.')
+                    : t('Opens when the first {n} stages have a star.', { n: TOWER_STAGE })
+                }
+              >
+                {s.towerOpen && (
+                  <button type="button" className="btn btn-small" onClick={onStory}>
+                    {s.storyDone ? t('Read again') : t('Read the story')}
+                  </button>
+                )}
+              </Station>
+            )}
             {!custom && (
               <Station
                 icon="🏰"
@@ -101,11 +135,8 @@ export default function IslandScreen({ profile, topicId, onPlay, onStory, onRole
                   s.conquered
                     ? t('Your flag flies here. Replay the scene or the exam any time.')
                     : !s.castleOpen
-                      ? strongItems < totalItems
-                        ? t('Every word and phrase must be strong: recalled right on three different days ({n}/{total}).', {
-                            n: strongItems,
-                            total: totalItems,
-                          })
+                      ? atTwo < s.stages.length
+                        ? t('Opens when every stage has two stars ({n}/{total}).', { n: atTwo, total: s.stages.length })
                         : t('Finish the Story Tower to open the gates.')
                       : t('Act out the scene, then pass the exam with {pct}%.', { pct: Math.round(passMark(profile.level) * 100) })
                 }
@@ -127,52 +158,6 @@ export default function IslandScreen({ profile, topicId, onPlay, onStory, onRole
                 )}
               </Station>
             )}
-            {!custom && (
-              <Station
-                icon="📖"
-                name={t('Story Tower')}
-                tone={s.storyDone ? 'done' : s.towerOpen ? 'open' : 'locked'}
-                status={s.storyDone ? t('Done') : s.towerOpen ? t('Open') : t('Locked')}
-                detail={
-                  s.towerOpen
-                    ? t('Read and listen to a story with your words, answer questions and build sentences.')
-                    : t('Opens when you have met every word and phrase ({n}/{total}).', { n: s.words.seen + s.phrases.seen, total: totalItems })
-                }
-              >
-                {s.towerOpen && (
-                  <button type="button" className="btn btn-small" onClick={onStory}>
-                    {s.storyDone ? t('Read again') : t('Read the story')}
-                  </button>
-                )}
-              </Station>
-            )}
-            {!custom && (
-              <Station
-                icon="🧩"
-                name={t('Phrase Cave')}
-                tone={s.phrases.strong === s.phrases.total ? 'done' : s.caveOpen ? 'open' : 'locked'}
-                status={s.caveOpen ? t('{n}/{total} strong', { n: s.phrases.strong, total: s.phrases.total }) : t('Locked')}
-                detail={
-                  s.caveOpen
-                    ? t('Useful chunks of English. They come up in your play sessions.')
-                    : t('Opens when {need} words were recalled on two different days ({n}/{need}).', {
-                        need: CAVE_NEED,
-                        n: Math.min(s.words.cave, CAVE_NEED),
-                      })
-                }
-              />
-            )}
-            <Station
-              icon="🏕️"
-              name={custom ? t('My words') : t('Word Camp')}
-              tone={s.words.strong === s.words.total ? 'done' : 'open'}
-              status={t('{n}/{total} strong', { n: s.words.strong, total: s.words.total })}
-              detail={t('New words and reviews. A word is strong once you recall it right on three different days.')}
-            >
-              <button type="button" className="btn btn-small btn-primary" onClick={onPlay}>
-                {practiceLabel}
-              </button>
-            </Station>
           </ol>
         )}
       </div>
@@ -184,7 +169,7 @@ export default function IslandScreen({ profile, topicId, onPlay, onStory, onRole
             {items.map((w) => {
               const box = profile.cards[w.id]?.box ?? 0
               const st = strength(box)
-              const hidden = !box || (w.kind === 'phrase' && !s.caveOpen)
+              const hidden = !box
               return (
                 <li key={w.id} className={`word-chip strength-${st}`} title={hidden ? t('Not discovered yet') : t('{tr} · level {n}', { tr: w.tr, n: box })}>
                   {hidden ? (w.kind === 'phrase' ? '🧩 ???' : '???') : w.en}

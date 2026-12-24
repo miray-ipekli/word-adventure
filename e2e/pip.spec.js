@@ -37,7 +37,7 @@ test('right answers send coins to the counter and three in a row set off a combo
   await expect(page.locator('.pip-perch .parrot')).toBeVisible()
   await shot(page, 'pip-session-start', testInfo)
 
-  const words = wordsOf('beginner')
+  const words = ALL_ITEMS.filter((w) => w.topic === 'animals' && w.level === 'beginner')
   let combo = false
   for (let i = 0; i < 14 && !combo; i++) {
     const discover = page.getByRole('button', { name: 'Got it!' })

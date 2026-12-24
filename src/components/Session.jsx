@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { topicById } from '../data/topics.js'
-import { isStarred, wordIndex } from '../lib/srs.js'
+import { isStarred, stagesOf, wordIndex } from '../lib/srs.js'
 import { passMark } from '../lib/islands.js'
 import { play } from '../lib/sound.js'
 import { Discover, Example, Question, SpeakerButton, StarButton } from './Questions.jsx'
@@ -11,11 +11,12 @@ import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/ma
 import { centerOf, flyCoins } from '../lib/juice.js'
 import { tierOf } from '../lib/album.js'
 import WordPicture from './WordPicture.jsx'
+import StagePath from './StagePath.jsx'
 import { playMusic, playStinger } from '../lib/music.js'
 import { useT } from '../lib/i18n.js'
 
 const PRAISE = ['Great!', 'Nice one!', 'Excellent!', 'You got it!', 'Brilliant!', 'Perfect!']
-const MAX_RETRIES = 2
+const MAX_RETRIES = 1
 
 // After a miss, the word comes back a few steps later with an easier question.
 const EASIER = { speak: 'gap', type: 'gap', build: 'gap', order: 'gap', gap: 'reverse', listen: 'meaning', reverse: 'meaning', meaning: 'meaning' }
@@ -33,6 +34,8 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
   const t = useT()
   // Pip's stage when the session started, to celebrate if Pip grows during it.
   const [startStage] = useState(() => mascotStage(strongCount(profile)).index)
+  // The stars of the island's stages when the session started, to show the ones won during it.
+  const [startStars] = useState(() => (mode === 'island' ? stagesOf(profile, topicId).map((s) => s.stars) : []))
   const [pip, pipReact] = usePip(t("Ahoy! Let's collect some words."))
   const [burst, setBurst] = useState(null)
   const xpRef = useRef(null)
@@ -151,6 +154,11 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
     const total = tally.right + tally.wrong
     const accuracy = total ? Math.round((tally.right / total) * 100) : 100
     const grew = stage.index > startStage
+    const stages = startStars.length ? stagesOf(profile, topicId) : []
+    const won = stages.reduce((n, s, i) => n + Math.max(0, s.stars - startStars[i]), 0)
+    const current = stages.findIndex((s) => !s.stars)
+    const left = current < 0 ? 0 : stages[current].words.length - stages[current].done
+    const opened = current < 0 && startStars.some((n) => !n)
     const missed = Object.entries(tally.words)
       .filter(([, ok]) => ok === false)
       .map(([id]) => index.get(id))
@@ -199,6 +207,18 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
               <span>{t('Words')}</span>
             </div>
           </div>
+          {stages.length > 0 && (
+            <div className="stage-result">
+              {won > 0 && <p className="stage-won">{t.plural(won, 'You won a star!', 'You won {n} stars!')}</p>}
+              <StagePath stages={stages} current={current} before={startStars} />
+              {opened && <p className="success-note">{t('Every stage has a star. You can sail to the next island!')}</p>}
+              {current >= 0 && (
+                <p className="muted">
+                  {t.plural(left, 'Stage {n}: answer 1 more word right to earn its star.', 'Stage {n}: answer {left} more words right to earn its star.', { n: current + 1, left })}
+                </p>
+              )}
+            </div>
+          )}
           <PipProgress stage={stage} />
           {missed.length > 0 && (
             <div className="missed">

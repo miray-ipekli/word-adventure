@@ -30,5 +30,10 @@ test('the album has a page per own island, plus old pages that already have card
   const profile = { level: 'intermediate', topics: ['animals', 'music'], cards: { [old.id]: { box: 2 }, [gold.id]: { box: 6 }, gone: { box: 6 } } }
   const pages = albumPages(profile)
   assert.deepEqual(pages.map((p) => p.key), ['animals.intermediate', 'music.intermediate', 'food.beginner'])
-  assert.deepEqual(albumCount(pages), { found: 2, gold: 1, total: 54 })
+  const shown = pages[1].words.map((x) => x.word)
+  assert.ok(shown.some((w) => w.extra) && !shown.some((w) => w.easy), 'music: new words in, retired easy words out')
+  const easy = ALL_ITEMS.find((w) => w.easy && w.topic === 'music' && w.level === 'intermediate')
+  const met = albumPages({ ...profile, cards: { [easy.id]: { box: 2 } } })
+  assert.ok(met.some((p) => p.words.some((x) => x.word.id === easy.id)), 'a retired word that was already found keeps its card')
+  assert.deepEqual(albumCount(pages), { found: 2, gold: 1, total: pages.reduce((n, p) => n + p.words.length, 0) })
 })

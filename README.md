@@ -16,7 +16,7 @@ Sonra tarayıcıda http://localhost:5173 adresini aç. Mikrofonlu sorular için 
 - `src/data/topics.js`: konular ve her seviyenin ilk 6 kelimesi. Kelime kimlikleri değişmemeli, kayıtlı ilerleme bunlara bağlı.
 - `src/data/content/<konu>.js`: adanın geri kalanı: 6 kelime daha, 6 kalıp, hikâye ve rol yapma sahnesi. `npm test` hepsini kontrol eder.
 - `src/lib/islands.js`: ada fethi kuralları (duraklar, kale, sınav, kilitler).
-- `src/lib/srs.js`: tekrar sistemi. Kelimeler 1–6 arası kutularda ilerler, yanlış cevapta 2 kutu geri düşer.
+- `src/lib/srs.js`: tekrar sistemi. Kelimeler 1–6 arası kutularda ilerler, yanlış cevapta 1 kutu geri düşer.
 - `src/lib/speech.js`: sesli okuma ve konuşma tanıma (tarayıcının kendi özelliği).
 - `src/lib/progress.js`: ilerleme verisi ve iki cihazdaki kopyaların birleştirilmesi.
 - `src/lib/cloud.js`: Firestore'a kaydetme, PIN ile giriş.
@@ -28,10 +28,18 @@ Sonra tarayıcıda http://localhost:5173 adresini aç. Mikrofonlu sorular için 
 
 ## Ada fethi
 
-Her ada 4 duraktan oluşur: Kelime Kampı → Kalıp Mağarası → Hikâye Kulesi → Kale.
-Bir kelime ya da kalıp, 3 farklı günde doğru hatırlanınca (5. basamak) "güçlü" sayılır.
-Kale, adadaki 18 öğenin hepsi güçlü olunca ve hikâye okununca açılır: rol yapma sahnesi + final sınavı
-(Beginner %70, diğerleri %85). Sınav geçilince sıradaki ada açılır; kalınırsa ertesi gün tekrar denenir.
+Her ada 5-6 kısa **aşamadan** oluşur, yolun üstünde Hikâye Kulesi ve Kale vardır. Bir aşamada en çok 5 kelime ve
+kalıp bulunur; orta ve ileri seviyede bir oturumda bitecek kadar.
+
+- ⭐ her kelime bir kez doğru bilinince, ⭐⭐ sonraki bir oturumda yeniden hatırlanınca, ⭐⭐⭐ hepsi "güçlü" (5. basamak) olunca.
+  Yıldızlar kelimenin ulaştığı en yüksek basamağa (`best`) bakar, yanlış cevap yıldızı geri almaz.
+- Hikâye Kulesi ilk 3 aşama yıldız alınca açılır. Kale, her aşama 2 yıldız olunca ve hikâye okununca açılır: rol yapma
+  sahnesi + 18 soruluk final sınavı (Beginner %70, diğerleri %85). Kalınırsa ertesi gün tekrar denenir.
+- Sıradaki ada, bu adanın her aşamasında bir yıldız olunca açılır; bayrak için sınav gerekir.
+- Ada oturumu yeni kelime kaldığı sürece her zaman yeni kelime getirir (en çok 5, Beginner 3) ve yanına en çok 4 tekrar koyar
+  (yeni kelime azsa daha çok). Kalan tekrarlar günlük tekrarda çıkar.
+- `src/data/more-words.js`: her adanın ikinci kelime takımı (Beginner 6, diğerleri 12) ve `TOO_EASY`: seviyesine göre kolay
+  kaldığı için artık sorulmayan kelimeler. Kimlikleri silinmez, kayıtlı ilerleme ve albüm kartları durur.
 
 ## Bulut (Firebase)
 

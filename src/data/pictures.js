@@ -1,6 +1,7 @@
 // A picture for every word and phrase: an emoji that is shown as a 3D drawing from public/words/
 // (Microsoft Fluent Emoji, MIT license; see public/words/LICENSE.txt). Abstract words get a symbol.
 // One line per level of an island, so the same word can have another picture elsewhere.
+// The second set of words has its pictures in more-words.js.
 // After changing this list run `node scripts/word-pictures.mjs <folder with the drawings>`.
 const TEXT = `
 house=🏠|kitchen=🍳|bed=🛏️|window=🪟|clean=🧼|breakfast=🥞|door=🚪|table=🍽️|chair=🪑|sleep=😴|wash=🫧|room=🛋️|wake up=⏰|get dressed=👕|brush my teeth=🪥|go to bed=🛌|have lunch=🥪|watch TV=📺
@@ -67,7 +68,7 @@ TEXT.trim()
   })
 
 // The emoji for a game word, or null (the explorer's own words have no picture).
-export const pictureOf = (word) => MAP.get(`${word.topic}/${word.en.toLowerCase()}`) ?? null
+export const pictureOf = (word) => word.pic ?? MAP.get(`${word.topic}/${word.en.toLowerCase()}`) ?? null
 
 // The file name of an emoji's drawing: its code points, as in "2615" or "1f468-200d-1f373".
 export const pictureFile = (emoji) => [...emoji].map((c) => c.codePointAt(0).toString(16).padStart(4, '0')).join('-')

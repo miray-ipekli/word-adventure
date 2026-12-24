@@ -29,6 +29,7 @@ export function albumPages(profile) {
     if (!pages.has(key)) pages.set(key, { key, topic: w.topic, level: w.level, words: [], found: 0, gold: 0 })
     const page = pages.get(key)
     const tier = tierOf(profile.cards?.[w.id])
+    if (w.easy && !tier) continue // no longer taught, so it could never be found
     page.words.push({ word: w, tier })
     if (tier) page.found += 1
     if (tier === 'gold') page.gold += 1
