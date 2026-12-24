@@ -1,0 +1,316 @@
+/* The New Year look of the map (see season.js). Everything here applies only inside
+   .map-stack.is-winter, so deleting this file brings the summer map back untouched.
+
+   The islands are recoloured, not redrawn: gradient colours are replaced through their ids, and
+   plain fills through the colour they have in IslandMap.jsx. If a colour changes there, the
+   matching line here simply stops applying. */
+
+/* ---------- Frozen sea ---------- */
+
+.map-stack.is-winter {
+  background:
+    radial-gradient(55% 42% at 95% 98%, rgba(74, 124, 170, 0.55), rgba(74, 124, 170, 0)),
+    radial-gradient(40% 30% at 2% 2%, rgba(74, 124, 170, 0.45), rgba(74, 124, 170, 0)),
+    radial-gradient(88% 88% at 38% 30%, #f7fcff 0%, #d6ecf8 40%, #8ebbdb 100%);
+}
+
+/* The two wave sheets stand still and become the surface of the ice: scratches and thin
+   cracks, and broad bands of light. */
+.is-winter .map-waves {
+  left: 0;
+  width: 100%;
+  animation: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='170' fill='none' stroke-linecap='round'%3E%3Cg stroke='%23fff' stroke-opacity='.8' stroke-width='1.3'%3E%3Cpath d='M14 30q26-14 52-2'/%3E%3Cpath d='M150 22q18 10 40 2'/%3E%3Cpath d='M96 118q30-10 58 4'/%3E%3Cpath d='M206 132q16-8 34-2'/%3E%3Cpath d='M22 146q12-6 24 0'/%3E%3C/g%3E%3Cg stroke='%235f97c4' stroke-opacity='.38' stroke-width='1'%3E%3Cpath d='M70 70l14 6 9-7 16 9 8-4'/%3E%3Cpath d='M84 76l-4 12 7 9'/%3E%3Cpath d='M196 60l10 10-3 12 9 8'/%3E%3Cpath d='M206 70l14-3'/%3E%3Cpath d='M18 96l11-5 6 8'/%3E%3C/g%3E%3C/svg%3E")
+    0 0 / calc(var(--u) * 260) calc(var(--u) * 170);
+}
+
+.is-winter .map-waves-far {
+  left: 0;
+  width: 100%;
+  animation: none;
+  background: repeating-linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0) 0,
+    rgba(255, 255, 255, 0) calc(var(--u) * 90),
+    rgba(255, 255, 255, 0.4) calc(var(--u) * 118),
+    rgba(255, 255, 255, 0) calc(var(--u) * 150)
+  );
+}
+
+.is-winter .map-vignette {
+  background: radial-gradient(74% 74% at 50% 48%, rgba(40, 90, 140, 0) 58%, rgba(40, 90, 140, 0.4) 100%);
+}
+
+/* The route is drawn on ice now: white dots would disappear. */
+.is-winter .route-shadow {
+  stroke-opacity: 0.12;
+}
+
+.is-winter .route-ahead {
+  stroke: #5d93c4;
+  stroke-opacity: 0.9;
+}
+
+.is-winter .route-done {
+  stroke: #ff9d1f;
+}
+
+.is-winter .wake {
+  display: none;
+}
+
+.is-winter .gull {
+  stroke: #54718f;
+}
+
+.is-winter .here-ring {
+  stroke: #5d93c4;
+}
+
+/* ---------- Snow on the islands ---------- */
+
+.is-winter #m-shoal stop:nth-child(1) {
+  stop-color: #ffffff;
+}
+.is-winter #m-shoal stop:nth-child(2) {
+  stop-color: #e2f2fb;
+}
+.is-winter #m-shoal stop:nth-child(3) {
+  stop-color: #d6ecf8;
+}
+
+.is-winter #m-sand stop:nth-child(1) {
+  stop-color: #ffffff;
+}
+.is-winter #m-sand stop:nth-child(2) {
+  stop-color: #d3e3f1;
+}
+
+.is-winter #m-cliff stop:nth-child(1) {
+  stop-color: #b4cbe0;
+}
+.is-winter #m-cliff stop:nth-child(2) {
+  stop-color: #7391b3;
+}
+
+.is-winter #m-grass stop:nth-child(1) {
+  stop-color: #ffffff;
+}
+.is-winter #m-grass stop:nth-child(2) {
+  stop-color: #d9e9f6;
+}
+
+.is-winter #m-hill stop:nth-child(1) {
+  stop-color: #ffffff;
+}
+.is-winter #m-hill stop:nth-child(2) {
+  stop-color: #bcd3e8;
+}
+
+.is-winter #m-cloud stop:nth-child(1) {
+  stop-color: #ffffff;
+}
+.is-winter #m-cloud stop:nth-child(2) {
+  stop-color: #c2d4e6;
+}
+
+/* shallow water ring, the dark edge of the lawn, the sunlit patch */
+.is-winter .isle-art [fill='#c4f8ec'] {
+  fill: #eaf6fd;
+}
+.is-winter .isle-art [fill='#2a8f4b'] {
+  fill: #a3bdd7;
+}
+.is-winter .isle-art [fill='#e2ffa6'] {
+  fill: #ffffff;
+}
+
+/* palm leaves under frost, lightest on top */
+.is-winter .isle-art [fill='#2a9a4d'] {
+  fill: #4f9f84;
+}
+.is-winter .isle-art [fill='#37b861'] {
+  fill: #84c7ae;
+}
+.is-winter .isle-art [fill='#49c96f'] {
+  fill: #dcedf8;
+}
+.is-winter .isle-art [fill='#62d882'] {
+  fill: #ffffff;
+}
+
+/* pines keep their green skirt and get a white top; bushes turn into snow mounds */
+.is-winter .isle-art [fill='#2f9a55'] {
+  fill: #f4faff;
+}
+.is-winter .isle-art [fill='#2f9e53'] {
+  fill: #f0f7ff;
+}
+
+/* ---------- Figures on the ice ---------- */
+
+.map-winter,
+.map-snow {
+  pointer-events: none;
+}
+
+.map-winter > * {
+  position: absolute;
+}
+
+.map-winter svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* The skater glides round an oval: one sideways swing and one up-and-down swing, a quarter
+   turn apart. She turns round at each end. */
+.winter-skate-x {
+  animation: skate-x 7s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.winter-skate-y {
+  animation: skate-y 7s ease-in-out -3.5s infinite alternate;
+}
+
+.winter-skater {
+  animation: skate-face 14s steps(1) infinite;
+}
+
+@keyframes skate-x {
+  from {
+    transform: translateX(calc(var(--u) * var(--rx) * -1));
+  }
+  to {
+    transform: translateX(calc(var(--u) * var(--rx)));
+  }
+}
+
+@keyframes skate-y {
+  from {
+    transform: translateY(calc(var(--u) * var(--ry) * -1));
+  }
+  to {
+    transform: translateY(calc(var(--u) * var(--ry)));
+  }
+}
+
+@keyframes skate-face {
+  0% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(-1);
+  }
+}
+
+.winter-bob {
+  animation: winter-bob 2.2s ease-in-out infinite alternate;
+}
+
+@keyframes winter-bob {
+  to {
+    transform: translateY(1.6px);
+  }
+}
+
+/* Now and then a fish jumps out of the hole. */
+.winter-fish {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: winter-fish 9s ease-in-out infinite;
+}
+
+@keyframes winter-fish {
+  0%,
+  80% {
+    opacity: 0;
+    transform: translateY(0) rotate(0);
+  }
+  84% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+    transform: translateY(-15px) rotate(-70deg);
+  }
+  97% {
+    opacity: 1;
+    transform: translateY(-1px) rotate(-150deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(0) rotate(-160deg);
+  }
+}
+
+.winter-lights {
+  animation: winter-glow 1.8s ease-in-out infinite alternate;
+}
+
+.winter-lights-1 {
+  animation-delay: -1.8s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes winter-glow {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+.winter-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: winter-star 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes winter-star {
+  to {
+    transform: scale(1.18);
+  }
+}
+
+/* ---------- Falling snow: two sheets of flakes sliding down, each by exactly one tile ---------- */
+
+.map-stack > .map-snow {
+  z-index: 1;
+  top: calc(var(--u) * -240);
+  right: auto;
+  bottom: auto;
+  width: calc(100% + var(--u) * 120);
+  height: calc(100% + var(--u) * 240);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='240' fill='%23fff' stroke='%238fb8d8' stroke-width='.7'%3E%3Ccircle cx='14' cy='22' r='2.4'/%3E%3Ccircle cx='78' cy='64' r='1.8'/%3E%3Ccircle cx='40' cy='118' r='2.6'/%3E%3Ccircle cx='102' cy='150' r='2'/%3E%3Ccircle cx='22' cy='196' r='1.7'/%3E%3Ccircle cx='66' cy='222' r='2.3'/%3E%3C/svg%3E")
+    0 0 / calc(var(--u) * 120) calc(var(--u) * 240);
+  opacity: 0.95;
+  animation: snow 11s linear infinite;
+  will-change: transform;
+}
+
+.map-stack > .map-snow-far {
+  top: calc(var(--u) * -300);
+  width: calc(100% + var(--u) * 170);
+  height: calc(100% + var(--u) * 300);
+  background-size: calc(var(--u) * 170) calc(var(--u) * 300);
+  opacity: 0.6;
+  animation: snow-far 19s linear infinite;
+}
+
+@keyframes snow {
+  to {
+    transform: translate(calc(var(--u) * -120), calc(var(--u) * 240));
+  }
+}
+
+@keyframes snow-far {
+  to {
+    transform: translate(calc(var(--u) * -170), calc(var(--u) * 300));
+  }
+}

@@ -3,6 +3,8 @@ import { CUSTOM_TOPIC, topicById } from '../data/topics.js'
 import { topicStats } from '../lib/srs.js'
 import { chestProgress, islandState } from '../lib/islands.js'
 import { useT } from '../lib/i18n.js'
+import { isWinter } from '../winter/season.js' // winter
+import { Sled, WinterScene } from '../winter/WinterMap.jsx' // winter
 
 // The home map: a small tropical sea seen from above, lit from the top left. Everything is drawn
 // here as SVG (no image files): depth comes from layered shapes and gradients, not from outlines.
@@ -686,9 +688,10 @@ export default function IslandMap({ profile, onIsland, onChest, onCustom }) {
   const customLabel = customStats.total ? `${t('My Island')} · ${customStats.total}` : `+ ${t('My words')}`
   const cr = L.r * 0.5
   const still = useMedia('(prefers-reduced-motion: reduce)')
+  const winter = isWinter() // winter
 
   return (
-    <div className="map-stack" style={{ aspectRatio: `${L.w} / ${L.h}`, '--units': L.w }}>
+    <div className={`map-stack ${winter ? 'is-winter' : ''}`} style={{ aspectRatio: `${L.w} / ${L.h}`, '--units': L.w }}>
       <div className="map-waves map-waves-far" aria-hidden="true" />
       <div className="map-waves" aria-hidden="true" />
       <div className="map-vignette" aria-hidden="true" />
@@ -736,7 +739,11 @@ export default function IslandMap({ profile, onIsland, onChest, onCustom }) {
         />
       ))}
 
-      <Boat x={boat[0] - L.r * 1.42} y={boat[1] + L.r * 0.42} />
+      {winter ? ( // winter: a sled stands in for the boat
+        <Sled x={boat[0] - L.r * 1.42} y={boat[1] + L.r * 0.42} />
+      ) : (
+        <Boat x={boat[0] - L.r * 1.42} y={boat[1] + L.r * 0.42} />
+      )}
 
       <Chest
         chest={chest}
@@ -754,6 +761,7 @@ export default function IslandMap({ profile, onIsland, onChest, onCustom }) {
       <Compass x={L.compass[0]} y={L.compass[1]} />
       </Still.Provider>
     </svg>
+      {winter && <WinterScene L={L} /> /* winter */}
       <Sky L={L} />
     </div>
   )

@@ -26,6 +26,17 @@ Sonra tarayıcıda http://localhost:5173 adresini aç. Mikrofonlu sorular için 
   görsellerden kırpıldı ve arka planları silindi (saydam WebP), böylece arkada profilin seçtiği renk görünür.
   Grup logosu Wikimedia Commons'tan ([Manifest-logo.svg](https://commons.wikimedia.org/wiki/File:Manifest-logo.svg), kamu malı yazı logosu).
 
+## Yılbaşı teması (geçici)
+
+Harita, `src/winter/season.js` içindeki son güne kadar (15 Ocak 2027) kış görünümünde açılır: donmuş deniz,
+paten kayan kız, buzda balık tutan adam, kardan adam, yılbaşı ağacı ve kar yağışı. O günden sonra kendiliğinden
+normal haritaya döner.
+
+- Erken kapatmak için: `src/winter/season.js` içinde `WINTER_ON = false`.
+- Tamamen kaldırmak için: `src/winter/` klasörünü ve `tests/winter.test.js` dosyasını sil, sonra
+  `src/components/IslandMap.jsx` içinde `winter` yazan satırları sil (iki import, `const winter`, `is-winter` sınıfı,
+  kızak/tekne seçimi ve `<WinterScene />` satırı; kızak yerine sadece `<Boat />` kalır).
+
 ## Ada fethi
 
 Her ada 5-6 kısa **aşamadan** oluşur, yolun üstünde Hikâye Kulesi ve Kale vardır. Bir aşamada en çok 5 kelime ve
