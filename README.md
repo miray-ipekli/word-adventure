@@ -105,6 +105,12 @@ saklanır ve cihazlar arasında birleşir.
 - Düşen kelimeler (`FallingWords.jsx`, çizimler `FallingScene.jsx`, hızlar `src/lib/falling.js`): İngilizce kelimeli sandık paraşütle iner,
   suya değmeden 3 Türkçe anlamdan doğrusu seçilir. 3 can var, her 5 doğruda hız artar (9 saniyeden 3,8 saniyeye).
 
+## 3D ada (deneme)
+
+Oyunun adresinin sonuna `#ada` ekleyince açılır (örneğin http://localhost:5173/#ada). Hiçbir şey kaydetmez; normal oyun bu dosyaları indirmez.
+Kod `src/island/` içinde: adanın şekli `terrain.js`, zemin ve deniz `Land.jsx`, binalar ve kişiler `Things.jsx`, sahne `IslandWorld.jsx`.
+Modeller KayKit setlerinden (Kay Lousberg, CC0). `scripts/island-models.mjs` kullanılanları `public/models/` içinde iki küçük dosyada toplar.
+
 ## Müzik
 
 `public/music/` içindeki parçalar acemusic.ai'de ACE-Step v1.5 XL ile üretildi (bu model ücretsiz ve ticari kullanıma açık):
