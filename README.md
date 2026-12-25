@@ -102,6 +102,8 @@ saklanır ve cihazlar arasında birleşir.
 - Hafıza kartları (`MemoryGame.jsx`, kurallar `src/lib/memory.js`): resim ile İngilizce kelimeyi eşleştirme, 4, 6 ve 8 çiftlik üç tur.
   Süre yok; az hamle daha çok puan ve yıldız verir. Yanlış eşleşmede resmin Türkçesi görünür. Aynı tabloda resmi veya anlamı
   karışabilecek iki kelime çıkmaz. Resimler kartlar dağıtılmadan önce iner, inmezse yerine emoji görünür. Yarıda çıkılırsa biten turlar sayılır.
+- Düşen kelimeler (`FallingWords.jsx`, çizimler `FallingScene.jsx`, hızlar `src/lib/falling.js`): İngilizce kelimeli sandık paraşütle iner,
+  suya değmeden 3 Türkçe anlamdan doğrusu seçilir. 3 can var, her 5 doğruda hız artar (9 saniyeden 3,8 saniyeye).
 
 ## Müzik
 

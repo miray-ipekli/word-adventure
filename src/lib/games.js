@@ -51,12 +51,12 @@ export function gameWords(profile) {
 
 export const canPlay = (words) => pickDistinct(words, [], MIN_WORDS).length >= MIN_WORDS
 
-// One question: the word, its four bubbles, and which language is asked. `recent` holds the ids of
+// One question: the word, its answers to pick from (`count`), and which language is asked. `recent` holds the ids of
 // the last words, so the same one does not come straight back; `again` asks for one word on purpose.
-export function nextRound(words, { recent = [], again = null, bothWays = true } = {}, rng = Math.random) {
+export function nextRound(words, { recent = [], again = null, bothWays = true, count = 4 } = {}, rng = Math.random) {
   const avoid = recent.slice(-Math.min(6, words.length - 1))
   const word = again ?? shuffle(words.filter((w) => !avoid.includes(w.id)), rng)[0]
-  const options = shuffle(pickDistinct(shuffle(words, rng), [word], 4), rng)
+  const options = shuffle(pickDistinct(shuffle(words, rng), [word], count), rng)
   const from = bothWays && rng() < 0.5 ? 'tr' : 'en'
   return { word, options, from, to: from === 'en' ? 'tr' : 'en' }
 }

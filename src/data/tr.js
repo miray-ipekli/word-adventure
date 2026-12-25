@@ -489,6 +489,23 @@ export default {
   Pairs: 'Çift',
   'Play again': 'Tekrar oyna',
 
+  // ---- Falling words ----
+  'Falling words': 'Düşen kelimeler',
+  'Catch words': 'Kelimeleri yakala',
+  'Discover a few words on an island, then catch them as they fall.': 'Önce bir adada birkaç kelime keşfet, sonra onları düşerken yakala.',
+  'Crates are coming down by parachute! Tap the meaning of the word before the crate reaches the water. You have 3 lives, and the crates get faster.':
+    'Sandıklar paraşütle iniyor! Sandık suya değmeden kelimenin anlamına dokun. 3 canın var ve sandıklar gittikçe hızlanır.',
+  '{n} life left': '{n} can kaldı',
+  '{n} lives left': '{n} can kaldı',
+  'Speed {n}': 'Hız {n}',
+  Speed: 'Hız',
+  'Faster!': 'Hızlanıyoruz!',
+  '{n} crate caught': '{n} sandık yakalandı',
+  '{n} crates caught': '{n} sandık yakalandı',
+  Crates: 'Sandık',
+  'Good catch!': 'Güzel yakaladın!',
+  'The sea took them all this time': 'Bu sefer hepsini deniz aldı',
+
   // ---- Pip the parrot and game feel ----
   Egg: 'Yumurta',
   Chick: 'Yavru',

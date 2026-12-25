@@ -94,8 +94,32 @@ function formatWait(ms, t) {
   return t('{n} days', { n: Math.round(h / 24) })
 }
 
+// The card of a mini game: what it gives today, the record, and the button to play.
+function GameQuest({ id, icon, title, hint, ready, news, best, action, onPlay }) {
+  const t = useT()
+  return (
+    <article className={`quest sticker quest-${id}`}>
+      <div className="quest-head">
+        <span className="quest-icon" aria-hidden="true">
+          {icon}
+        </span>
+        <div>
+          <h3>{title}</h3>
+          <p className="muted">
+            {ready ? news : hint}
+            {best > 0 && ` ${t('Your record: {n}', { n: best })}`}
+          </p>
+        </div>
+      </div>
+      <button type="button" className={`btn btn-${id} btn-block`} disabled={!ready} onClick={onPlay}>
+        {ready ? action : t('Not enough words yet')}
+      </button>
+    </article>
+  )
+}
+
 export default function MapScreen(props) {
-  const { profile, sound, music, sync, family, familyWon, onFamilySeen, onStarred, onIsland, onReview, onTricky, onDive, onMemory, onAlbum, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
+  const { profile, sound, music, sync, family, familyWon, onFamilySeen, onStarred, onIsland, onReview, onTricky, onDive, onMemory, onFalling, onAlbum, onSpeak, onWords, onSettings, onSwitch, onLevelUp, onLang } = props
   const t = useT()
   const [chestOpen, setChestOpen] = useState(false)
 
@@ -109,8 +133,6 @@ export default function MapScreen(props) {
   const canDive = canPlay(met)
   const canMemory = canPlayMemory(met)
   const gamesLeft = rewardsLeft(profile)
-  const diveBest = bestOf(profile, 'dive')
-  const memoryBest = bestOf(profile, 'memory')
   // The mini games share the day's three rewards.
   const gameNews = gamesLeft
     ? t.plural(gamesLeft, '{n} more mini game gives XP today.', '{n} more mini games give XP today.')
@@ -153,26 +175,24 @@ export default function MapScreen(props) {
             onChest={() => setChestOpen(true)}
           />
           <div className="map-shortcuts">
-            <button
-              type="button"
-              className="map-shortcut"
-              aria-label={t('Treasure dive')}
-              onClick={() => (canDive ? onDive() : showQuest('.quest-dive'))}
-            >
-              <span aria-hidden="true">🤿</span>
-              {t('Dive!')}
-            </button>
+            {[
+              ['dive', '🤿', t('Treasure dive'), canDive, onDive],
+              ['memory', '🃏', t('Memory cards'), canMemory, onMemory],
+              ['falling', '🪂', t('Falling words'), canDive, onFalling],
+            ].map(([id, icon, name, ready, onPlay]) => (
+              <button
+                key={id}
+                type="button"
+                className="map-shortcut is-icon"
+                aria-label={name}
+                title={name}
+                onClick={() => (ready ? onPlay() : showQuest(`.quest-${id}`))}
+              >
+                <span aria-hidden="true">{icon}</span>
+              </button>
+            ))}
             <button type="button" className="map-shortcut is-icon" aria-label={t('Card album')} title={t('Card album')} onClick={onAlbum}>
               <span aria-hidden="true">🖼️</span>
-            </button>
-            <button
-              type="button"
-              className="map-shortcut is-icon"
-              aria-label={t('Memory cards')}
-              title={t('Memory cards')}
-              onClick={() => (canMemory ? onMemory() : showQuest('.quest-memory'))}
-            >
-              <span aria-hidden="true">🃏</span>
             </button>
             <button type="button" className="map-shortcut" aria-label={t('Family quest')} onClick={() => showQuest('.quest-family')}>
               <span aria-hidden="true">🏴‍☠️</span>
@@ -221,43 +241,41 @@ export default function MapScreen(props) {
 
           <FamilyQuest cards={family} won={familyWon} onWonSeen={onFamilySeen} />
 
-          <article className="quest sticker quest-dive">
-            <div className="quest-head">
-              <span className="quest-icon" aria-hidden="true">
-                🤿
-              </span>
-              <div>
-                <h3>{t('Treasure dive')}</h3>
-                <p className="muted">
-                  {!canDive
-                    ? t('Discover a few words on an island, then dive for treasure with them.')
-                    : gameNews}
-                  {diveBest > 0 && ` ${t('Your record: {n}', { n: diveBest })}`}
-                </p>
-              </div>
-            </div>
-            <button type="button" className="btn btn-dive btn-block" disabled={!canDive} onClick={onDive}>
-              {canDive ? t('Dive!') : t('Not enough words yet')}
-            </button>
-          </article>
+          <GameQuest
+            id="dive"
+            icon="🤿"
+            title={t('Treasure dive')}
+            hint={t('Discover a few words on an island, then dive for treasure with them.')}
+            ready={canDive}
+            news={gameNews}
+            best={bestOf(profile, 'dive')}
+            action={t('Dive!')}
+            onPlay={onDive}
+          />
 
-          <article className="quest sticker quest-memory">
-            <div className="quest-head">
-              <span className="quest-icon" aria-hidden="true">
-                🃏
-              </span>
-              <div>
-                <h3>{t('Memory cards')}</h3>
-                <p className="muted">
-                  {canMemory ? gameNews : t('Discover a few words on an island, then match them with their pictures.')}
-                  {memoryBest > 0 && ` ${t('Your record: {n}', { n: memoryBest })}`}
-                </p>
-              </div>
-            </div>
-            <button type="button" className="btn btn-memory btn-block" disabled={!canMemory} onClick={onMemory}>
-              {canMemory ? t('Play cards') : t('Not enough words yet')}
-            </button>
-          </article>
+          <GameQuest
+            id="memory"
+            icon="🃏"
+            title={t('Memory cards')}
+            hint={t('Discover a few words on an island, then match them with their pictures.')}
+            ready={canMemory}
+            news={gameNews}
+            best={bestOf(profile, 'memory')}
+            action={t('Play cards')}
+            onPlay={onMemory}
+          />
+
+          <GameQuest
+            id="falling"
+            icon="🪂"
+            title={t('Falling words')}
+            hint={t('Discover a few words on an island, then catch them as they fall.')}
+            ready={canDive}
+            news={gameNews}
+            best={bestOf(profile, 'falling')}
+            action={t('Catch words')}
+            onPlay={onFalling}
+          />
 
           <article className="quest sticker quest-boss">
             <div className="quest-head">
