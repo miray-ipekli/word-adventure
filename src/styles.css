@@ -22,7 +22,7 @@
   --bad: #e5484d;
   --bad-bg: #ffe4e1;
 
-  --display: 'Fredoka', 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
+  --display: 'Baloo 2', 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
   --body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --radius: 18px;
@@ -4630,10 +4630,9 @@ button.stage-node {
   border-radius: 16px;
   background: var(--paper);
   box-shadow: var(--lift);
-  /* the display font has no ş, ğ and İ, and these are always Turkish */
-  font-family: var(--body);
+  font-family: var(--display);
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
   cursor: pointer;
