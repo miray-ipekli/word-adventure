@@ -7,6 +7,7 @@ import { QUESTION_LABEL } from '../src/lib/srs.js'
 import { MIC_ERRORS } from '../src/lib/speech.js'
 import { PIECES } from '../src/lib/family.js'
 import { BUILDINGS, LAND_NAMES } from '../src/island/buildings.js'
+import { PARTS } from '../src/lib/village.js'
 import { DECOR_GROUPS } from '../src/lib/decor.js'
 import { AVATAR_GROUPS } from '../src/lib/storage.js'
 
@@ -52,6 +53,7 @@ export function dataKeys() {
     ...PIECES.map((p) => p.name),
     ...Object.values(BUILDINGS).map((b) => b.name),
     ...Object.values(LAND_NAMES),
+    ...PARTS,
     ...DECOR_GROUPS.map((g) => g.name),
     // GAME_NAMES in src/island/FlatIsland.jsx
     'Dive',

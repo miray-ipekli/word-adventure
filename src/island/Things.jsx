@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -7,6 +7,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bump } from './bumps.js'
 import { uniforms as light } from './daylight.js'
 import { Burst } from './Particles.jsx'
+import { ROOF } from '../lib/village.js'
+import { now } from './daylight.js'
 import { heightAt, PIER, plotById, random } from './terrain.js'
 
 const ISLAND = `${import.meta.env.BASE_URL}models/island.glb`
@@ -154,7 +156,7 @@ export function flowerGeometry() {
 const PETALS = [0xff8fb1, 0xffffff, 0xffb347, 0xc7a0ff, 0xff7a6b].map((h) => new THREE.Color(h))
 const petal = (it) => PETALS[Math.floor(it.tint * PETALS.length)]
 
-export function Plants({ palms, flowers }) {
+function Flowers({ items }) {
   const { flower, material } = useMemo(
     () => ({
       flower: flowerGeometry(),
@@ -164,12 +166,16 @@ export function Plants({ palms, flowers }) {
   )
   useEffect(() => () => [flower, material].forEach((x) => x.dispose()), [flower, material])
   return (
-    <>
-      <ModelCopies name="palm" items={palms} />
-      <Copies geometry={flower} material={material} items={flowers} tint={petal} />
-    </>
+    <Copies geometry={flower} material={material} items={items} tint={petal} />
   )
 }
+
+export const Plants = ({ palms, flowers }) => (
+  <>
+    <ModelCopies name="palm" items={palms} />
+    <Flowers items={flowers} />
+  </>
+)
 
 // A plank or post; the grain of the wood is in the normal map.
 const GRAIN = new THREE.Vector2(0.55, 0.55)
@@ -407,9 +413,25 @@ export function Clouds() {
   )
 }
 
-// What a grown building gets around it: supplies from level 2 (see Supplies), a gate with little flags from level 3.
+// What a grown building gets around it: supplies and a garden from level 2 (see Supplies), a gate with little flags and lamps from level 3.
 export const GROWN = [0, 1.22, 1.42, 1.6]
 const BUNTING = ['#ff7a6b', '#ffc83c', '#4fb8e8', '#7ccf5f', '#ff8fb1', '#ffc83c', '#4fb8e8']
+// Little lamps on the gate, which shine in the evening.
+const DIM = new THREE.Color('#fff3cf')
+const SHINE = new THREE.Color(4, 2.2, 0.7)
+function Bulbs() {
+  const lamp = useRef()
+  const geometry = useMemo(() => mergeGeometries(Array.from({ length: 8 }, (_, i) => (i - 3.5) * 0.25).map((x) => new THREE.IcosahedronGeometry(0.036, 1).translate(x, 1.05 + x * x * 0.26, 0.02))), [])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useFrame(() => {
+    lamp.current.color.copy(DIM).lerp(SHINE, now.lamp)
+  })
+  return (
+    <mesh geometry={geometry}>
+      <meshBasicMaterial ref={lamp} />
+    </mesh>
+  )
+}
 export function Extras({ plot, level }) {
   const pennant = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.085, 0), new THREE.Vector2(0.085, 0), new THREE.Vector2(0, -0.17)])), [])
   useEffect(() => () => pennant.dispose(), [pennant])
@@ -428,6 +450,7 @@ export function Extras({ plot, level }) {
               </mesh>
             )
           })}
+          <Bulbs />
         </group>
       )}
     </group>
@@ -438,55 +461,150 @@ export function Extras({ plot, level }) {
 // drawn in one step for the whole island.
 export function Supplies({ plots }) {
   const all = useMemo(() => {
-    const out = { barrel: [], crate_A_big: [], bush: [], resource_lumber: [], resource_stone: [] }
+    const out = { barrel: [], crate_A_big: [], bush: [], resource_lumber: [], resource_stone: [], flower: [] }
     const add = (plot, name, x, z, turn, scale, up = 0) => {
       const [s, c] = [Math.sin(plot.turn), Math.cos(plot.turn)]
-      out[name].push({ x: plot.x + x * c + z * s, y: heightAt(plot.x, plot.z) + up, z: plot.z - x * s + z * c, turn: plot.turn + turn, scale })
+      out[name].push({ tint: ((x * 7.3 + z * 3.1) % 1 + 1) % 1, x: plot.x + x * c + z * s, y: heightAt(plot.x, plot.z) + up, z: plot.z - x * s + z * c, turn: plot.turn + turn, scale })
     }
-    for (const { id, step, level } of plots) {
+    for (const { id, stage } of plots) {
       const plot = plotById(id)
       const side = plot.x > 0 ? -1 : 1 // the flag of the exam stands on the other side
-      if (step === 0) {
-        add(plot, 'resource_lumber', -0.45, -0.25, 0.5, 1.2, 0.02)
-        add(plot, 'resource_stone', 0.45, -0.3, 0, 1.1, 0.02)
-      } else if (step === 4 && level > 1) {
+      if (stage < ROOF) {
+        // in the middle of an empty plot, next to the walls as soon as somebody builds
+        const far = stage ? 1.3 : 0.45
+        add(plot, 'resource_lumber', -far, stage ? 0.75 : -0.25, stage ? 1.4 : 0.5, 1.2, 0.02)
+        add(plot, 'resource_stone', far, stage ? 0.75 : -0.3, 0, 1.1, 0.02)
+      } else if (stage > ROOF) {
         add(plot, 'barrel', side * 1.32, 0.62, 0, 1.5)
         add(plot, 'crate_A_big', side * 1.4, 0.2, 0.3, 1.4)
         add(plot, 'bush', side * 1.05, 1.12, 0, 1.3)
+        // the garden: bushes at the back and flowers along the way to the door
+        for (const s of [-1, 1]) add(plot, 'bush', s * 1.25, -0.75, 0, 1.1)
+        for (const s of [-1, 1]) for (let i = 0; i < 4; i++) add(plot, 'flower', s * (0.62 + (i % 2) * 0.13), 1.02 + i * 0.17, i * 1.3, 1.5)
       }
     }
     return out
-  }, [plots.map((p) => `${p.id}${p.step}${p.level}`).join()])
-  return Object.entries(all).map(([name, items]) => <ModelCopies key={name} name={name} items={items} />)
+  }, [plots.map((p) => `${p.id}${p.stage}`).join()])
+  const { flower, ...packed } = all
+  return (
+    <>
+      {Object.entries(packed).map(([name, items]) => (
+        <ModelCopies key={name} name={name} items={items} />
+      ))}
+      <Flowers items={flower} />
+    </>
+  )
 }
 
-const ease = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2
+// ---- Buildings ----
+// How much of the walls stands on the steps 1 to 4 of village.js; a model can have its own heights.
+const WALLS = [0, 0.3, 0.62, 1]
+const RISE_AFTER = 1.5 // seconds until the camera is there
+const RISE = 2.6
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const BOARDS = [0xd79e63, 0xc98f55]
 
-// A building on its plot. `step` 0 is an empty plot, 1-3 the building site, 4 the finished building;
-// every new step pops up.
-export function Building({ model, step, scale = 1.5, fit = 1, plot, onTap }) {
-  const ref = useRef()
-  const born = useRef(null)
-  const before = useRef(step)
-  const grown = useRef(false)
-  if (before.current !== step) {
-    before.current = step
-    grown.current = true
-  }
-  useLayoutEffect(() => {
-    // the first drawing stands still, later steps pop
-    born.current = born.current === null ? -9 : performance.now() / 1000
-  }, [step, scale])
+// The house up to `cut` (a ref with 0-1), open at the top, with a wooden floor on the highest walls.
+function Walls({ name, cut, scale, ground }) {
+  const source = useModel(name)
+  const { object, plane, size, materials } = useMemo(() => {
+    const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0)
+    const materials = []
+    const copy = source.clone()
+    copy.traverse((o) => {
+      if (!o.isMesh) return
+      o.castShadow = true
+      o.receiveShadow = true
+      o.material = Object.assign(o.material.clone(), { side: THREE.DoubleSide, clippingPlanes: [plane], clipShadows: true })
+      materials.push(o.material)
+    })
+    copy.position.set(0, 0, 0)
+    copy.rotation.set(0, 0, 0)
+    copy.updateMatrixWorld(true)
+    return { object: copy, plane, materials, size: new THREE.Box3().setFromObject(copy).getSize(new THREE.Vector3()) }
+  }, [source])
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
+  const floor = useRef()
+  const planks = useMemo(() => {
+    const [w, d] = [Math.min(size.x, 1.1) * 0.62, Math.min(size.z, 1.1) * 0.62]
+    return mergeGeometries(Array.from({ length: 6 }, (_, k) => paint(new THREE.BoxGeometry(w / 6 - 0.008, 0.03, d).translate(((k + 0.5) / 6 - 0.5) * w, 0, 0), BOARDS[k % 2])))
+  }, [size])
+  useEffect(() => () => planks.dispose(), [planks])
   useFrame(() => {
-    const t = Math.min(1, (performance.now() / 1000 - born.current) / 0.5)
-    const k = t < 0 || born.current === -9 ? 1 : ease(t)
-    const s = step === 4 ? scale * fit : scale
-    ref.current.scale.set(s * (2 - k), s * k, s * (2 - k))
+    const y = size.y * cut.current
+    plane.constant = ground + y * scale
+    floor.current.position.y = y - 0.05
+    floor.current.visible = cut.current < 0.99
   })
-  const name = step === 4 ? model : [null, 'stage_A', 'stage_B', 'stage_C'][step]
+  return (
+    <>
+      <primitive object={object} />
+      <mesh ref={floor} geometry={planks} material={PAINTED} castShadow receiveShadow />
+    </>
+  )
+}
+
+// The foundation: a low wall of stone around earth, with the first posts and a plan of the door.
+const STONE = [0xaeb7c1, 0x9aa4b0, 0xbcc4cd]
+let footing
+function footingGeometry() {
+  if (footing) return footing
+  const parts = [paint(new THREE.BoxGeometry(1.2, 0.04, 1.1).translate(0, 0.03, 0), 0xa9784c)]
+  const block = (x, z, w, d) => parts.push(paint(new THREE.BoxGeometry(w - 0.015, 0.2, d - 0.015).translate(x, 0.09 + (parts.length % 3) * 0.008, z), STONE[parts.length % 3]))
+  for (let i = 0; i < 5; i++) {
+    const at = (i - 2) * 0.27
+    block(at, -0.55, 0.26, 0.17)
+    block(-0.6, at, 0.17, 0.26)
+    block(0.6, at, 0.17, 0.26)
+    if (i !== 2) block(at, 0.55, 0.26, 0.17) // the gap is for the door
+  }
+  for (const x of [-0.6, 0.6]) for (const z of [-0.55, 0.55]) parts.push(paint(new THREE.BoxGeometry(0.07, 0.62, 0.07).translate(x, 0.31, z), 0xa8713f))
+  footing = mergeGeometries(parts)
+  return footing
+}
+const PAINTED = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })
+const Footing = () => <mesh geometry={footingGeometry()} material={PAINTED} castShadow receiveShadow />
+
+// A building on its plot. `stage` 0 is an empty plot, 1 the foundation, 2 and 3 the floors, from 4 on the
+// finished house. A new stage waits for the camera, then the walls rise, with dust and confetti at the end.
+export function Building({ model, stage = 4, scale = 1.5, fit = 1, plot, onTap }) {
+  const [shown, setShown] = useState(stage)
+  const [burst, setBurst] = useState(null)
+  const cut = useRef(WALLS[Math.min(stage, 4) - 1] ?? 0)
+  const move = useRef(null)
+  const body = useRef()
+  useEffect(() => {
+    if (stage === shown) return
+    const first = shown === 0
+    const quick = still()
+    move.current = { from: cut.current, to: WALLS[Math.min(stage, 4) - 1] ?? 0, at: performance.now() / 1000 + (quick || first ? 0 : RISE_AFTER), time: quick ? 0.01 : first ? 0.6 : RISE, first }
+    if (first || stage < 1) setShown(stage)
+  }, [stage])
+  useFrame(() => {
+    const m = move.current
+    if (!m) return
+    const t = (performance.now() / 1000 - m.at) / m.time
+    if (t < 0) return
+    if (!m.started) {
+      m.started = true
+      setBurst({ kind: 'dust', n: m.at })
+    }
+    const k = Math.min(1, t)
+    const soft = k * k * (3 - 2 * k)
+    cut.current = m.from + (m.to - m.from) * soft
+    if (m.first) body.current.scale.setScalar(0.4 + 0.6 * soft)
+    if (k < 1) return
+    move.current = null
+    body.current.scale.setScalar(1)
+    setShown(stage)
+    if (!m.first && stage > 1) setBurst({ kind: 'confetti', n: m.at + 1 })
+  })
+  const size = scale * fit
+  const ground = heightAt(plot.x, plot.z)
+  const works = shown > 0 && shown < 4
   return (
     <group
-      position={[plot.x, heightAt(plot.x, plot.z), plot.z]}
+      position={[plot.x, ground, plot.z]}
       rotation-y={plot.turn}
       onClick={(e) => {
         if (e.delta > 8) return // the island was dragged
@@ -496,15 +614,23 @@ export function Building({ model, step, scale = 1.5, fit = 1, plot, onTap }) {
       onPointerOver={() => (document.body.style.cursor = 'pointer')}
       onPointerOut={() => (document.body.style.cursor = '')}
     >
-      {step === 0 && (
-          <mesh rotation-x={-Math.PI / 2} position-y={0.02} receiveShadow>
-            <circleGeometry args={[1.05, 28]} />
-            <meshStandardMaterial color="#e9c88c" roughness={1} />
-          </mesh>
+      {shown < 4 && (
+        <mesh rotation-x={-Math.PI / 2} position-y={0.02} receiveShadow>
+          <circleGeometry args={[1.05, 28]} />
+          <meshStandardMaterial color="#e9c88c" roughness={1} />
+        </mesh>
       )}
-      <group ref={ref}>{name && <Model name={name} />}</group>
-      {step > 0 && step < 4 && <Model name="scaffolding" scale={1.15} />}
-      {grown.current && step > 0 && <Burst key={step} kind={step === 4 ? 'confetti' : 'dust'} />}
+      <group ref={body}>
+        {works && <Footing />}
+        {works && (
+          <group scale={size}>
+            <Walls name={model} cut={cut} scale={size} ground={ground} />
+          </group>
+        )}
+        {works && shown > 1 && <Model name="scaffolding" scale={1.1} rotation-y={Math.PI} />}
+        {shown >= 4 && <Model name={model} scale={size} />}
+      </group>
+      {burst && <Burst key={burst.n} kind={burst.kind} />}
     </group>
   )
 }

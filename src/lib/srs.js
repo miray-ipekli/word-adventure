@@ -100,24 +100,6 @@ export function isDue(card, now = Date.now()) {
   return !!card && card.due <= now
 }
 
-export function topicStats(profile, topicId) {
-  const words = activeWords(profile, topicId)
-  const stats = { total: words.length, new: 0, learning: 0, tricky: 0, mastered: 0, started: 0, strong: 0, due: 0, progress: 0 }
-  // strong: recalled on three different days (box 5+), the bar for conquering an island
-  const now = Date.now()
-  let boxes = 0
-  for (const w of words) {
-    const card = profile.cards[w.id]
-    stats[statusOf(card)] += 1
-    if (card) stats.started += 1
-    if (card && card.box >= STRONG_BOX) stats.strong += 1
-    if (isDue(card, now)) stats.due += 1
-    boxes += Math.min(card?.box ?? 0, MASTERED_BOX)
-  }
-  stats.progress = words.length ? boxes / (words.length * MASTERED_BOX) : 0
-  return stats
-}
-
 export function dueCount(profile) {
   const now = Date.now()
   const index = wordIndex(profile)

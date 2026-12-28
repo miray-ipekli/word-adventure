@@ -26,16 +26,19 @@ import { RESIDENTS, settle, wishesOf, withWishes } from '../lib/residents.js'
 import { play } from '../lib/sound.js'
 import { caps, speak } from '../lib/speech.js'
 import { activeWords, buildSession, dueCount, levelName, nextDueAt, nextLevel, starredWords, trickyWords } from '../lib/srs.js'
-import { buildOn, coinsOf, giftOf, growth, hasFlag, isBuilt, layout, nextPrice, openRegions, REGIONS, XP_PER_COIN } from '../lib/village.js'
+import { buildOn, coinsOf, giftOf, growSteps, growth, hasFlag, isBuilt, layout, nextPrice, openRegions, PARTS, raise, REGIONS, ROOF, STEP_COINS, stepOf, XP_PER_COIN } from '../lib/village.js'
 import { BUILDINGS, LAND_NAMES } from './buildings.js'
 import FlatIsland from './FlatIsland.jsx'
 import IslandWorld from './IslandWorld.jsx'
 import { canPlace, freeSpot } from './placing.js'
+import { plotById } from './terrain.js'
 import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
 import { GiftCard, WishBox, WishRows } from './Wishes.jsx'
 import './island.css'
 
 const SAY_MS = 3200
+// `stage` is the step of the building (village.js), `level` how large the finished house is.
+const staged = (stage) => ({ stage, level: Math.max(1, stage - ROOF + 1) })
 const GAMES = { dive: TreasureDive, falling: FallingWords, memory: MemoryGame }
 const SCENES = { story: StoryTower, roleplay: RolePlay }
 const DIP = 1350 // the flight to the pier, before the camera goes under water
@@ -111,7 +114,6 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     onOpen(name, filter)
   }
   const [flat, setFlat] = useState(() => !canDraw())
-  const [site, setSite] = useState({}) // building sites: plot id -> 1, 2 or 3
   const [active, setActive] = useState(() => (Object.keys(layout({ village: profile.village })).length ? null : 'welcome'))
   const [choice, setChoice] = useState(null) // the topic picked for an empty plot
   const [why, setWhy] = useState(null) // the topic whose exam is still closed
@@ -165,12 +167,12 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   // A new land shows itself when the building that opens it is finished.
   const opened = openRegions(profile)
   const shownLands = useRef(opened)
-  if (!Object.values(site).some(Boolean)) shownLands.current = opened
+  if (!run) shownLands.current = opened
   const open = shownLands.current
   const now = REGIONS.filter((r) => open.includes(r.id)).flatMap((r) =>
     r.plots.map((id) => {
       const topic = places[id]
-      return topic ? { id, topic, ...BUILDINGS[topic], name: t(BUILDINGS[topic].name), step: site[id] ?? 4, ...growth(profile, topic) } : { id, step: 0, name: t('Empty plot') }
+      return topic ? { id, topic, ...BUILDINGS[topic], name: t(BUILDINGS[topic].name), step: 4, ...growth(profile, topic), ...staged(stepOf(profile, topic)) } : { id, step: 0, stage: 0, name: t('Empty plot') }
     }),
   )
   const seenLands = useRef(open.length)
@@ -198,10 +200,11 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   // Pays for what was fulfilled; returns what to tell about it.
   const thank = () => {
     const { profile: next, thanks, gifts } = settle(profile, { day })
-    if (next === profile) return { extra: 0, happy: [] }
-    update((p) => settle(p, { day }).profile)
+    const paid = coinsOf(growSteps(profile)) - coins // steps that came with learned words
+    if (next === profile && !paid) return { extra: 0, happy: [] }
+    update((p) => growSteps(settle(p, { day }).profile))
     if (gifts.length) later(1200, () => setActive(`gift-${gifts[0]}`))
-    return { extra: thanks.reduce((sum, w) => sum + w.coins, 0), happy: thanks.map((w) => RESIDENTS[w.topic].name) }
+    return { extra: thanks.reduce((sum, w) => sum + w.coins, paid), happy: thanks.map((w) => RESIDENTS[w.topic].name) }
   }
   const plot = plots.find((p) => p.id === active)
   const topicsLeft = TOPICS.filter((x) => !isBuilt(profile, x.id)).map((x) => x.id)
@@ -210,7 +213,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const start = useRef(null)
   useEffect(() => {
     if (run) {
-      start.current ??= { coins, levels: Object.fromEntries(now.map((p) => [p.id, p.level])), flags }
+      start.current ??= { coins, stages: Object.fromEntries(now.map((p) => [p.id, p.stage])), flags }
       setNews(null)
       return
     }
@@ -218,7 +221,9 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     const was = start.current
     start.current = null
     const { extra, happy } = thank()
-    const grown = built.filter((p) => p.level > was.levels[p.id]).map((p) => p.name)
+    const risen = built.filter((p) => p.stage > was.stages[p.id])
+    const grown = risen.map((p) => ({ name: p.name, part: t(PARTS[p.stage - 1]) }))
+    if (risen.length && !flat) later(60, () => setLook({ at: plotById(risen[0].id) }))
     const won = now.filter((p) => flags.includes(p.id) && !was.flags.includes(p.id)).map((p) => p.name)
     if (coins + extra <= was.coins && !grown.length && !won.length) return
     tell({ coins: coins + extra - was.coins, grown, won, happy })
@@ -226,7 +231,8 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       play(grown.length ? 'fanfare' : 'coin')
       popElement(purse.current)
     })
-    if (grown.length || won.length || happy.length) react('cheer')
+    if (grown.length) later(flat ? 0 : 4200, () => react('cheer'))
+    else if (won.length || happy.length) react('cheer')
   }, [run])
   // Without a game before it: something was put up, or another device did it.
   const cheerFor = (extra, happy) => {
@@ -247,20 +253,12 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   }, [waiting, !placing])
 
   const build = (id, topic) => {
-    if (!topic || site[id] || price > coins) return
-    const step = (n) => setSite((s) => ({ ...s, [id]: n }))
+    if (!topic || price > coins) return
     update((p) => buildOn(p, topic, id))
     setChoice(null)
     popElement(purse.current)
     play('coin')
-    step(1)
-    later(900, () => step(2))
-    later(1800, () => step(3))
-    later(2700, () => {
-      step(undefined)
-      play('fanfare')
-      react('cheer')
-    })
+    react('happy')
   }
 
   // ---- Decorations ----
@@ -340,6 +338,12 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     else openScene(w.ask === 'story' ? 'story' : 'roleplay')
   }
 
+  // An activity was finished at a building: the builders can go on.
+  const finished = (field) => {
+    onMark(run.topicId, { [field]: Date.now() })
+    update((p) => raise(p, run.topicId))
+  }
+
   const Game = GAMES[run?.game]
   const Scene = SCENES[run?.kind]
   const pick = (id) => {
@@ -405,7 +409,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           {Game ? (
             <Game profile={profile} soundOn={sound.on} world={world} onFinish={(result) => onFinishGame(run.game, result)} onExit={closeGame} />
           ) : Scene ? (
-            <Scene profile={profile} topicId={run.topicId} actions={actions} world={world} onDone={() => onMark(run.topicId, { [run.kind === 'story' ? 'storyAt' : 'roleplayAt']: Date.now() })} onExit={leave} />
+            <Scene profile={profile} topicId={run.topicId} actions={actions} world={world} onDone={() => finished(run.kind === 'story' ? 'storyAt' : 'roleplayAt')} onExit={leave} />
           ) : (
             <Session
               profile={profile}
@@ -415,7 +419,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
               actions={actions}
               world={world && { react }}
               onExamDone={(passed) => onMark(run.topicId, passed ? { examPassedAt: Date.now() } : { examFailedOn: todayKey() })}
-              onDone={() => run.kind === 'island' && run.topicId !== CUSTOM_TOPIC.id && onMark(run.topicId, { lessonAt: Date.now() })}
+              onDone={() => run.kind === 'island' && run.topicId !== CUSTOM_TOPIC.id && finished('lessonAt')}
               onExit={leave}
             />
           )}
@@ -446,8 +450,8 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
               {news.won.map((name) => (
                 <span key={name}>🚩 {t('Your flag flies here: {name}', { name })}</span>
               ))}
-              {news.grown.map((name) => (
-                <span key={name}>⭐ {t('It has grown: {name}', { name })}</span>
+              {news.grown.map(({ name, part }) => (
+                <span key={name}>🏗️ {t('{name}: {part} is ready!', { name, part })}</span>
               ))}
             </p>
           )}
@@ -582,12 +586,6 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       return <BuildingCard key={plot.id} profile={profile} plot={plot} wish={wishes.find((w) => w.topic === plot.topic)} missing={missingFor(wished[plot.topic])} flat={flat} onSay={(text) => sound.on && speak(text)} onWish={() => fulfil(wished[plot.topic], plot.id)} onClose={close} onLesson={() => startSession('island', plot.id, plot.topic)} onScene={openScene} onCastle={() => pick('castle')} />
     return (
       <Card title={`${plot.icon ?? '🔨'} ${plot.name}`} onClose={close}>
-        {plot.step > 0 ? (
-          <button type="button" className="btn btn-primary btn-block" disabled>
-            {t('Building…')}
-          </button>
-        ) : (
-          <>
             <p>{t('What shall we build here?')}</p>
             <div className="island-choice">
               {[
@@ -622,8 +620,6 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
                 {t('Still missing:')} <Coins n={price - coins} />. {t('Take a lesson or play a mini game to earn them.')}
               </p>
             )}
-          </>
-        )}
       </Card>
     )
   }
@@ -771,7 +767,39 @@ function Quests({ profile, wishes, onVisit, onClose, onSession, onWords }) {
   )
 }
 
-// A finished building: its lesson, story and role-play, and what to do next.
+// The steps of a building, and what brings the next one.
+const PART_ICONS = ['🧱', '🚪', '🪟', '🏠', '🌷', '🎉']
+function Steps({ plot }) {
+  const t = useT()
+  const { stage } = plot
+  const part = t(PARTS[stage] ?? '')
+  const left = Math.max(1, (plot.next ?? 0) - plot.known)
+  return (
+    <div className="island-growth">
+      <ol className="steps" aria-label={t('Step {n} of {total}', { n: stage, total: PARTS.length })}>
+        {PARTS.map((name, i) => (
+          <li key={name} className={i < stage ? 'is-done' : i === stage ? 'is-next' : ''} title={t(name)}>
+            <span aria-hidden="true">{PART_ICONS[i]}</span>
+          </li>
+        ))}
+      </ol>
+      {stage >= ROOF && plot.next && <Bar value={plot.known / plot.next} />}
+      <span>
+        {stage >= PARTS.length ? (
+          t('This building is finished. It looks wonderful!')
+        ) : (
+          <>
+            <strong>{t('Next: {part}', { part })}</strong> <Coins n={`+${STEP_COINS}`} />
+            <br />
+            {stage < ROOF ? t('Finish one lesson, story or role-play here.') : t.plural(left, 'Learn {n} more word.', 'Learn {n} more words.')}
+          </>
+        )}
+      </span>
+    </div>
+  )
+}
+
+// A building: its steps, its lesson, story and role-play, and what to do next.
 function BuildingCard({ profile, plot, wish, missing, flat, onSay, onWish, onClose, onLesson, onScene, onCastle }) {
   const t = useT()
   const [note, setNote] = useState(null)
@@ -807,15 +835,12 @@ function BuildingCard({ profile, plot, wish, missing, flat, onSay, onWish, onClo
       onClose={onClose}
       title={
         <>
-          {plot.icon} {plot.name} <span className="island-level">{t('Level {n}', { n: plot.level })}</span>
+          {plot.icon} {plot.name}
         </>
       }
     >
       <WishBox profile={profile} topic={plot.topic} wish={wish} missing={missing} flat={flat} onSay={onSay} onGo={onWish} />
-      <div className="island-growth">
-        <Bar value={plot.next ? plot.known / plot.next : 1} />
-        <span>{plot.next ? t.plural(plot.next - plot.known, 'Learn {n} more word and it grows', 'Learn {n} more words and it grows') : t('It is as big as it gets!')}</span>
-      </div>
+      <Steps plot={plot} />
       <StagePath stages={s.stages} current={s.current} onPlay={onLesson} />
       <p>{next.text}</p>
       {!wished && (

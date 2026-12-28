@@ -9,6 +9,7 @@ import { Bench, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier,
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
 import { useT } from '../lib/i18n.js'
 import { isWinter } from '../winter/season.js'
+import { PARTS, ROOF } from '../lib/village.js'
 import { LAND_NAMES } from './buildings.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import Winter from './Winter.jsx'
@@ -236,14 +237,14 @@ function Meter() {
   return null
 }
 
-function Sign({ plot, lift: top, step, level, icon, name, wish, active, onTap }) {
+function Sign({ plot, lift: top, step, stage, level, icon, name, wish, active, onTap }) {
   const t = useT()
-  const lift = step === 0 ? 1 : step === 4 ? top * (level ? GROWN[level] / GROWN[3] : 1) : 1.7
+  const lift = step === 0 ? 1 : stage < 2 ? 1.35 : stage < ROOF ? 2.25 : top * (level ? GROWN[level] / GROWN[3] : 1)
   return (
     <Html position={[plot.x, heightAt(plot.x, plot.z) + lift, plot.z]} center zIndexRange={[20, 0]}>
       <button type="button" className={`plot-sign ${step === 4 ? '' : 'is-empty'} ${active ? 'is-active' : ''}`} onClick={onTap}>
         <span aria-hidden="true">{step === 4 ? icon : '🔨'}</span> {name}
-        {step === 4 && level > 1 && <span className="sign-level">{level}</span>}
+        {stage > 0 && <span className="sign-level">{stage < PARTS.length ? `${stage}/${PARTS.length}` : '★'}</span>}
         {wish && (
           <span className="sign-wish" role="img" aria-label={t('has a wish')}>
             !
@@ -295,7 +296,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
     ...PROPS.filter(([name]) => name === 'streetlight').map(([, x, z, turn, s]) => underLamp(x, z, turn, s)),
     ...decor.filter((d) => d.kind === 'lamp').map((d) => underLamp(d.x, d.z, d.turn, 1.15)),
     ...decor.filter((d) => d.kind === 'campfire').map((d) => ({ x: d.x, z: d.z, r: 1.5 })),
-    ...[HOME, CASTLE, ...plots.filter((p) => p.step === 4).map((p) => plotById(p.id))].filter(shown).map((p) => atDoor(p)),
+    ...[HOME, CASTLE, ...plots.filter((p) => p.stage >= ROOF).map((p) => plotById(p.id))].filter(shown).map((p) => atDoor(p)),
   ]
   const nature = useMemo(() => {
     const { bush, flower, rock_single_A, ...rest } = plants()
@@ -303,7 +304,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
     return { ...rest, bush: without(bush, on), flower: without(flower, on), rock_single_A: without(rock_single_A, on) }
   }, [decor, placing?.kind, placing?.x, placing?.z])
   return (
-    <Canvas frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
+    <Canvas onCreated={({ gl }) => (gl.localClippingEnabled = true)} frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[SKY]} />
       <PerformanceAdapter />
       <Daylight always={alwaysDay} under={under} />
@@ -341,19 +342,19 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <Pools items={pools} />
         <Supplies plots={plots.filter((p) => shown(plotById(p.id)))} />
         <group visible={shown(HOME)}>
-          <Building model="home_A" step={4} scale={1.75} plot={HOME} onTap={() => onPlot('home')} />
+          <Building model="home_A" scale={1.75} plot={HOME} onTap={() => onPlot('home')} />
         </group>
-        {plots.map(({ id, model, fit, step, level }) => {
+        {plots.map(({ id, model, fit, stage, level }) => {
           const plot = plotById(id)
           return (
             <group key={id} visible={shown(plot)}>
-              <Building model={model} fit={fit} step={step} scale={step === 4 ? GROWN[level] : 1.5} plot={plot} onTap={() => onPlot(id)} />
-              {step === 4 && <Extras plot={plot} level={level} />}
+              <Building model={model} fit={fit} stage={stage} scale={GROWN[level ?? 1]} plot={plot} onTap={() => onPlot(id)} />
+              {stage > ROOF && <Extras plot={plot} level={level} />}
             </group>
           )
         })}
         <group visible={shown(CASTLE)}>
-          <Building model="castle" step={4} scale={1.12} plot={CASTLE} onTap={() => onPlot('castle')} />
+          <Building model="castle" scale={1.12} plot={CASTLE} onTap={() => onPlot('castle')} />
         </group>
         {LANDS.map((l) => (
           <group key={l.id} visible={calm || !shown(l)}>

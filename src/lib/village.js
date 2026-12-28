@@ -30,8 +30,9 @@ export function coinsOf(profile) {
   const { village } = profile
   if (!village) return 0
   const spent = [...Object.values(village.built), ...Object.values(village.decor ?? {})].reduce((sum, b) => sum + b.price, 0)
+  const raised = Object.values(village.steps ?? {}).reduce((sum, steps) => sum + Object.keys(steps).length, 0) * STEP_COINS
   const thanks = Object.values(village.friends ?? {}).flatMap(Object.values).reduce((sum, n) => sum + n, 0)
-  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks - spent)
+  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised - spent)
 }
 
 // An exam that was passed at any level, also in the time of the old map.
@@ -79,7 +80,7 @@ export function nextPrice(profile) {
 export function buildOn(profile, topicId, plot, now = Date.now()) {
   const price = nextPrice(profile)
   if (!profile.village || isBuilt(profile, topicId) || price > coinsOf(profile) || layout(profile)[plot]) return profile
-  return { ...profile, village: { ...profile.village, built: { ...profile.village.built, [topicId]: { at: now, price, plot } } } }
+  return { ...profile, village: { ...profile.village, built: { ...profile.village.built, [topicId]: { at: now, price, plot, grows: true } } } }
 }
 
 // ---- Growing ----
@@ -101,6 +102,49 @@ export function growth(profile, topicId) {
   const top = Math.max(...all.map((g) => g.level))
   const { level, known, next } = all.find((g) => g.id === profile.level && g.level === top) ?? all.find((g) => g.level === top)
   return { level, known, next }
+}
+
+// ---- Rising step by step ----
+// A building starts as a foundation. The first three steps come with every lesson, story or role-play that
+// is finished there; the last two with the words of its topic (levels 2 and 3 above).
+// village.steps = { [topic]: { [step]: when } } is only added to, and every step brings some coins.
+// Buildings from before this rule (without `grows`) and conquered ones stand finished.
+export const PARTS = ['Foundation', 'Ground floor', 'Upper floor', 'Roof', 'Garden', 'Lights']
+export const ROOF = 4 // from this step on it is a real house
+export const STEP_COINS = 5
+
+const rises = (profile, topicId) => !!profile.village?.built[topicId]?.grows && !hasFlag(profile, topicId)
+const lastStep = (profile, topicId) => Math.max(1, ...Object.keys(profile.village.steps?.[topicId] ?? {}).map(Number))
+
+export function stepOf(profile, topicId) {
+  const full = ROOF - 1 + growth(profile, topicId).level
+  if (!rises(profile, topicId)) return full
+  const last = lastStep(profile, topicId)
+  return last < ROOF ? last : Math.max(last, full)
+}
+
+const addSteps = (profile, topicId, list, now) => ({
+  ...profile,
+  village: { ...profile.village, steps: { ...profile.village.steps, [topicId]: { ...profile.village.steps?.[topicId], ...Object.fromEntries(list.map((n) => [n, now])) } } },
+})
+
+// An activity was finished at this building.
+export function raise(profile, topicId, now = Date.now()) {
+  if (!rises(profile, topicId)) return profile
+  const last = lastStep(profile, topicId)
+  return last < ROOF ? addSteps(profile, topicId, [last + 1], now) : profile
+}
+
+// Writes down the steps that came with learned words, wherever they were learned.
+export function growSteps(profile, now = Date.now()) {
+  let next = profile
+  for (const topicId of Object.keys(profile.village?.built ?? {})) {
+    if (!rises(profile, topicId)) continue
+    const last = lastStep(profile, topicId)
+    const step = stepOf(profile, topicId)
+    if (step > last) next = addSteps(next, topicId, Array.from({ length: step - last }, (_, i) => last + 1 + i), now)
+  }
+  return next
 }
 
 // ---- Two devices ----
@@ -125,6 +169,13 @@ export function mergeVillage(a, b) {
     for (const [topic, days] of Object.entries(b.friends ?? {})) {
       out.friends[topic] = { ...out.friends[topic] }
       for (const [day, coins] of Object.entries(days)) out.friends[topic][day] = Math.max(out.friends[topic][day] ?? 0, coins)
+    }
+  }
+  if (a.steps || b.steps) {
+    out.steps = { ...a.steps }
+    for (const [topic, steps] of Object.entries(b.steps ?? {})) {
+      out.steps[topic] = { ...out.steps[topic] }
+      for (const [n, at] of Object.entries(steps)) out.steps[topic][n] = Math.min(out.steps[topic][n] ?? at, at)
     }
   }
   const wishes = laterWishes(a.wishes, b.wishes)

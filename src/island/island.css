@@ -261,3 +261,14 @@
 .wish-go .coins { color: var(--ink); }
 .island-card h3 { margin: 10px 0 0; font-family: var(--display); font-size: 1rem; font-weight: 600; }
 .island-card .decor-head + .btn-block { margin-top: 14px; }
+
+/* A long topic name takes two lines on a phone instead of being cut. */
+@media (max-width: 560px) { .in-world .combo { white-space: normal; font-size: 0.9rem; line-height: 1.15; text-align: center; } }
+
+/* ---------- The steps of a building ---------- */
+.steps { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; padding: 0; list-style: none; }
+.steps li { position: relative; flex: 1; display: grid; place-items: center; height: 38px; border-radius: 12px; background: #efe3c6; font-size: 1.2rem; }
+.steps li > span { opacity: 0.45; filter: grayscale(1); }
+.steps .is-done { background: #bfe6a8; }
+.steps .is-done > span, .steps .is-next > span { opacity: 1; filter: none; }
+.steps .is-next { background: #fff0c9; box-shadow: inset 0 0 0 2px #e0a31c; }

@@ -17,7 +17,7 @@ test('old work becomes a gift, the first building is free, and the island is sav
   await sign(page, 'Empty plot').click()
   await sign(card(page), 'Farm').click()
   await card(page).getByRole('button', { name: 'Build: the first one is free' }).click()
-  await expect(card(page)).toContainText('Learn', { timeout: 8000 }) // finished: the card of the building
+  await expect(card(page)).toContainText('Next: Ground floor') // only the foundation stands
   await expect(page.locator('.island-purse')).toHaveText(/^100/)
   await page.getByRole('button', { name: 'Close' }).click()
 

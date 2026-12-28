@@ -1,7 +1,7 @@
 import Parrot from '../components/Parrot.jsx'
 import { useT } from '../lib/i18n.js'
 import { MASCOT_NAME } from '../lib/mascot.js'
-import { REGIONS } from '../lib/village.js'
+import { PARTS, REGIONS } from '../lib/village.js'
 import { LAND_NAMES } from './buildings.js'
 
 export const GAME_NAMES = { dive: 'Dive', falling: 'Crates', memory: 'Cards' }
@@ -24,7 +24,7 @@ export default function FlatIsland({ plots, open, flags, stage, onPlot, onGame, 
         <section key={r.id}>
           <h2>{t(LAND_NAMES[r.id])}</h2>
           {open.includes(r.id)
-            ? plots.filter((p) => r.plots.includes(p.id)).map((p) => place(p.id, p.step === 4 ? (flags.includes(p.id) ? '🚩' : p.icon) : '🔨', p.wish ? `${p.name} 💬` : p.name, () => onPlot(p.id), p.step === 4 ? '' : 'is-empty'))
+            ? plots.filter((p) => r.plots.includes(p.id)).map((p) => place(p.id, p.step === 4 ? (flags.includes(p.id) ? '🚩' : p.icon) : '🔨', `${p.name}${p.stage > 0 && p.stage < PARTS.length ? ` ${p.stage}/${PARTS.length}` : ''}${p.wish ? ' 💬' : ''}`, () => onPlot(p.id), p.step === 4 ? '' : 'is-empty'))
             : place(r.id, '☁️', t('In the mist'), () => onMist(r.id), 'is-mist')}
           {r.id === 'first' && [place('home', '🏠', t('Your home'), () => onPlot('home')), place('castle', '🏰', t('Castle'), () => onPlot('castle')), ...Object.keys(GAME_NAMES).map((id) => place(id, GAME_ICONS[id], t(GAME_NAMES[id]), () => onGame(id), 'is-game'))]}
         </section>

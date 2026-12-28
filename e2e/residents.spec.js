@@ -60,7 +60,7 @@ test('leaving a lesson early fulfils nothing', async ({ page }) => {
 
 test('a new day brings a wish by itself', async ({ page }) => {
   await signedIn(page, explorer())
-  await expect(sign(page, 'Farm 💬')).toBeVisible()
+  await expect(sign(page, /Farm.*💬/)).toBeVisible()
   await expect.poll(async () => (await saved(page)).village.wishes?.day).toBe(todayKey())
 })
 

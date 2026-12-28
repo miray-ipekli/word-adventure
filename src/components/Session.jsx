@@ -38,7 +38,8 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
   const [startStage] = useState(() => mascotStage(strongCount(profile)).index)
   // The stars of the island's stages when the session started, to show the ones won during it.
   const [startStars] = useState(() => (mode === 'island' ? stagesOf(profile, topicId).map((s) => s.stars) : []))
-  const [pip, drawnReact] = usePip(t("Ahoy! Let's collect some words."))
+  const hello = mode === 'exam' ? t('This is the castle exam. Good luck!') : t("Ahoy! Let's collect some words.")
+  const [pip, drawnReact] = usePip(hello)
   const pipReact = world?.react ?? drawnReact
   const [burst, setBurst] = useState(null)
   const xpRef = useRef(null)
@@ -55,7 +56,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
   const passed = exam && score >= passMark(profile.level)
 
   useEffect(() => {
-    world?.react('hello', t("Ahoy! Let's collect some words."))
+    world?.react('hello', hello)
   }, [])
 
   useEffect(() => {

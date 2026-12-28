@@ -3,7 +3,7 @@ import test from 'node:test'
 import { ALL_ITEMS, TOPICS } from '../src/data/topics.js'
 import { awardXp, mergeProgress, newProgress } from '../src/lib/progress.js'
 import { applyAnswer, discoverCard } from '../src/lib/srs.js'
-import { buildOn, coinsOf, GIFT_MAX, giftOf, growth, hasFlag, isBuilt, layout, nextPrice, openRegions, PRICES, REGIONS, startVillage } from '../src/lib/village.js'
+import { buildOn, coinsOf, GIFT_MAX, giftOf, growSteps, growth, hasFlag, isBuilt, layout, nextPrice, openRegions, PARTS, PRICES, raise, REGIONS, startVillage, STEP_COINS, stepOf } from '../src/lib/village.js'
 
 const make = (level = 'intermediate') => newProgress({ id: 'x', name: 'X', avatar: '🦊', color: '#fff', level, topics: ['food', 'tech', 'nature'] }, 1)
 const fresh = () => startVillage(make(), 10)
@@ -114,4 +114,49 @@ test('nothing is built twice on a plot, and conquered topics never lose their pl
   const some = startVillage({ ...make(), islands: { 'beginner:food': { examPassedAt: 5 } } })
   assert.equal(buildOn(some, 'tech', 'p1'), some)
   assert.deepEqual(layout(buildOn(some, 'tech', 'p4')), { p1: 'food', p4: 'tech' })
+})
+
+test('a new building starts as a foundation and rises with every activity up to the roof', () => {
+  let p = buildOn(fresh(), 'food', 'p1', 11)
+  const seen = [stepOf(p, 'food')]
+  for (let i = 0; i < 4; i++) {
+    p = raise(p, 'food', 20 + i)
+    seen.push(stepOf(p, 'food'))
+  }
+  assert.deepEqual(seen, [1, 2, 3, 4, 4], 'garden and lights need words')
+  assert.equal(coinsOf(p), 3 * STEP_COINS)
+  assert.equal(raise(p, 'tech'), p, 'nothing stands there')
+  assert.equal(growSteps(p), p)
+})
+
+test('learned words bring the garden and the lights, but not before the roof', () => {
+  const words = items()
+  let p = learn(buildOn(fresh(), 'food', 'p1', 11), words)
+  assert.equal(stepOf(p, 'food'), 1)
+  for (let i = 0; i < 3; i++) p = raise(p, 'food', 20)
+  assert.equal(stepOf(p, 'food'), PARTS.length)
+  const paid = growSteps(p, 30)
+  assert.equal(coinsOf(paid), 5 * STEP_COINS)
+  assert.equal(growSteps(paid), paid, 'paid once')
+  assert.equal(stepOf({ ...paid, cards: {} }, 'food'), PARTS.length, 'never goes back')
+})
+
+test('buildings from before and conquered ones stay finished, without extra coins', () => {
+  const old = { ...fresh(), village: { at: 1, from: 0, built: { food: { at: 2, price: 0, plot: 'p1' } } } }
+  assert.equal(stepOf(old, 'food'), 4)
+  assert.equal(raise(old, 'food'), old)
+  assert.equal(growSteps(learn(old, items())).village.steps, undefined)
+  assert.equal(stepOf(learn(old, items()), 'food'), 6)
+  const won = { ...buildOn(fresh(), 'food', 'p1'), islands: { 'beginner:food': { examPassedAt: 5 } } }
+  assert.equal(stepOf(won, 'food'), 4)
+})
+
+test('two devices keep every step in any order', () => {
+  const start = buildOn(fresh(), 'food', 'p1', 11)
+  const a = raise(raise(start, 'food', 20), 'food', 30)
+  const b = raise(start, 'food', 25)
+  const m = mergeProgress(a, b)
+  assert.deepEqual(m.village, mergeProgress(b, a).village)
+  assert.deepEqual(m.village.steps, { food: { 2: 20, 3: 30 } })
+  assert.equal(m.village.built.food.grows, true)
 })
