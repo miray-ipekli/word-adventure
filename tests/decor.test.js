@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buyDecor, DECOR, DECOR_GROUPS, DECOR_MAX, decorOf, moveDecor, standing, storeDecor, stored } from '../src/lib/decor.js'
 import { coinsOf, mergeVillage, startVillage } from '../src/lib/village.js'
-import { canPlace, freeSpot, inTheWay, without } from '../src/island/placing.js'
-import { CASTLE, HOME, LANDS, nature, PLOTS, plotById, visitSpot } from '../src/island/terrain.js'
+import { canPlace, freeSpot, inTheWay } from '../src/island/placing.js'
+import { CASTLE, HOME, LANDS, PLOTS, plotById, visitSpot } from '../src/island/terrain.js'
 
 const rich = (coins) => ({ ...startVillage({ xpLog: {}, islands: {}, cards: {}, topics: [] }, 1), xpLog: { d: { total: coins * 5, days: {} } } })
 const spot = { x: 1.234, z: 5.678, turn: 0 }
@@ -85,9 +85,7 @@ test('even the biggest things find room on the first land, and keep apart', () =
   }
 })
 
-test('small plants give way, and nothing blocks the view of a lesson', () => {
-  const [f] = nature().flower
-  assert.ok(!without(nature().flower, [{ kind: 'bench', x: f.x, z: f.z }]).includes(f))
+test('nothing blocks the view of a lesson', () => {
   const plot = plotById('p5')
   const { camera } = visitSpot(plot)
   assert.equal(inTheWay({ kind: 'tree', x: (plot.x + camera.x) / 2, z: (plot.z + camera.z) / 2 }, plot, null), true)

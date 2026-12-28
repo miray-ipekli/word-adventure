@@ -80,7 +80,7 @@ export function Shop({ profile, coins, onClose, onBuy, onTake, onSay }) {
   )
 }
 
-export function PlaceBar({ kind, isNew, fits, onTurn, onPut, onCancel }) {
+export function PlaceBar({ kind, isNew, fits, overgrown, onTurn, onPut, onCancel }) {
   const t = useT()
   const d = decorKind(kind)
   return (
@@ -90,7 +90,7 @@ export function PlaceBar({ kind, isNew, fits, onTurn, onPut, onCancel }) {
         <span lang="en">{d.en}</span> {isNew && <Coins n={d.price} />}
       </h2>
       <p className={fits ? '' : 'is-bad'} role="status">
-        {!fits ? t('It does not fit here. Tap another place.') : d.sea ? t('Tap the sea to choose a place.') : t('Tap the ground to choose a place.')}
+        {overgrown ? t('Something wild is in the way. Clear it first or tap another place.') : !fits ? t('It does not fit here. Tap another place.') : d.sea ? t('Tap the sea to choose a place.') : t('Tap the ground to choose a place.')}
       </p>
       <div className="place-actions">
         <button type="button" className="btn" onClick={onCancel}>

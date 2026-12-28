@@ -242,6 +242,8 @@
 .decor-head { display: flex; align-items: center; gap: 12px; }
 .decor-head .decor-pic { margin: 0; }
 
+.wild-pic { width: 72px; font-size: 3.2rem; line-height: 72px; text-align: center; }
+
 /* ---------- Wishes of the residents ---------- */
 .sign-wish { width: 23px; margin: -3px -7px -3px 0; border-radius: 50%; background: #d8453b; color: #fff; line-height: 23px; text-align: center; animation: wish-nod 2.4s ease-in-out infinite; }
 @keyframes wish-nod { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-4px) rotate(-8deg); } 88% { transform: translateY(-2px) rotate(6deg); } }

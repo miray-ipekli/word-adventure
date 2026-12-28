@@ -15,6 +15,10 @@ const KINDS = {
   spray: { n: 7, life: 1.7, up: 1.15, wide: 0.42, fall: 1.45, size: [0.05, 0.03], from: [1.3, 1.35, 1.4], to: [1, 1.1, 1.15], alpha: 0.85, rest: 2.2 },
   dust: { n: 46, life: 1.3, up: 0.6, wide: 1.5, fall: 0.35, size: [0.3, 0.75], from: [0.82, 0.68, 0.46], to: [0.93, 0.86, 0.72], alpha: 0.5 },
   fireflies: { n: 3, life: 5, up: 0.12, wide: 0.9, fall: 0, wind: 0.02, size: [0.075, 0.075], from: [2.6, 2.4, 0.5], to: [2.2, 2.6, 0.6], alpha: 1, add: true },
+  puff: { n: 16, life: 0.9, up: 0.5, wide: 0.7, fall: 0.2, size: [0.2, 0.5], from: [0.82, 0.68, 0.46], to: [0.93, 0.86, 0.72], alpha: 0.5 },
+  leaves: { n: 34, life: 1.5, up: 1.9, wide: 0.9, fall: 1.5, size: [0.1, 0.07], alpha: 1, colors: [[0.2, 0.42, 0.06], [0.33, 0.5, 0.09], [0.5, 0.46, 0.12]], square: true },
+  chips: { n: 30, life: 1.3, up: 2, wide: 0.9, fall: 1.9, size: [0.1, 0.07], alpha: 1, colors: [[0.45, 0.24, 0.09], [0.62, 0.37, 0.15], [0.3, 0.15, 0.06]], square: true },
+  stones: { n: 26, life: 1.1, up: 1.9, wide: 0.9, fall: 2.2, size: [0.11, 0.08], alpha: 1, colors: [[0.3, 0.33, 0.4], [0.45, 0.48, 0.55], [0.2, 0.4, 0.06]], square: true },
   confetti: { n: 90, life: 2.6, up: 3.4, wide: 1.5, fall: 1.9, size: [0.095, 0.075], alpha: 1, colors: [[1, 0.22, 0.15], [1, 0.55, 0.05], [0.08, 0.5, 0.95], [0.25, 0.75, 0.2], [1, 0.3, 0.55]], square: true },
 }
 

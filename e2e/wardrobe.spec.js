@@ -1,4 +1,4 @@
-import { card, expect, explorer, menu, signedIn, test } from './fixtures.js'
+import { card, expect, explorer, menu, signedIn, test, SETTLED } from './fixtures.js'
 
 test.use({ launchOptions: { args: ['--ignore-gpu-blocklist', '--use-angle=d3d11'] } })
 
@@ -6,7 +6,7 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('wor
 const LOOK = '@2214221316240'
 const rich = (xp, more = {}) => {
   const p = explorer({ avatar: LOOK, xpLog: { d0: { total: xp, days: {} } }, ...more })
-  return { ...p, village: { at: 1, from: 0, built: { animals: { at: 2, price: 0, plot: 'p1', grows: true } }, steps: { animals: { 2: 1, 3: 1 } } } }
+  return { ...p, village: { at: 1, from: 0, wild: SETTLED, built: { animals: { at: 2, price: 0, plot: 'p1', grows: true } }, steps: { animals: { 2: 1, 3: 1 } } } }
 }
 const wardrobe = async (page) => {
   await page.locator('.island-who').click()

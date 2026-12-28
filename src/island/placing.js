@@ -8,11 +8,13 @@ const SOLID = ['tree_single_A', 'tree_single_B', 'palm', 'rock_single_C']
 export const WINTER_SPOTS = [{ x: -1.75, z: 3 }, { x: 2.35, z: 3.5 }] // the snowman and the decorated tree
 const pierMiddle = { x: PIER.x + Math.sin(PIER.turn) * 1.4, z: PIER.z + Math.cos(PIER.turn) * 1.4 }
 
-// `open` lists the lands without mist, `others` what already stands there.
-export function canPlace(kind, x, z, { open, others = [] }) {
-  const { r, sea } = decorKind(kind)
+// `open` lists the lands without mist, `others` what already stands there: decorations and wild plants (wild.js).
+export const canPlace = (kind, x, z, around) => roomAt(decorKind(kind), x, z, around)
+
+const sizeOf = (o) => o.r ?? decorKind(o.kind).r
+export function roomAt({ r, sea }, x, z, { open, others = [] }) {
   if (LANDS.some((l) => !open.includes(l.id) && near(l, x, z, 8 + r))) return false
-  if (others.some((o) => near(o, x, z, (r + decorKind(o.kind).r) * 0.85))) return false
+  if (others.some((o) => near(o, x, z, (r + sizeOf(o)) * 0.85))) return false
   if (near(pierMiddle, x, z, 1.7 + r)) return false
   if (near(WRECK, x, z, 1.5 + r) || near(ARCH, x, z, 3.2 + r)) return false
   const d = shore(x, z)
@@ -43,14 +45,11 @@ export function freeSpot(kind, x, z, around) {
   return null
 }
 
-// Small plants give way to what is put on them.
-export const without = (plants, decor) => (decor.length ? plants.filter((p) => decor.every((d) => !near(d, p.x, p.z, decorKind(d.kind).r + p.r * 0.6))) : plants)
-
 const { pip, pile, crate } = beachSpot()
 const BEACH = { pip, pile, crate }
-// Decorations between the camera and a lesson, or in the picture of a mini game, step aside.
+// Decorations and wild plants between the camera and a lesson, or in the picture of a mini game, step aside.
 export function inTheWay(d, visited, game) {
-  if (game === 'falling') return !!decorKind(d.kind).sea || Object.values(BEACH).some((p) => near(d, p.x, p.z, 1.3))
+  if (game === 'falling') return !!decorKind(d.kind)?.sea || Object.values(BEACH).some((p) => near(d, p.x, p.z, 1.3))
   if (game) return true
   if (!visited) return false
   const f = [Math.sin(visited.turn), Math.cos(visited.turn)]

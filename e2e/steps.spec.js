@@ -1,5 +1,5 @@
 import { activeWords, stagesOf } from '../src/lib/srs.js'
-import { card, expect, explorer, sign, signedIn, test } from './fixtures.js'
+import { card, expect, explorer, sign, signedIn, test, SETTLED } from './fixtures.js'
 
 test.use({ launchOptions: { args: ['--ignore-gpu-blocklist', '--use-angle=d3d11'] } })
 
@@ -7,7 +7,7 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('wor
 
 // A new building whose lesson has a single question: every word is met and only one is due.
 function builder(steps) {
-  const p = explorer({ village: { at: 1, from: 0, built: { animals: { at: 2, price: 0, plot: 'p1', grows: true } }, ...(steps ? { steps: { animals: steps } } : {}) } })
+  const p = explorer({ village: { at: 1, from: 0, wild: SETTLED, built: { animals: { at: 2, price: 0, plot: 'p1', grows: true } }, ...(steps ? { steps: { animals: steps } } : {}) } })
   const last = stagesOf(p, 'animals')[0].words[0]
   p.cards = Object.fromEntries(activeWords(p, 'animals').map((w) => [w.id, { box: w === last ? 1 : 3, best: w === last ? 1 : 3, due: w === last ? 1 : 9e14, lapses: 0, right: w === last ? 1 : 0, wrong: 0, focus: false, at: 1 }]))
   return { p, last }

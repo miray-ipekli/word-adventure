@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
 import { Film, quality, SkyDome, SkyLight } from './Look.jsx'
 import { Butterflies, Motes } from './Particles.jsx'
-import { Bench, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Plants, Resident, Supplies, Walker } from './Things.jsx'
+import { Bench, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Resident, Supplies, Walker } from './Things.jsx'
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
 import { useT } from '../lib/i18n.js'
 import { isWinter } from '../winter/season.js'
@@ -16,7 +16,8 @@ import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import Winter from './Winter.jsx'
 import { Decorations, Ghost } from './Decor.jsx'
 import { decorKind } from '../lib/decor.js'
-import { inTheWay, without } from './placing.js'
+import { inTheWay } from './placing.js'
+import { WildThings } from './Wild.jsx'
 import { now } from './daylight.js'
 import { Daylight, Fireflies, Pools } from './Daylight.jsx'
 import Pip3D from './Pip3D.jsx'
@@ -283,6 +284,7 @@ const onlyCanvas = (store) => {
 }
 
 const HERO_WAY = [[0.55, -2.7], [0.15, -1.35]] // from the door of the home to the well
+const BLOOMS = ['flowers', 'sunflower', 'plant'] // butterflies come to these
 const QUIET = { mood: 'idle', say: null, at: -9999, n: 0 }
 const WISHING = { current: { talking: true } }
 
@@ -291,12 +293,13 @@ const WISHING = { current: { talking: true } }
 // of the whole island. `flags` holds the ids of the plots whose exam was passed.
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
 // the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
+// `wild` is what grows wild (wild.js), `cleared` the places where something has just gone.
 // `decor` holds the decorations on the island. `placing` ({ kind, x, z, turn, fits }) is the one being placed:
 // the signs go away and a tap on the ground (`onSpot`) says where it should stand. `aim` is filled with a
 // function that gives the middle of the view.
 // `hero` is the look of the explorer's character (look.js); it stands at the plot `heroAt`, or strolls at home.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -317,11 +320,9 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
     ...decor.filter((d) => d.kind === 'campfire').map((d) => ({ x: d.x, z: d.z, r: 1.5 })),
     ...[HOME, CASTLE, ...plots.filter((p) => p.stage >= ROOF).map((p) => plotById(p.id))].filter(shown).map((p) => atDoor(p)),
   ]
-  const nature = useMemo(() => {
-    const { bush, flower, rock_single_A, ...rest } = plants()
-    const on = placing ? [...decor, placing] : decor
-    return { ...rest, bush: without(bush, on), flower: without(flower, on), rock_single_A: without(rock_single_A, on) }
-  }, [decor, placing?.kind, placing?.x, placing?.z])
+  // The lawn is bare below the wild plants: whatever blooms there was planted by the explorer.
+  const nature = plants()
+  const blooming = useMemo(() => decor.filter((d) => BLOOMS.includes(d.kind)), [decor])
   return (
     <Canvas events={onlyCanvas} onCreated={({ gl }) => (gl.localClippingEnabled = true)} frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[SKY]} />
@@ -338,11 +339,11 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <Ground onTap={placing && onSpot} />
         <Sea onTap={placing && onSpot} />
         <Decorations items={decor} hidden={(d) => inTheWay(d, visited, game)} onTap={calm && !placing ? onDecor : null} />
+        <WildThings chosen={active?.startsWith('wild-') ? active.slice(5) : null} items={wild} cleared={cleared} hidden={(w) => inTheWay(w, visited, game)} onTap={calm && !placing ? onWild : null} />
         {placing && <Ghost key={placing.kind} {...placing} r={decorKind(placing.kind).r} />}
-        {['tree_single_A', 'tree_single_B', 'bush', 'rock_single_A', 'rock_single_C'].map((k) => (
+        {['tree_single_A', 'tree_single_B', 'rock_single_C', 'palm'].map((k) => (
           <ModelCopies key={k} name={k} items={nature[k]} />
         ))}
-        <Plants palms={nature.palm} flowers={nature.flower} />
         {[...BIG, ...PROPS].map(([name, x, z, turn, s], i) => (
           <Model key={i} visible={shown({ x, z })} name={name} grassy={i < BIG.length} position={[x, heightAt(x, z) - (i < BIG.length ? 0.03 : 0), z]} rotation-y={turn} scale={s} />
         ))}
@@ -356,7 +357,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <Model name="arch" position={[ARCH.x, -0.1, ARCH.z]} rotation-y={ARCH.turn} scale={1.05} />
         <Motes kind="spray" at={SPRAY} />
         <Motes kind="smoke" at={CHIMNEY} />
-        {!isWinter() && <Butterflies around={nature.flower} />}
+        {!isWinter() && <Butterflies around={blooming} />}
         {!isWinter() && <Fireflies around={nature.flower} />}
         <Pools items={pools} />
         <Supplies plots={plots.filter((p) => shown(plotById(p.id)))} />

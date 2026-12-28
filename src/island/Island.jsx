@@ -36,6 +36,8 @@ import { isLook, lookOf, randomLook, tabOf, wearing } from '../lib/look.js'
 import { canPlace, freeSpot } from './placing.js'
 import { plotById } from './terrain.js'
 import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
+import { clearWild, foundBelow, growWild, WILD_HOURS, wildKind, wildOf } from './wild.js'
+import { WildCard } from './Wild.jsx'
 import { GiftCard, WishBox, WishRows } from './Wishes.jsx'
 import './island.css'
 
@@ -148,6 +150,8 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const [splash, setSplash] = useState(0)
   const [slot, setSlot] = useState(null) // where the 3D world lets a game draw its cards or its word
   const [placing, setPlacing] = useState(null) // the decoration in hand: { id, kind, isNew, x, z, turn }
+  const [cleared, setCleared] = useState([]) // the places that were cleared just now
+  const [minute, setMinute] = useState(0)
   const aim = useRef(null)
   const purse = useRef(null)
   const scene = useRef({ depth: 0, at: 0, crate: null, caught: 0 })
@@ -316,14 +320,49 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     react('happy')
   }
 
+  // ---- What grows wild ----
+  const wild = useMemo(() => wildOf(profile, open), [profile.village?.wild, open.join()])
+  useEffect(() => {
+    const clock = setInterval(() => setMinute((n) => n + 1), 60_000)
+    return () => clearInterval(clock)
+  }, [])
+  useEffect(() => {
+    if (!quiet || flat) return
+    const next = growWild(profile)
+    if (next === profile) return
+    update((p) => growWild(p))
+    if (!profile.village.wild) {
+      // a storm explains the wild plants to those who lived here before them
+      if (built.length && !active) setActive('storm')
+      return
+    }
+    const more = wildOf(next, open).length - wild.length
+    if (more > 0) tell({ coins: 0, grown: [], won: [], wild: more })
+  }, [quiet, flat, minute, profile.village?.wild])
+  const clear = (w) => {
+    const next = clearWild(profile, w.id)
+    if (next === profile) return
+    const found = foundBelow(profile, w)
+    update((p) => clearWild(p, w.id))
+    setActive(null)
+    setCleared((list) => [...list.slice(-3), { ...w, at: Date.now() }])
+    popElement(purse.current)
+    play(found ? 'fanfare' : 'coin')
+    if (sound.on) later(found ? 900 : 300, () => speak(wildKind(w.kind).en))
+    react(found ? 'cheer' : 'happy')
+    tell({ coins: 0, grown: [], won: [], gone: w, found })
+  }
+
   // ---- Decorations ----
   const decor = useMemo(() => standing(profile), [profile.village?.decor])
   const others = useMemo(() => (placing ? decor.filter((d) => d.id !== placing.id) : decor), [decor, placing?.id])
-  const fits = !!placing && canPlace(placing.kind, placing.x, placing.z, { open, others })
+  const fits = !!placing && canPlace(placing.kind, placing.x, placing.z, { open, others: [...others, ...wild] })
+  // Only something wild is in the way there.
+  const overgrown = !!placing && !fits && canPlace(placing.kind, placing.x, placing.z, { open, others })
   // Takes a decoration in hand: a new one from the shop, or one that is moved or comes from the storage.
   const hold = (kind, old) => {
-    const from = old?.out ? old : (aim.current?.() ?? { x: 0, z: 0 })
-    const spot = old?.out ? old : (freeSpot(kind, from.x, from.z, { open, others: decor }) ?? { x: from.x, z: from.z })
+    const from = old?.out ? old : (cleared.findLast((c) => Date.now() - c.at < 60_000) ?? aim.current?.() ?? { x: 0, z: 0 }) // where room was made
+    const spot = old?.out ? old : (freeSpot(kind, from.x, from.z, { open, others: [...decor, ...wild] }) ?? { x: from.x, z: from.z })
     setActive(null)
     setPlacing({ id: old?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind, isNew: !old, x: spot.x, z: spot.z, turn: old?.turn ?? 0 })
     setLook({ at: { x: spot.x, z: spot.z } })
@@ -333,6 +372,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     const { id, kind, isNew } = placing
     update((p) => (isNew ? buyDecor(p, id, kind, placing) : moveDecor(p, id, placing)))
     setPlacing(null)
+    setCleared([])
     play(isNew ? 'coin' : 'tap')
     if (isNew) {
       popElement(purse.current)
@@ -452,6 +492,9 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             onSlot={setSlot}
             decor={others}
             onDecor={(id) => pick(`decor-${id}`)}
+            wild={wild}
+            cleared={cleared}
+            onWild={(id) => pick(`wild-${id}`)}
             placing={placing && { ...placing, fits }}
             onSpot={(x, z) => setPlacing((p) => p && { ...p, x, z })}
             aim={aim}
@@ -502,6 +545,22 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
                 </span>
               )}
               {news?.land && <span>🌤️ {t('The mist is gone: {land}', { land: t(LAND_NAMES[news.land]) })}</span>}
+              {news?.wild > 0 && <span>🌿 {t.plural(news.wild, 'Something new grows wild on your island.', '{n} new things grow wild on your island.')}</span>}
+              {news?.gone && (
+                <span>
+                  ✨ {t('Cleared:')} <b lang="en">{wildKind(news.gone.kind).en}</b>
+                </span>
+              )}
+              {news?.found?.coins && (
+                <span>
+                  🎉 {t('Found below:')} <Coins n={news.found.coins} />
+                </span>
+              )}
+              {news?.found?.decor && (
+                <span>
+                  🎁 {t('Found below: {name}. It waits in your storage.', { name: t.lang === 'tr' ? decorKind(news.found.decor).tr : decorKind(news.found.decor).en })}
+                </span>
+              )}
               {news?.happy?.map((name) => (
                 <span key={name}>💛 {t('{name} says: Thank you!', { name })}</span>
               ))}
@@ -521,7 +580,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
               ))}
             </p>
           )}
-          {placing && <PlaceBar {...placing} fits={fits} onTurn={() => setPlacing((p) => ({ ...p, turn: (p.turn + Math.PI / 4) % (Math.PI * 2) }))} onPut={putDown} onCancel={() => (setPlacing(null), placing.isNew && setActive('shop'))} />}
+          {placing && <PlaceBar {...placing} fits={fits} overgrown={overgrown} onTurn={() => setPlacing((p) => ({ ...p, turn: (p.turn + Math.PI / 4) % (Math.PI * 2) }))} onPut={putDown} onCancel={() => (setPlacing(null), placing.isNew && setActive('shop'))} />}
           {!active && !placing && <Dock profile={profile} wishes={Object.keys(wished).length} family={family} flat={flat} ready={ready} open={flat ? [] : open} onLand={(id) => setLook({ id })} onCard={pick} onOpen={onOpen} />}
           {cards()}
         </>
@@ -544,11 +603,26 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           ) : (
             <p>{t('You will build a life here. The first building is a present: tap one of the yellow signs and put it up.')}</p>
           )}
+          {!flat && <p>🌿 {t('The island is still wild. Earn coins with your English, clear the plants and wreckage, and make it yours.')}</p>}
           <button type="button" className="btn btn-primary btn-block" onClick={close}>
             {t('Start')}
           </button>
         </Card>
       )
+    if (active === 'storm')
+      return (
+        <Card title={`⛈️ ${t('What a storm!')}`} onClose={close}>
+          <p>{t('Wild plants and wreckage are all over the island. Your buildings and decorations are safe.')}</p>
+          <p>{t('Tap something wild to clear it for a few coins. Then the place is yours to decorate, and sometimes something lies below.')}</p>
+          <button type="button" className="btn btn-primary btn-block" onClick={close}>
+            {t('Start')}
+          </button>
+        </Card>
+      )
+    if (active?.startsWith('wild-')) {
+      const w = wild.find((x) => x.id === active.slice(5))
+      return w ? <WildCard wild={w} coins={coins} onClose={close} onClear={() => clear(w)} onEarn={() => pick('quests')} onSay={(text) => sound.on && speak(text)} /> : null
+    }
     if (active === 'purse')
       return (
         <Card title={<Coins n={coins} />} onClose={close}>
@@ -603,7 +677,12 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       const kept = keptOf(RESIDENTS[topic].gift)
       return <GiftCard topic={topic} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
     }
-    if (active === 'quests') return <Quests profile={profile} wishes={wishes} onVisit={(topic) => pick(now.find((p) => p.topic === topic).id)} onClose={close} onSession={(kind) => startSession(kind, 'home')} onWords={() => openScreen('words', 'starred')} onTry={tryOn} />
+    if (active === 'quests') return <Quests profile={profile} wishes={wishes} wild={flat ? null : wild.length} onWild={() => {
+          const here = aim.current?.() ?? { x: 0, z: 0 }
+          const [w] = [...wild].sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z))
+          setLook({ at: { x: w.x, z: w.z } })
+          pick(`wild-${w.id}`)
+        }} onVisit={(topic) => pick(now.find((p) => p.topic === topic).id)} onClose={close} onSession={(kind) => startSession(kind, 'home')} onWords={() => openScreen('words', 'starred')} onTry={tryOn} />
     if (active === 'family')
       return (
         <Card title="" onClose={close} className="is-family">
@@ -837,7 +916,7 @@ function Me({ profile, sound, music, sync, onClose, onLang, onSwitch, onSettings
 }
 
 // Everything that is not tied to a topic: the daily review, tricky and starred words.
-function Quests({ profile, wishes, onVisit, onClose, onSession, onWords, onTry }) {
+function Quests({ profile, wishes, wild, onWild, onVisit, onClose, onSession, onWords, onTry }) {
   const t = useT()
   const due = dueCount(profile)
   const tricky = trickyWords(profile)
@@ -891,6 +970,20 @@ function Quests({ profile, wishes, onVisit, onClose, onSession, onWords, onTry }
           starred.length,
           t('Practice {n} starred', { n: starred.length }),
           'starred',
+        )}
+        {wild !== null && (
+          <li>
+            <span aria-hidden="true">🌿</span>
+            <div>
+              <strong>{t('Clear the island')}</strong>
+              <span className="muted">{wild ? t.plural(wild, '{n} wild thing takes up room.', '{n} wild things take up room.') : t('All clear! New ones can come up every {n} hours.', { n: WILD_HOURS })}</span>
+            </div>
+            {wild > 0 && (
+              <button type="button" className="btn btn-small" onClick={onWild}>
+                {t('Show me')}
+              </button>
+            )}
+          </li>
         )}
         {goal && (
           <li>

@@ -278,7 +278,8 @@ export const BIG = [
   ['hills_B', 5.9, -4.6, 0.3, 1.25],
 ]
 
-// The plants and rocks of the island, clear of the hills and the things placed by hand.
+// The plants and rocks of the island (small ones are not drawn: the lawn is wild at first, see wild.js, and
+// bare after that; the fireflies still fly where the flowers would be), clear of the hills and the things placed by hand.
 let grown
 export function nature() {
   if (grown) return grown

@@ -170,13 +170,6 @@ function Flowers({ items }) {
   )
 }
 
-export const Plants = ({ palms, flowers }) => (
-  <>
-    <ModelCopies name="palm" items={palms} />
-    <Flowers items={flowers} />
-  </>
-)
-
 // A plank or post; the grain of the wood is in the normal map.
 const GRAIN = new THREE.Vector2(0.55, 0.55)
 export const Box = ({ color, size, ...props }) => (

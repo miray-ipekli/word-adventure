@@ -1,10 +1,11 @@
 // The life on the island: coins and buildings. No browser code here, so it can be tested on its own.
 //
-// profile.village = { at, from, built: { [topicId]: { at, price, plot } }, decor }
+// profile.village = { at, from, built: { [topicId]: { at, price, plot } }, decor, wild }
 //   at     when the explorer first came to the island
 //   from   the XP they had by then; it turns into the welcome gift
 //   built  the buildings they put up, with the price paid and the place they chose
 //   decor  the decorations they bought (see decor.js); missing until the first one
+//   wild   what grows wild on the island and was cleared (see island/wild.js)
 //
 // The coins themselves are not saved. They follow from the XP, which only grows and is counted per device,
 // and from the buildings and decorations, which are only added. So two devices can always be put together.
@@ -32,8 +33,9 @@ export function coinsOf(profile) {
   const spent = [...Object.values(village.built), ...Object.values(village.decor ?? {})].reduce((sum, b) => sum + b.price, 0)
   const raised = Object.values(village.steps ?? {}).reduce((sum, steps) => sum + Object.keys(steps).length, 0) * STEP_COINS
   const worn = Object.values(village.wear ?? {}).reduce((sum, w) => sum + w.price, 0)
+  const cleared = Object.values(village.wild?.cleared ?? {}).reduce((sum, n) => sum + n, 0)
   const thanks = Object.values(village.friends ?? {}).flatMap(Object.values).reduce((sum, n) => sum + n, 0)
-  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised - spent - worn)
+  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised - spent - worn - cleared)
 }
 
 // An exam that was passed at any level, also in the time of the old map.
@@ -158,6 +160,17 @@ function laterWishes(a, b) {
   return x <= y ? a : b
 }
 
+// What was cleared on either device is gone; the rest of what came up stays.
+function mergeWild(a, b) {
+  if (!a || !b) return a ?? b
+  const cleared = { ...a.cleared }
+  for (const [id, n] of Object.entries(b.cleared)) cleared[id] = Math.min(cleared[id] ?? n, n)
+  const grown = {}
+  for (const from of [a.grown, b.grown])
+    for (const [id, g] of Object.entries(from)) if (!(id in cleared) && (!grown[id] || g.x < grown[id].x || (g.x === grown[id].x && g.z < grown[id].z))) grown[id] = g
+  return { seen: Math.max(a.seen, b.seen), grown, cleared }
+}
+
 export function mergeVillage(a, b) {
   if (!a || !b) return a ?? b
   // The device that knew about more of the old work is right about the gift.
@@ -183,6 +196,7 @@ export function mergeVillage(a, b) {
     out.wear = { ...a.wear }
     for (const [part, w] of Object.entries(b.wear ?? {})) if (!out.wear[part] || w.at < out.wear[part].at) out.wear[part] = w
   }
+  if (a.wild || b.wild) out.wild = mergeWild(a.wild, b.wild)
   const wishes = laterWishes(a.wishes, b.wishes)
   if (wishes) out.wishes = wishes
   if (!a.decor && !b.decor) return out

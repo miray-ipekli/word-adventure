@@ -10,10 +10,10 @@ import { bump } from './bumps.js'
 import { decorKind } from '../lib/decor.js'
 import { heightAt } from './terrain.js'
 
-const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
+export const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
 const tube = (top, bottom, h, y, sides = 10) => new THREE.CylinderGeometry(top, bottom, h, sides).translate(0, y, 0)
 const ball = (r, x, y, z) => new THREE.IcosahedronGeometry(r, 1).translate(x, y, z)
-const join = (parts) => {
+export const join = (parts) => {
   const list = parts.map(([g, color]) => {
     const p = paint(g, color)
     p.computeVertexNormals()
@@ -273,7 +273,7 @@ const SHAPES = {
 const made = {}
 const shape = (name) => (made[name] ??= SHAPES[name]())
 let painted
-const material = () => (painted ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))
+export const material = () => (painted ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))
 const Painted = ({ name, ...props }) => <mesh geometry={shape(name)} material={material()} castShadow receiveShadow {...props} />
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -402,11 +402,11 @@ const groundAt = (x, z) => Math.max(0, heightAt(x, z))
 // Unseen, but it catches the taps: a finger would miss a thin lamp or go between the planks of a bench.
 const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9, icecream: 1.2, signpost: 1.1, clock: 1.4, globe: 1, robot: 1, easel: 1, birdhouse: 1.3, camera: 1.2 }
 const area = new THREE.Object3D()
-function TapAreas({ items, onTap }) {
+export function TapAreas({ items, onTap }) {
   const ref = useRef()
   useLayoutEffect(() => {
     items.forEach((d, i) => {
-      const r = Math.max(0.36, decorKind(d.kind).r)
+      const r = Math.max(0.36, d.r ?? decorKind(d.kind).r)
       const h = TALL[d.kind] ?? 0.6
       area.position.set(d.x, groundAt(d.x, d.z) + h / 2, d.z)
       area.scale.set(r, h, r)
