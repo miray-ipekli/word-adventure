@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { heightAt, pathDistance, shore, SIZE } from './terrain.js'
+import { heightAt, MIDDLE, pathDistance, shore, SIZE } from './terrain.js'
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -9,7 +9,7 @@ const smooth = (a, b, x) => {
 }
 
 // Sand, grass and paths, painted once into a picture that lies over the ground.
-function paintGround(px = 512) {
+function paintGround(px = 768) {
   const data = new Uint8Array(px * px * 4)
   const color = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]
   const wet = color(0xe3c58c), sand = color(0xf8e2ae), cliff = color(0xd9a765), grass = color(0x8ed35c), light = color(0xa9e06c), dark = color(0x74bf50), dirt = color(0xf0d199), rim = color(0xcfb06f)
@@ -17,7 +17,7 @@ function paintGround(px = 512) {
   for (let j = 0; j < px; j++)
     for (let i = 0; i < px; i++) {
       const x = ((i + 0.5) / px - 0.5) * SIZE
-      const z = ((j + 0.5) / px - 0.5) * SIZE
+      const z = ((j + 0.5) / px - 0.5) * SIZE + MIDDLE
       const d = shore(x, z)
       let c = mix(wet, sand, smooth(0.1, 0.6, d))
       if (d > 1.3) {
@@ -41,29 +41,34 @@ function paintGround(px = 512) {
   return texture
 }
 
+// Both pictures are made once and kept: React draws the scene again when the models arrive.
+let ground
+function makeGround() {
+  if (ground) return ground
+
+  const n = 170
+  const geo = new THREE.PlaneGeometry(SIZE, SIZE, n, n).rotateX(-Math.PI / 2).translate(0, 0, MIDDLE)
+  const at = geo.attributes.position
+  const uv = geo.attributes.uv
+  for (let i = 0; i < at.count; i++) {
+    at.setY(i, heightAt(at.getX(i), at.getZ(i)))
+    uv.setXY(i, at.getX(i) / SIZE + 0.5, (at.getZ(i) - MIDDLE) / SIZE + 0.5)
+  }
+  geo.computeVertexNormals()
+  ground = { geometry: geo, map: paintGround() }
+  return ground
+}
+
 export function Ground() {
-  const { geometry, map } = useMemo(() => {
-    const n = 150
-    const geo = new THREE.PlaneGeometry(SIZE, SIZE, n, n).rotateX(-Math.PI / 2)
-    const at = geo.attributes.position
-    const uv = geo.attributes.uv
-    for (let i = 0; i < at.count; i++) {
-      at.setY(i, heightAt(at.getX(i), at.getZ(i)))
-      uv.setXY(i, at.getX(i) / SIZE + 0.5, at.getZ(i) / SIZE + 0.5)
-    }
-    geo.computeVertexNormals()
-    return { geometry: geo, map: paintGround() }
-  }, [])
-  useEffect(() => () => {
-    geometry.dispose()
-    map.dispose()
-  }, [geometry, map])
+  const { geometry, map } = makeGround()
   return (
     <mesh geometry={geometry} receiveShadow name="ground">
       <meshStandardMaterial map={map} roughness={1} />
     </mesh>
   )
 }
+
+const WATER = 68 // the square around the island where the sea knows how far the coast is
 
 const VERTEX = /* glsl */ `
   varying vec2 vAt;
@@ -92,7 +97,7 @@ const FRAGMENT = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
   void main() {
-    vec2 uv = vAt / ${SIZE.toFixed(1)} + 0.5;
+    vec2 uv = (vAt - vec2(0.0, ${MIDDLE.toFixed(1)})) / ${WATER.toFixed(1)} + 0.5;
     float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
     // distance from the coast line, -1..6; the edge of the water runs up and down the sand
     float out_ = mix(6.0, texture2D(uShore, uv).r * 7.0 - 1.0, inside) + 0.12 + 0.1 * sin(uTime * 0.9 + noise(vAt * 0.6) * 5.0);
@@ -110,26 +115,33 @@ const FRAGMENT = /* glsl */ `
     c = mix(c, vec3(1.0), foam * 0.9);
     float glint = step(0.985, noise(vAt * vec2(5.0, 9.0) + vec2(uTime * 0.5, 0.0))) * smoothstep(1.5, 3.0, out_);
     c += glint * 0.5;
-    c = mix(c, uSky, smoothstep(24.0, 62.0, vFar));
+    c = mix(c, uSky, smoothstep(32.0, 66.0, vFar));
     gl_FragColor = vec4(c, smoothstep(0.0, 0.05, out_) * mix(0.8, 1.0, smoothstep(0.1, 2.2, out_)));
   }`
+
+let coast
+function paintCoast() {
+  if (coast) return coast
+  const px = 512
+  const data = new Uint8Array(px * px * 4)
+  for (let j = 0; j < px; j++)
+    for (let i = 0; i < px; i++) {
+      const d = -shore(((i + 0.5) / px - 0.5) * WATER, ((j + 0.5) / px - 0.5) * WATER + MIDDLE)
+      data[(j * px + i) * 4] = Math.max(0, Math.min(1, (d + 1) / 7)) * 255
+    }
+  const texture = new THREE.DataTexture(data, px, px)
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  coast = texture
+  return coast
+}
 
 export function Sea({ sky }) {
   const ref = useRef()
   const uniforms = useMemo(() => {
-    const px = 256
-    const data = new Uint8Array(px * px * 4)
-    for (let j = 0; j < px; j++)
-      for (let i = 0; i < px; i++) {
-        const d = -shore(((i + 0.5) / px - 0.5) * SIZE, ((j + 0.5) / px - 0.5) * SIZE)
-        data[(j * px + i) * 4] = Math.max(0, Math.min(1, (d + 1) / 7)) * 255
-      }
-    const texture = new THREE.DataTexture(data, px, px)
-    texture.magFilter = texture.minFilter = THREE.LinearFilter
-    texture.needsUpdate = true
     // The colours above are written as they should look on the screen, so the sky is not converted either.
     const s = new THREE.Color().setStyle(sky, THREE.LinearSRGBColorSpace)
-    return { uTime: { value: 0 }, uShore: { value: texture }, uSky: { value: s } }
+    return { uTime: { value: 0 }, uShore: { value: paintCoast() }, uSky: { value: s } }
   }, [sky])
   useFrame((_, dt) => {
     ref.current.uniforms.uTime.value += Math.min(dt, 0.1)

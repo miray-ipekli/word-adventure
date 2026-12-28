@@ -1,13 +1,13 @@
 // The life on the island: coins and buildings. No browser code here, so it can be tested on its own.
 //
-// profile.village = { at, from, built: { [topicId]: { at, price } } }
+// profile.village = { at, from, built: { [topicId]: { at, price, plot } } }
 //   at     when the explorer first came to the island
 //   from   the XP they had by then; it turns into the welcome gift
-//   built  the buildings they put up, with the price paid
+//   built  the buildings they put up, with the price paid and the place they chose
 //
 // The coins themselves are not saved. They follow from the XP, which only grows and is counted per device,
 // and from the buildings, which are only added. So two devices can always be put together.
-import { LEVELS } from '../data/topics.js'
+import { LEVELS, TOPICS } from '../data/topics.js'
 import { totalXp } from './progress.js'
 import { bestBox, wordsFor } from './srs.js'
 
@@ -36,6 +36,37 @@ export function coinsOf(profile) {
 export const hasFlag = (profile, topicId) => LEVELS.some((l) => !!profile.islands?.[`${l.id}:${topicId}`]?.examPassedAt)
 
 // A topic conquered earlier brings its building along for free, and does not make the next one dearer.
+// ---- Places ----
+// The island grows: a new land comes out of the mist after so many buildings. There is always room left.
+export const REGIONS = [
+  { id: 'first', opens: 0, plots: ['p1', 'p2', 'p3', 'p4', 'p5'] },
+  { id: 'east', opens: 4, plots: ['e1', 'e2', 'e3', 'e4'] },
+  { id: 'west', opens: 8, plots: ['w1', 'w2', 'w3', 'w4'] },
+  { id: 'north', opens: 12, plots: ['n1', 'n2', 'n3'] },
+]
+const PLOT_ORDER = REGIONS.flatMap((r) => r.plots)
+
+// Which topic stands where: { [plot]: topicId }. Topics conquered on the old map, and the later one of two
+// buildings that two devices put on the same plot, get the first free place.
+export function layout(profile) {
+  const built = Object.entries(profile.village?.built ?? {}).sort(([a, x], [b, y]) => x.at - y.at || (a < b ? -1 : 1))
+  const places = {}
+  const waiting = []
+  for (const [id, { plot }] of built) {
+    if (PLOT_ORDER.includes(plot) && !places[plot]) places[plot] = id
+    else waiting.push(id)
+  }
+  for (const { id } of TOPICS) if (!profile.village?.built[id] && hasFlag(profile, id)) waiting.push(id)
+  for (const id of waiting) places[PLOT_ORDER.find((p) => !places[p])] = id
+  return places
+}
+
+export function openRegions(profile) {
+  const places = layout(profile)
+  const count = Object.keys(places).length
+  return REGIONS.filter((r) => count >= r.opens || r.plots.some((p) => places[p])).map((r) => r.id)
+}
+
 export const isBuilt = (profile, topicId) => !!profile.village?.built[topicId] || hasFlag(profile, topicId)
 
 export function nextPrice(profile) {
@@ -43,10 +74,10 @@ export function nextPrice(profile) {
   return PRICES[Math.min(count, PRICES.length - 1)]
 }
 
-export function buildOn(profile, topicId, now = Date.now()) {
+export function buildOn(profile, topicId, plot, now = Date.now()) {
   const price = nextPrice(profile)
-  if (!profile.village || isBuilt(profile, topicId) || price > coinsOf(profile)) return profile
-  return { ...profile, village: { ...profile.village, built: { ...profile.village.built, [topicId]: { at: now, price } } } }
+  if (!profile.village || isBuilt(profile, topicId) || price > coinsOf(profile) || layout(profile)[plot]) return profile
+  return { ...profile, village: { ...profile.village, built: { ...profile.village.built, [topicId]: { at: now, price, plot } } } }
 }
 
 // ---- Growing ----

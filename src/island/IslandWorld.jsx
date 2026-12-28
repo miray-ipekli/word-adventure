@@ -3,12 +3,16 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, MapControls, PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
-import { Bench, Building, Clouds, Extras, GROWN, Model, ModelCopies, Pier, Plants, Resident, Walker } from './Things.jsx'
+import { Bench, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Plants, Resident, Walker } from './Things.jsx'
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
+import { LAND_NAMES } from './buildings.js'
 import Pip3D from './Pip3D.jsx'
-import { beachSpot, CASTLE, clearOfGames, DEEP, heightAt, HOME, pierSpot, PLOTS, scatter, TABLE, tableView, visitSpot } from './terrain.js'
+import { beachSpot, CASTLE, clearOfGames, DEEP, heightAt, hides, HOME, LANDS, pierSpot, plotById, PLOTS, scatter, TABLE, tableView, visitSpot } from './terrain.js'
 
 const SKY = '#a9e2f5'
+
+let scattered
+const plants = () => (scattered ??= scatter())
 
 // Things people use, placed by hand along the paths.
 const PROPS = [
@@ -36,17 +40,22 @@ const ROUTES = [
   ['Barbarian', [[2.95, 6.7], [0.6, 4.95], [2.95, 6.7], [3.55, 8]], 1],
 ]
 
-function Lights() {
+// The shadows cover the lands that are open; while only the first one is, they are sharper.
+function Lights({ wide }) {
   const sun = useRef()
   useEffect(() => {
     const c = sun.current.shadow.camera
-    Object.assign(c, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 45 })
+    const r = wide ? 25 : 12
+    Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 75 })
     c.updateProjectionMatrix()
-  }, [])
+    sun.current.position.set(18, 32, wide ? 11 : 16)
+    sun.current.target.position.set(0, 0, wide ? -5 : 0)
+    sun.current.target.updateMatrixWorld()
+  }, [wide])
   return (
     <>
       <hemisphereLight args={['#e8f8ff', '#c9b98a', 1.75]} />
-      <directionalLight ref={sun} position={[9, 16, 8]} intensity={2.3} color="#fff0d2" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-radius={3} />
+      <directionalLight ref={sun} intensity={2.3} color="#fff0d2" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={wide ? 0.05 : 0.03} shadow-radius={3} />
     </>
   )
 }
@@ -84,7 +93,7 @@ function goal(visit, game, { width, height }) {
 // Moves the camera: a flight to the island at the start, down to a building or a mini game, and back
 // up. The scene is then shifted to the part of the screen the question leaves free. `under` is the
 // dive below the pier, where the camera follows Pip.
-function Camera({ controls, visit, game, under, scene }) {
+function Camera({ controls, visit, game, under, scene, look, wide }) {
   const { camera, size } = useThree()
   const tall = size.width < size.height
   const busy = !!(visit || game)
@@ -101,7 +110,7 @@ function Camera({ controls, visit, game, under, scene }) {
       home.current ??= { eye: now.eye, look: now.look }
       to = goal(visit, game, size)
     } else if (first.current) {
-      const far = tall ? 42 : 23
+      const far = tall ? 42 : wide ? 30 : 23
       const at = (turn, dist) => new THREE.Vector3(Math.sin(turn) * Math.cos(OVERVIEW) * dist, Math.sin(OVERVIEW) * dist, Math.cos(turn) * Math.cos(OVERVIEW) * dist)
       now.eye = at(1.15, far * 1.7)
       now.look = new THREE.Vector3(tall ? -0.35 : 0, 0, tall ? 0.4 : 1.2)
@@ -109,12 +118,17 @@ function Camera({ controls, visit, game, under, scene }) {
     } else if (home.current) {
       to = { ...home.current, shift: [0, 0] }
       home.current = null
+    } else if (look) {
+      const land = LANDS.find((l) => l.id === look.id) ?? { x: 0, z: 0 }
+      const dist = tall ? 33 : 21
+      const at = new THREE.Vector3(land.x, 0, land.z + 0.6)
+      to = { eye: at.clone().add(new THREE.Vector3(0, Math.sin(OVERVIEW) * dist, Math.cos(OVERVIEW) * dist)), look: at, shift: [0, 0] }
     } else return
     first.current = false
     move.current = { from: now, to, t: 0 }
     c.enabled = false
     // the board of the memory cards follows the exact size of the window
-  }, [visit, game, game === 'memory' ? `${size.width}/${size.height}` : tall])
+  }, [visit, game, look, game === 'memory' ? `${size.width}/${size.height}` : tall])
 
   // Back at the pier after the dive.
   const wasUnder = useRef(false)
@@ -160,14 +174,21 @@ function Camera({ controls, visit, game, under, scene }) {
 }
 
 // Keeps the middle of the view on the island.
-function keepNear(e) {
+const keepNear = (open) => (e) => {
   const c = e?.target
   if (!c?.enabled) return
-  const length = Math.hypot(c.target.x, c.target.z)
-  if (length > 7) {
-    const k = 7 / length
-    const dx = c.target.x * (k - 1)
-    const dz = c.target.z * (k - 1)
+  const { x, z } = c.target
+  // the nearest point on the lines from the middle to the open lands, and how far one may go from there
+  let best = { x: 0, z: 0, over: Math.hypot(x, z) - 7, r: 7 }
+  for (const l of LANDS.filter((l) => open.includes(l.id))) {
+    const t = Math.min(1, Math.max(0, (x * l.x + z * l.z) / (l.x ** 2 + l.z ** 2)))
+    const over = Math.hypot(x - l.x * t, z - l.z * t) - 5
+    if (over < best.over) best = { x: l.x * t, z: l.z * t, over, r: 5 }
+  }
+  if (best.over > 0) {
+    const k = best.r / (best.over + best.r)
+    const dx = (x - best.x) * (k - 1)
+    const dz = (z - best.z) * (k - 1)
     c.target.x += dx
     c.target.z += dz
     c.object.position.x += dx
@@ -191,10 +212,8 @@ function Meter({ onFps }) {
   return null
 }
 
-const LIFT = { market: 1.85, lumbermill: 1.95, windmill: 1.75, home_B: 2.3, blacksmith: 1.95, castle: 3.3 }
-
-function Sign({ plot, model, step, level, icon, name, active, onTap }) {
-  const lift = step === 0 ? 1 : step === 4 ? LIFT[model] * (level ? GROWN[level] / 1.5 : 1) : 1.7
+function Sign({ plot, lift: top, step, level, icon, name, active, onTap }) {
+  const lift = step === 0 ? 1 : step === 4 ? top * (level ? GROWN[level] / GROWN[3] : 1) : 1.7
   return (
     <Html position={[plot.x, heightAt(plot.x, plot.z) + lift, plot.z]} center zIndexRange={[20, 0]}>
       <button type="button" className={`plot-sign ${step === 4 ? '' : 'is-empty'} ${active ? 'is-active' : ''}`} onClick={onTap}>
@@ -212,19 +231,22 @@ const GAME_SIGNS = [
   { id: 'memory', icon: '🃏', name: 'Kartlar', at: { x: TABLE.x + 0.5, z: TABLE.z, y: 2 } },
 ]
 
+// `open` lists the lands without mist, `look` ({ id, n }) sends the camera to one of them.
 // `visit` is the id of the plot (or 'castle') where a lesson, story or scene is going on, or null for the view
 // of the whole island. `flags` holds the ids of the plots whose exam was passed.
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
 // the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, onFps, ready, onReady }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, onFps, ready, onReady }) {
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE].find((p) => p.id === visit) : null
+  // Buildings that would stand between the camera and a lesson step aside.
+  const shown = (p) => !visited || !hides(p, visited)
   const spot = visited && visitSpot(visited)
   const host = visit && (plots.find((p) => p.id === visit)?.resident ?? 'Knight')
   const calm = !visit && !game
   const nature = useMemo(() => {
-    const all = scatter()
+    const all = plants()
     // clear of the hills and the things placed by hand
     const free = (it) => BIG.every(([, x, z, , s]) => Math.hypot(it.x - x, it.z - z) > s * 0.95) && PROPS.every(([, x, z]) => Math.hypot(it.x - x, it.z - z) > 0.4) && BENCHES.every((b) => Math.hypot(it.x - b.x, it.z - b.z) > 0.6) && clearOfGames(it.x, it.z)
     return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.filter(free)]))
@@ -233,7 +255,7 @@ export default function IslandWorld({ plots, active, visit, flags, game, under, 
     <Canvas flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[SKY]} />
       <PerformanceAdapter />
-      <Lights />
+      <Lights wide={open.length > 1} />
       <Suspense fallback={null}>
         <Ready onReady={onReady} />
         {game === 'dive' && <Undersea scene={scene} stage={stage} moment={moment} shown={under} />}
@@ -245,25 +267,34 @@ export default function IslandWorld({ plots, active, visit, flags, game, under, 
         ))}
         <Plants palms={nature.palm} flowers={nature.flower} />
         {[...BIG, ...PROPS].map(([name, x, z, turn, s], i) => (
-          <Model key={i} name={name} grassy={i < BIG.length} position={[x, heightAt(x, z) - (i < BIG.length ? 0.03 : 0), z]} rotation-y={turn} scale={s} />
+          <Model key={i} visible={shown({ x, z })} name={name} grassy={i < BIG.length} position={[x, heightAt(x, z) - (i < BIG.length ? 0.03 : 0), z]} rotation-y={turn} scale={s} />
         ))}
         <Model name="well" position={[0, heightAt(0, 0), 0]} rotation-y={0.4} scale={1.15} />
         {BENCHES.map((b) => (
           <Bench key={b.x} {...b} />
         ))}
         <Pier />
-        <Building model="home_A" step={4} scale={1.75} plot={HOME} onTap={() => onPlot('home')} />
-        {plots.map(({ id, model, step, level }) => {
-          const plot = PLOTS.find((p) => p.id === id)
+        <group visible={shown(HOME)}>
+          <Building model="home_A" step={4} scale={1.75} plot={HOME} onTap={() => onPlot('home')} />
+        </group>
+        {plots.map(({ id, model, fit, step, level }) => {
+          const plot = plotById(id)
           return (
-            <group key={id}>
-              <Building model={model} step={step} scale={step === 4 ? GROWN[level] : 1.5} plot={plot} onTap={() => onPlot(id)} />
+            <group key={id} visible={shown(plot)}>
+              <Building model={model} fit={fit} step={step} scale={step === 4 ? GROWN[level] : 1.5} plot={plot} onTap={() => onPlot(id)} />
               {step === 4 && <Extras plot={plot} level={level} />}
             </group>
           )
         })}
-        <Building model="castle" step={4} scale={1.12} plot={CASTLE} onTap={() => onPlot('castle')} />
-        {PLOTS.filter((p) => flags.includes(p.id)).map((p) => {
+        <group visible={shown(CASTLE)}>
+          <Building model="castle" step={4} scale={1.12} plot={CASTLE} onTap={() => onPlot('castle')} />
+        </group>
+        {LANDS.map((l) => (
+          <group key={l.id} visible={calm || !shown(l)}>
+            <Mist land={l} open={open.includes(l.id)} onTap={() => calm && onMist(l.id)} />
+          </group>
+        ))}
+        {PLOTS.filter((p) => flags.includes(p.id) && shown(p) && game !== 'memory').map((p) => {
           const { x, z } = visitSpot(p).flag
           return <Model key={p.id} name="flag" position={[x, heightAt(x, z), z]} rotation-y={p.turn + 1.4} scale={4.2} />
         })}
@@ -285,8 +316,17 @@ export default function IslandWorld({ plots, active, visit, flags, game, under, 
         <Clouds />
         </group>
       </Suspense>
-      {ready && calm && plots.map((p) => <Sign key={p.id} {...p} plot={PLOTS.find((x) => x.id === p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
-      {ready && calm && <Sign plot={CASTLE} model="castle" step={4} icon="🏰" name="Kale" active={active === 'castle'} onTap={() => onPlot('castle')} />}
+      {ready && calm && plots.map((p) => <Sign key={p.id} {...p} plot={plotById(p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
+      {ready && calm && <Sign plot={CASTLE} lift={3.3} step={4} icon="🏰" name="Kale" active={active === 'castle'} onTap={() => onPlot('castle')} />}
+      {ready &&
+        calm &&
+        LANDS.filter((l) => !open.includes(l.id)).map((l) => (
+          <Html key={l.id} position={[l.x * 0.88, 2.6, l.z * 0.88]} center zIndexRange={[19, 0]}>
+            <button type="button" className="plot-sign is-mist" onClick={() => onMist(l.id)}>
+              <span aria-hidden="true">☁️</span> {LAND_NAMES[l.id]}
+            </button>
+          </Html>
+        ))}
       {ready &&
         calm &&
         GAME_SIGNS.map(({ id, icon, name, at }) => (
@@ -296,8 +336,8 @@ export default function IslandWorld({ plots, active, visit, flags, game, under, 
             </button>
           </Html>
         ))}
-      <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={calm ? 6 : 1} maxDistance={46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
-      <Camera controls={controls} visit={visited} game={game} under={under} scene={scene} />
+      <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={calm ? 6 : 1} maxDistance={open.length > 1 ? 58 : 46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear(open)} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
+      <Camera controls={controls} visit={visited} game={game} under={under} scene={scene} look={look} wide={open.length > 1} />
       <Meter onFps={onFps} />
     </Canvas>
   )

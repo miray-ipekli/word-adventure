@@ -159,3 +159,15 @@
 .island-card .island-need { margin: 13px 0 0; }
 .pip-stages .is-wide { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .island-news, .island-purse.is-pop { animation: none; } }
+
+/* ---------- The growing island ---------- */
+.plot-sign.is-mist { background: rgba(255, 253, 246, 0.88); }
+.island-choice { max-height: min(34vh, 300px); overflow-y: auto; margin: 0 -6px 12px; padding: 0 6px 6px; touch-action: pan-y; }
+.island-choice h3 { margin: 6px 0 7px; font-family: var(--display); font-size: 0.95rem; font-weight: 600; }
+.island-choice [role='group'] { display: flex; flex-wrap: wrap; gap: 9px 8px; }
+.island-choice h3 { flex: 1 1 100%; }
+.island-choice .plot-sign { min-height: 44px; border: 2px solid #ead9b0; }
+.island-choice .plot-sign[aria-pressed='true'] { background: #ffc83c; border-color: #e0a31c; }
+.island-lands { position: absolute; z-index: 30; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; pointer-events: none; }
+.island-lands .plot-sign { min-height: 44px; pointer-events: auto; }
+.island-choice [role='group'] + [role='group'] { margin-top: 14px; }

@@ -7,11 +7,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const TILES = ['windmill', 'market', 'blacksmith', 'lumbermill', 'home_A', 'home_B', 'archeryrange', 'watermill', 'well', 'tower_A']
-const COLORS = { market: 'yellow', home_A: 'red', windmill: 'red', lumbermill: 'green', home_B: 'blue', well: 'red', blacksmith: 'yellow', archeryrange: 'green', watermill: 'blue', tower_A: 'red' }
+const TILES = ['tower_B', 'windmill', 'market', 'blacksmith', 'lumbermill', 'home_A', 'home_B', 'archeryrange', 'watermill', 'well', 'tower_A']
+const COLORS = { market: 'yellow', home_A: 'red', windmill: 'red', lumbermill: 'green', home_B: 'blue', tower_B: 'blue', well: 'red', blacksmith: 'yellow', archeryrange: 'green', watermill: 'blue', tower_A: 'red' }
 const STATIC = [
   ...TILES.map((name) => [`building_${name}_${COLORS[name]}`, name]),
   ['building_castle_yellow', 'castle'],
+  ['building_home_B_yellow', 'home_C'],
+  ...['A', 'C', 'D', 'E', 'G', 'H'].map((n) => [`building_${n}_withoutBase`, `city_${n}`]),
   ['flag_red', 'flag'],
   ...['building_stage_A', 'building_stage_B', 'building_stage_C', 'building_scaffolding', 'building_grain', 'building_dirt'].map((n) => [n, n.replace('building_', '')]),
   ...['tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_C', 'rock_single_E', 'mountain_A_grass_trees', 'mountain_B_grass', 'hills_A_trees', 'hills_B', 'cloud_big', 'cloud_small'].map((n) => [n, n]),

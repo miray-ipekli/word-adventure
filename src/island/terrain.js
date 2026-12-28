@@ -1,6 +1,7 @@
 // The shape of the island: one function for the height, used by the ground, the sea, and everything
 // that stands on it. No Three.js here, so it can be tested on its own.
-export const SIZE = 30 // the square of ground that is drawn
+export const SIZE = 48 // the square of ground that is drawn, with its middle at z = MIDDLE
+export const MIDDLE = -4
 export const PLATEAU = 0.62 // height of the grass
 
 export function random(seed) {
@@ -18,12 +19,44 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t)
 }
 
-// Distance to the water's edge: positive on land. The coast has bays, and a cove for the pier in front.
+// The lands that appear one after the other when the village grows, each joined to the first one by a neck
+// of grass. Which plots they have and when they open is in lib/village.js.
+export const LANDS = [
+  { id: 'east', x: 14.6, z: -2.6, from: [6.5, -2.4], wave: 0.8 },
+  { id: 'west', x: -14.6, z: -2.9, from: [-6.5, -2.2], wave: 2.4 },
+  { id: 'north', x: 0.6, z: -15.8, from: [0.3, -7], wave: 4.1 },
+]
+const LAND_SIZE = 6.9
+
+const union = (a, b, k = 1.6) => {
+  const h = Math.max(0, k - Math.abs(a - b)) / k
+  return Math.max(a, b) + (h * h * k) / 4
+}
+const segment = (x, z, [ax, az], [bx, bz]) => {
+  const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)))
+  const px = x - ax - (bx - ax) * t
+  const pz = z - az - (bz - az) * t
+  return Math.sqrt(px * px + pz * pz)
+}
+
+// Distance to the water's edge: positive on land.
 export function shore(x, z) {
+  let d = firstShore(x, z)
+  for (const l of LANDS) {
+    const r = Math.sqrt((x - l.x) ** 2 + (z - l.z) ** 2)
+    const a = Math.atan2(z - l.z, x - l.x)
+    const land = LAND_SIZE + 0.4 * Math.sin(2 * a + l.wave) + 0.22 * Math.sin(5 * a + l.wave * 2) - r
+    d = union(d, union(land, 3.1 - segment(x, z, l.from, [l.x, l.z])))
+  }
+  return d
+}
+
+// The first land. Its coast has bays, and a cove for the pier in front.
+function firstShore(x, z) {
   const a = Math.atan2(z, x)
   const cove = Math.exp(-(((a - 1.15) / 0.3) ** 2)) * 1.2
   const radius = 9.6 + 0.7 * Math.sin(2 * a + 0.6) + 0.45 * Math.sin(3 * a - 1) + 0.25 * Math.sin(7 * a) - cove
-  return radius - Math.hypot(x, z)
+  return radius - Math.sqrt(x * x + z * z)
 }
 
 export function heightAt(x, z) {
@@ -42,23 +75,53 @@ export const PLOTS = [
   { id: 'p3', x: -4.3, z: 2.2, turn: 0.75 },
   { id: 'p4', x: 4.6, z: 1.9, turn: -0.75 },
   { id: 'p5', x: 0.1, z: 4.4, turn: 0.15 },
+  // Two rows on every new land; the back row looks through the gap of the front row.
+  { id: 'e1', x: 13, z: -4.7, turn: 0.45 },
+  { id: 'e2', x: 16.3, z: -4.6, turn: -0.45 },
+  { id: 'e3', x: 12.9, z: -1.3, turn: 0.2 },
+  { id: 'e4', x: 16.3, z: -1.2, turn: -0.2 },
+  { id: 'w1', x: -13, z: -5, turn: -0.45 },
+  { id: 'w2', x: -16.3, z: -4.9, turn: 0.45 },
+  { id: 'w3', x: -12.9, z: -1.6, turn: -0.2 },
+  { id: 'w4', x: -16.3, z: -1.5, turn: 0.2 },
+  { id: 'n1', x: -1.4, z: -15.6, turn: 0.3 },
+  { id: 'n2', x: 2.6, z: -15.5, turn: -0.3 },
+  { id: 'n3', x: 0.6, z: -18.4, turn: 0 },
 ]
+const FIRST = 5 // so many plots are on the first land
+export const plotById = (id) => PLOTS.find((p) => p.id === id)
 // The castle of the exams, on the high ground behind the houses. It is bigger than the other buildings,
 // so people stand further in front of it and the camera stays further away.
 export const CASTLE = { id: 'castle', x: 2.3, z: -5.7, turn: 0.05, front: 0.3, far: 2.2 }
 export const PIER = { x: 3.35, z: 7.5, turn: 0.42 }
-const PATHS = [...[HOME, ...PLOTS, CASTLE].map((p) => [0, 0, p.x, p.z]), [0.1, 4.4, 3.1, 6.9]]
+const PATHS = [
+  ...[HOME, ...PLOTS.slice(0, FIRST), CASTLE].map((p) => [0, 0, p.x, p.z]),
+  [0.1, 4.4, 3.1, 6.9],
+  // to the other lands, and from the middle of each to its plots
+  [4.4, -2.3, 14.6, -2.6],
+  [-4.5, -2.2, -14.6, -2.9],
+  [-0.2, -4.3, 0.65, -8],
+  [0.65, -8, 0.6, -14.4],
+  ...PLOTS.slice(FIRST).map((p) => {
+    const land = LANDS.find((l) => l.id[0] === p.id[0])
+    return [land.x, land.id === 'north' ? -14.4 : land.z, p.x, p.z]
+  }),
+]
 
+// Asked for hundreds of thousands of points when the ground is painted, so far paths are skipped early.
+const LINES = PATHS.map(([ax, az, bx, bz]) => ({ ax, az, dx: bx - ax, dz: bz - az, len: Math.sqrt((bx - ax) ** 2 + (bz - az) ** 2), phase: ax + bx }))
 export function pathDistance(x, z) {
-  let best = Math.hypot(x, z) - 0.75 // the round square at the well
-  for (const [ax, az, bx, bz] of PATHS) {
-    const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)))
+  let best = Math.sqrt(x * x + z * z) - 0.75 // the round square at the well
+  for (let i = 0; i < LINES.length; i++) {
+    const { ax, az, dx, dz, len, phase } = LINES[i]
+    const reach = best + 0.2
+    if (Math.abs(x - ax - dx / 2) > Math.abs(dx) / 2 + reach || Math.abs(z - az - dz / 2) > Math.abs(dz) / 2 + reach) continue
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (len * len)))
     // a small wave keeps the paths from looking drawn with a ruler
-    const wave = 0.16 * Math.sin(t * 7 + ax + bx) * Math.sin(Math.PI * t)
-    const len = Math.hypot(bx - ax, bz - az)
-    const px = ax + (bx - ax) * t - ((bz - az) / len) * wave
-    const pz = az + (bz - az) * t + ((bx - ax) / len) * wave
-    best = Math.min(best, Math.hypot(x - px, z - pz))
+    const wave = 0.16 * Math.sin(t * 7 + phase) * Math.sin(Math.PI * t)
+    const px = x - ax - dx * t + (dz / len) * wave
+    const pz = z - az - dz * t - (dx / len) * wave
+    best = Math.min(best, Math.sqrt(px * px + pz * pz))
   }
   return best
 }
@@ -81,6 +144,23 @@ const inView = (x, z) =>
     return ahead > 0 && ahead < 8.5 && Math.abs(side) < 1.7 - ahead * 0.09
   })
 
+// Would a building at `other` stand between the camera and the people at `plot`?
+export function hides(other, plot, far = 11) {
+  if (other === plot) return false
+  const f = [Math.sin(plot.turn), Math.cos(plot.turn)]
+  const ahead = (other.x - plot.x) * f[0] + (other.z - plot.z) * f[1]
+  const side = (other.x - plot.x) * f[1] - (other.z - plot.z) * f[0]
+  return ahead > 1 && ahead < far + 1 && Math.abs(side) < 3.6
+}
+
+// Palms spread their leaves wide, and stand on the beach where the camera of a lesson may be.
+const palmInView = (x, z) =>
+  [...PLOTS, CASTLE].some((p) => {
+    const f = [Math.sin(p.turn), Math.cos(p.turn)]
+    const ahead = (x - p.x) * f[0] + (z - p.z) * f[1]
+    return ahead > 0 && ahead < 12.5 && Math.abs((x - p.x) * f[1] - (z - p.z) * f[0] - 0.2) < 2.5
+  })
+
 // Room for something of radius `r`: on the grass, off the paths, clear of the buildings.
 export function isFree(x, z, r = 0.3) {
   if (shore(x, z) < 2.2 + r) return false
@@ -94,10 +174,10 @@ export function scatter(seed = 7) {
   const rnd = random(seed)
   const out = { tree_single_A: [], tree_single_B: [], bush: [], rock_single_A: [], rock_single_C: [], flower: [], palm: [] }
   const taken = []
-  const put = (kind, r, scale, fits, tries) => {
+  const put = (kind, r, scale, fits, tries, land = { x: 0, z: 0, width: 22 }) => {
     for (let i = 0; i < tries; i++) {
-      const x = (rnd() - 0.5) * 22
-      const z = (rnd() - 0.5) * 22
+      const x = land.x + (rnd() - 0.5) * land.width
+      const z = land.z + (rnd() - 0.5) * land.width
       if (!fits(x, z, r) || taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r)) continue
       const item = { x, z, r, y: heightAt(x, z), turn: rnd() * Math.PI * 2, scale: scale * (0.8 + rnd() * 0.45), tint: rnd() }
       taken.push(item)
@@ -105,7 +185,7 @@ export function scatter(seed = 7) {
     }
   }
   const back = (x, z, r) => isFree(x, z, r) && !inView(x, z) && z < 1.5 + Math.abs(x) * 0.25
-  const beach = (x, z) => shore(x, z) > 0.55 && shore(x, z) < 1.35 && Math.hypot(x - PIER.x, z - PIER.z) > 2.2
+  const beach = (x, z) => shore(x, z) > 0.55 && shore(x, z) < 1.35 && Math.hypot(x - PIER.x, z - PIER.z) > 2.2 && !palmInView(x, z)
   put('palm', 0.75, 1, beach, 190)
   put('tree_single_A', 0.42, 1.15, back, 420)
   put('tree_single_B', 0.42, 1.15, back, 700)
@@ -113,6 +193,16 @@ export function scatter(seed = 7) {
   put('rock_single_C', 0.3, 1.6, (x, z) => shore(x, z) > -0.5 && shore(x, z) < 0.7 && Math.hypot(x - PIER.x, z - PIER.z) > 2, 110)
   put('rock_single_A', 0.2, 1.4, isFree, 25)
   put('flower', 0.12, 1.15, isFree, 620)
+  for (const l of LANDS) {
+    const land = { ...l, width: 13 }
+    const behind = (x, z, r) => isFree(x, z, r) && !inView(x, z) && z < l.z + 1.5
+    put('palm', 0.75, 1, beach, 60, land)
+    put('tree_single_A', 0.42, 1.15, behind, 130, land)
+    put('tree_single_B', 0.42, 1.15, behind, 130, land)
+    put('bush', 0.2, 1.1, isFree, 45, land)
+    put('rock_single_A', 0.2, 1.4, isFree, 12, land)
+    put('flower', 0.12, 1.15, isFree, 180, land)
+  }
   return out
 }
 

@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { heightAt, PIER } from './terrain.js'
+import { heightAt, PIER, random } from './terrain.js'
 
 const ISLAND = `${import.meta.env.BASE_URL}models/island.glb`
 const PEOPLE = `${import.meta.env.BASE_URL}models/people.glb`
@@ -31,17 +31,18 @@ function green(material) {
 }
 
 // One model from the pack.
-export function Model({ name, grassy = false, ...props }) {
+export function Model({ name, grassy = false, shadow = true, ...props }) {
   const source = useModel(name)
   const object = useMemo(() => {
     const copy = source.clone()
     copy.traverse((o) => {
       if (!o.isMesh) return
-      o.castShadow = o.receiveShadow = true
+      o.castShadow = shadow
+      o.receiveShadow = true
       if (grassy) o.material = green(o.material)
     })
     return copy
-  }, [source, grassy])
+  }, [source, grassy, shadow])
   return (
     <group {...props}>
       <primitive object={object} />
@@ -322,6 +323,44 @@ export function Resident({ name, at, turn, moment, scene }) {
   )
 }
 
+// The mist over a land that is still hidden. When it opens, the clouds drift apart and are gone.
+export function Mist({ land, open, onTap }) {
+  const ref = useRef()
+  const gone = useRef(open ? 1 : 0)
+  const puffs = useMemo(() => {
+    const rnd = random(land.x * 7 + 3)
+    const list = [{ x: 0, z: 0, size: 2.3 }]
+    for (const [n, r, size] of [[6, 3.3, 2], [11, 6, 1.7]]) for (let i = 0; i < n; i++) list.push({ x: Math.cos((i / n) * 6.283 + r) * r, z: Math.sin((i / n) * 6.283 + r) * r, size: size * (0.85 + rnd() * 0.3) })
+    return list.map((p) => ({ ...p, y: 0.55 + rnd() * 0.5, turn: rnd() * 6.283, beat: rnd() * 6.283 }))
+  }, [land])
+  useFrame(({ clock }, dt) => {
+    if (open) gone.current = Math.min(1, gone.current + Math.min(dt, 0.05) / 2.4)
+    ref.current.visible = gone.current < 1
+    if (!ref.current.visible) return
+    const k = gone.current ** 2
+    ref.current.children.forEach((o, i) => {
+      const p = puffs[i]
+      o.position.set(p.x * (1 + k * 1.3), p.y + k * 2.5 + Math.sin(clock.elapsedTime * 0.6 + p.beat) * 0.09, p.z * (1 + k * 1.3))
+      o.scale.setScalar(p.size * (1 - k))
+    })
+  })
+  return (
+    <group
+      ref={ref}
+      position={[land.x, 0, land.z]}
+      onClick={(e) => {
+        if (open) return
+        e.stopPropagation()
+        onTap()
+      }}
+    >
+      {puffs.map((p, i) => (
+        <Model key={i} name={i % 3 ? 'cloud_big' : 'cloud_small'} shadow={false} rotation-y={p.turn} />
+      ))}
+    </group>
+  )
+}
+
 // Clouds drift around the island.
 export function Clouds() {
   const ref = useRef()
@@ -329,11 +368,11 @@ export function Clouds() {
     ref.current.rotation.y += Math.min(dt, 0.1) * 0.012
   })
   const items = [
-    ['cloud_big', 15, 5.4, -8, 1.1],
-    ['cloud_small', -14, 4.8, -9, 1],
-    ['cloud_big', -17, 6, 6, 1],
-    ['cloud_small', 14, 5, 10, 0.9],
-    ['cloud_small', 1, 6.4, -17, 1.3],
+    ['cloud_big', 25, 5.4, -13, 1.1],
+    ['cloud_small', -24, 4.8, -14, 1],
+    ['cloud_big', -23, 6, 10, 1],
+    ['cloud_small', 21, 5, 14, 0.9],
+    ['cloud_small', 1, 6.4, -28, 1.3],
   ]
   return (
     <group ref={ref}>
@@ -383,7 +422,7 @@ const ease = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2
 
 // A building on its plot. `step` 0 is an empty plot, 1-3 the building site, 4 the finished building;
 // every new step pops up.
-export function Building({ model, step, scale = 1.5, plot, onTap }) {
+export function Building({ model, step, scale = 1.5, fit = 1, plot, onTap }) {
   const ref = useRef()
   const born = useRef(null)
   useLayoutEffect(() => {
@@ -393,7 +432,8 @@ export function Building({ model, step, scale = 1.5, plot, onTap }) {
   useFrame(() => {
     const t = Math.min(1, (performance.now() / 1000 - born.current) / 0.5)
     const k = t < 0 || born.current === -9 ? 1 : ease(t)
-    ref.current.scale.set(scale * (2 - k), scale * k, scale * (2 - k))
+    const s = step === 4 ? scale * fit : scale
+    ref.current.scale.set(s * (2 - k), s * k, s * (2 - k))
   })
   const name = step === 4 ? model : [null, 'stage_A', 'stage_B', 'stage_C'][step]
   return (
