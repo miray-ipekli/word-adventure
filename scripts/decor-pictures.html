@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Draws every decoration of the shop next to each other; decor-pictures.mjs takes the picture. -->
+<style>body { margin: 0; background: transparent } #root { width: 1152px; height: 768px }</style>
+<div id="root"></div>
+<script type="module">
+  import { createElement as h, StrictMode, Suspense, useLayoutEffect, useRef } from 'react'
+  import { createRoot } from 'react-dom/client'
+  import { Canvas, useFrame } from '@react-three/fiber'
+  import * as THREE from 'three'
+  import { DECOR } from '/src/lib/decor.js'
+  import { Thing } from '/src/island/Decor.jsx'
+
+  const COLS = 6, ROWS = 4
+  const eye = new THREE.Vector3(0.55, 0.6, 1).normalize()
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), eye).normalize()
+  const up = new THREE.Vector3().crossVectors(eye, right)
+
+  function Cell({ kind, i }) {
+    const ref = useRef()
+    useLayoutEffect(() => {
+      const o = ref.current
+      o.position.set(0, 0, 0)
+      o.scale.setScalar(1)
+      o.updateMatrixWorld(true)
+      let [l, r, b, t] = [9, -9, 9, -9]
+      const p = new THREE.Vector3()
+      o.traverse((m) => {
+        const at = m.geometry?.attributes.position
+        for (let k = 0; at && k < at.count; k++) {
+          p.fromBufferAttribute(at, k).applyMatrix4(m.matrixWorld)
+          l = Math.min(l, p.dot(right)); r = Math.max(r, p.dot(right)); b = Math.min(b, p.dot(up)); t = Math.max(t, p.dot(up))
+        }
+      })
+      const s = 0.86 / Math.max(r - l, t - b)
+      o.scale.setScalar(s)
+      const x = (i % COLS) - (COLS - 1) / 2 - ((l + r) / 2) * s
+      const y = (ROWS - 1) / 2 - Math.floor(i / COLS) - ((b + t) / 2) * s
+      o.position.copy(right).multiplyScalar(x).addScaledVector(up, y)
+    }, [])
+    return h('group', { ref }, h(Thing, { kind }))
+  }
+  const Done = () => (useFrame(({ clock }) => clock.elapsedTime > 1 && (window.done = true)), null)
+  createRoot(document.getElementById('root')).render(
+    h(Canvas, { flat: true, orthographic: true, gl: { alpha: true, antialias: true, preserveDrawingBuffer: true }, camera: { zoom: 192, position: eye.clone().multiplyScalar(20).toArray(), near: 0.1, far: 60 } },
+      h('hemisphereLight', { args: ['#e8f8ff', '#c9b98a', 1.9] }),
+      h('directionalLight', { args: ['#fff0d2', 2.3], position: [6, 9, 7] }),
+      h(Suspense, { fallback: null }, DECOR.map((d, i) => h(Cell, { key: d.id, kind: d.id, i })), h(Done)),
+    ),
+  )
+</script>

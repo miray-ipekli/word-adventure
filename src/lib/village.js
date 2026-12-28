@@ -1,12 +1,13 @@
 // The life on the island: coins and buildings. No browser code here, so it can be tested on its own.
 //
-// profile.village = { at, from, built: { [topicId]: { at, price, plot } } }
+// profile.village = { at, from, built: { [topicId]: { at, price, plot } }, decor }
 //   at     when the explorer first came to the island
 //   from   the XP they had by then; it turns into the welcome gift
 //   built  the buildings they put up, with the price paid and the place they chose
+//   decor  the decorations they bought (see decor.js); missing until the first one
 //
 // The coins themselves are not saved. They follow from the XP, which only grows and is counted per device,
-// and from the buildings, which are only added. So two devices can always be put together.
+// and from the buildings and decorations, which are only added. So two devices can always be put together.
 import { LEVELS, TOPICS } from '../data/topics.js'
 import { totalXp } from './progress.js'
 import { bestBox, wordsFor } from './srs.js'
@@ -28,7 +29,7 @@ export const giftOf = (village) => Math.min(GIFT_MAX, coinsFor(village?.from ?? 
 export function coinsOf(profile) {
   const { village } = profile
   if (!village) return 0
-  const spent = Object.values(village.built).reduce((sum, b) => sum + b.price, 0)
+  const spent = [...Object.values(village.built), ...Object.values(village.decor ?? {})].reduce((sum, b) => sum + b.price, 0)
   return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) - spent)
 }
 
@@ -108,5 +109,9 @@ export function mergeVillage(a, b) {
   const first = b.from > a.from || (b.from === a.from && b.at < a.at) ? b : a
   const built = { ...a.built }
   for (const [id, mine] of Object.entries(b.built)) if (!built[id] || mine.price < built[id].price || (mine.price === built[id].price && mine.at < built[id].at)) built[id] = mine
-  return { at: first.at, from: first.from, built }
+  if (!a.decor && !b.decor) return { at: first.at, from: first.from, built }
+  // Everything bought on either device stays; the latest move says where it stands.
+  const decor = { ...a.decor }
+  for (const [id, d] of Object.entries(b.decor ?? {})) if (!decor[id] || d.moved > decor[id].moved) decor[id] = d
+  return { at: first.at, from: first.from, built, decor }
 }

@@ -1,7 +1,7 @@
 // The island: the home of the game. Lessons, stories, scenes, exams and mini games all take place in the
 // 3D world, which stays loaded behind them. A device that cannot draw it gets the same game with a plain
 // list of places (FlatIsland) and the drawn scenes of the games.
-import { Component, useEffect, useRef, useState } from 'react'
+import { Component, useEffect, useMemo, useRef, useState } from 'react'
 import { PipProgress, stageLabel } from '../components/Companion.jsx'
 import FallingWords from '../components/FallingWords.jsx'
 import FamilyQuest from '../components/FamilyQuest.jsx'
@@ -17,17 +17,20 @@ import { weekStatus } from '../lib/family.js'
 import { canPlay, gameWords, rewardsLeft } from '../lib/games.js'
 import { langOf, useT } from '../lib/i18n.js'
 import { buildExam, CASTLE_STARS, chestProgress, islandState, passMark, TOWER_STAGE } from '../lib/islands.js'
+import { buyDecor, decorKind, moveDecor, standing, storeDecor } from '../lib/decor.js'
 import { popElement } from '../lib/juice.js'
 import { MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
 import { canPlayMemory } from '../lib/memory.js'
 import { liveStreak, rankInfo, todayKey, todayXp, totalXp } from '../lib/progress.js'
 import { play } from '../lib/sound.js'
-import { caps } from '../lib/speech.js'
+import { caps, speak } from '../lib/speech.js'
 import { activeWords, buildSession, dueCount, levelName, nextDueAt, nextLevel, starredWords, trickyWords } from '../lib/srs.js'
 import { buildOn, coinsOf, giftOf, growth, hasFlag, isBuilt, layout, nextPrice, openRegions, REGIONS, XP_PER_COIN } from '../lib/village.js'
 import { BUILDINGS, LAND_NAMES } from './buildings.js'
 import FlatIsland from './FlatIsland.jsx'
 import IslandWorld from './IslandWorld.jsx'
+import { canPlace, freeSpot } from './placing.js'
+import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
 import './island.css'
 
 const SAY_MS = 3200
@@ -59,7 +62,7 @@ class Guard extends Component {
   }
 }
 
-const Coins = ({ n }) => {
+export const Coins = ({ n }) => {
   const t = useT()
   return (
     <span className="coins">
@@ -70,7 +73,7 @@ const Coins = ({ n }) => {
   )
 }
 
-function Card({ title, onClose, children, className = '' }) {
+export function Card({ title, onClose, children, className = '' }) {
   const t = useT()
   return (
     <section className={`island-card in-world ${className}`} aria-live="polite">
@@ -118,6 +121,8 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const [under, setUnder] = useState(false)
   const [splash, setSplash] = useState(0)
   const [slot, setSlot] = useState(null) // where the 3D world lets a game draw its cards or its word
+  const [placing, setPlacing] = useState(null) // the decoration in hand: { id, kind, isNew, x, z, turn }
+  const aim = useRef(null)
   const purse = useRef(null)
   const scene = useRef({ depth: 0, at: 0, crate: null, caught: 0 })
   const timers = useRef([])
@@ -223,11 +228,36 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     })
   }
 
+  // ---- Decorations ----
+  const decor = useMemo(() => standing(profile), [profile.village?.decor])
+  const others = useMemo(() => (placing ? decor.filter((d) => d.id !== placing.id) : decor), [decor, placing?.id])
+  const fits = !!placing && canPlace(placing.kind, placing.x, placing.z, { open, others })
+  // Takes a decoration in hand: a new one from the shop, or one that is moved or comes from the storage.
+  const hold = (kind, old) => {
+    const from = old?.out ? old : (aim.current?.() ?? { x: 0, z: 0 })
+    const spot = old?.out ? old : (freeSpot(kind, from.x, from.z, { open, others: decor }) ?? { x: from.x, z: from.z })
+    setActive(null)
+    setPlacing({ id: old?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind, isNew: !old, x: spot.x, z: spot.z, turn: old?.turn ?? 0 })
+    setLook({ at: { x: spot.x, z: spot.z } })
+  }
+  const putDown = () => {
+    if (!fits) return
+    const { id, kind, isNew } = placing
+    update((p) => (isNew ? buyDecor(p, id, kind, placing) : moveDecor(p, id, placing)))
+    setPlacing(null)
+    play(isNew ? 'coin' : 'tap')
+    if (isNew) {
+      popElement(purse.current)
+      react('cheer')
+      setActive(`placed-${kind}`)
+    }
+  }
+
   // ---- Playing ----
   const words = gameWords(profile)
   const canGame = { dive: canPlay(words), falling: canPlay(words), memory: canPlayMemory(words) }
   const openGame = (game) => {
-    if (run) return
+    if (run || placing) return
     if (!canGame[game]) return setActive('few-words')
     Object.assign(scene.current, { depth: 0, level: 0, at: 0, crate: null, caught: 0 })
     setActive(null)
@@ -268,7 +298,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const Game = GAMES[run?.game]
   const Scene = SCENES[run?.kind]
   const pick = (id) => {
-    if (run) return
+    if (run || placing) return
     play('tap')
     setChoice(null)
     setWhy(null)
@@ -284,7 +314,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     onPip: () => {
       play('chirp')
       react('cheer')
-      if (!run) setActive('pip')
+      if (!run && !placing) setActive('pip')
     },
   }
 
@@ -312,6 +342,11 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             moment={moment}
             paused={paused}
             onSlot={setSlot}
+            decor={others}
+            onDecor={(id) => pick(`decor-${id}`)}
+            placing={placing && { ...placing, fits }}
+            onSpot={(x, z) => setPlacing((p) => p && { ...p, x, z })}
+            aim={aim}
             ready={ready}
             onReady={() => setReady(true)}
           />
@@ -366,7 +401,8 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
               ))}
             </p>
           )}
-          {!active && <Dock profile={profile} family={family} open={flat ? [] : open} onLand={(id) => setLook({ id })} onCard={pick} onOpen={onOpen} />}
+          {placing && <PlaceBar {...placing} fits={fits} onTurn={() => setPlacing((p) => ({ ...p, turn: (p.turn + Math.PI / 4) % (Math.PI * 2) }))} onPut={putDown} onCancel={() => (setPlacing(null), placing.isNew && setActive('shop'))} />}
+          {!active && !placing && <Dock profile={profile} family={family} flat={flat} open={flat ? [] : open} onLand={(id) => setLook({ id })} onCard={pick} onOpen={onOpen} />}
           {cards()}
         </>
       )}
@@ -404,6 +440,43 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           )}
         </Card>
       )
+    if (active === 'shop')
+      return <Shop profile={profile} coins={coins} onClose={close} onBuy={(kind) => hold(kind)} onTake={(d) => hold(d.kind, d)} onSay={(text) => sound.on && speak(text)} />
+    if (active?.startsWith('placed-')) {
+      const kind = decorKind(active.slice(7))
+      return (
+        <Card title={`✨ ${t('Looks great!')}`} onClose={close}>
+          <p>{t('Tap it on the island to move it or put it away.')}</p>
+          <div className="pip-stages">
+            {kind.price <= coins && (
+              <button type="button" className="plot-sign" onClick={() => hold(kind.id)}>
+                {t('One more')} <Coins n={kind.price} />
+              </button>
+            )}
+            <button type="button" className="plot-sign" onClick={() => setActive('shop')}>
+              <span aria-hidden="true">🛒</span> {t('Decorate')}
+            </button>
+          </div>
+        </Card>
+      )
+    }
+    if (active?.startsWith('decor-')) {
+      const d = decor.find((x) => x.id === active.slice(6))
+      if (!d) return null
+      return (
+        <DecorCard
+          kind={d.kind}
+          onClose={close}
+          onSay={(text) => sound.on && speak(text)}
+          onMove={() => hold(d.kind, d)}
+          onStore={() => {
+            update((p) => storeDecor(p, d.id))
+            play('tap')
+            close()
+          }}
+        />
+      )
+    }
     if (active === 'me') return <Me profile={profile} sound={sound} music={music} sync={sync} onClose={close} onLang={onLang} onSwitch={onSwitch} onSettings={() => openScreen('settings')} />
     if (active === 'quests') return <Quests profile={profile} onClose={close} onSession={(kind) => startSession(kind, 'home')} onWords={() => openScreen('words', 'starred')} />
     if (active === 'family')
@@ -502,12 +575,14 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
 }
 
 // The buttons at the bottom: the lands to fly to, and everything that is not a place on the island.
-function Dock({ profile, family, open, onLand, onCard, onOpen }) {
+function Dock({ profile, family, flat, open, onLand, onCard, onOpen }) {
   const t = useT()
   const due = dueCount(profile)
   const week = weekStatus(family)
   const items = [
     ['📋', t('Quests'), due || null, () => onCard('quests')],
+    // placing something needs the 3D island
+    ...(flat ? [] : [['🛒', t('Decorate'), null, () => onCard('shop')]]),
     ['📒', t('My words'), null, () => onOpen('words')],
     ['🖼️', t('Card album'), null, () => onOpen('album')],
     ['🎙️', t('Speaking'), null, () => onOpen('speak')],

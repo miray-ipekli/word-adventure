@@ -85,9 +85,18 @@ function makeGround() {
   return ground
 }
 
-export function Ground() {
+// A tap on the ground or the sea tells where it was; a drag of the island does not count.
+const tapped = (onTap) =>
+  onTap &&
+  ((e) => {
+    if (e.delta > 8) return
+    e.stopPropagation()
+    onTap(e.point.x, e.point.z)
+  })
+
+export function Ground({ onTap }) {
   const { geometry, material } = makeGround()
-  return <mesh geometry={geometry} material={material} receiveShadow name="ground" />
+  return <mesh geometry={geometry} material={material} receiveShadow name="ground" onClick={tapped(onTap)} />
 }
 
 const WATER = 68 // the square around the island where the sea knows how far the coast is
@@ -144,7 +153,7 @@ const FRAGMENT = /* glsl */ `
 let coast
 const coastDistance = () => (coast ??= distances(512, WATER, (x, z) => [-shore(x, z), 0]))
 
-export function Sea({ sky }) {
+export function Sea({ sky, onTap }) {
   const ref = useRef()
   const uniforms = useMemo(() => {
     // The colours above are written as they should look on the screen, so the sky is not converted either.
@@ -155,7 +164,7 @@ export function Sea({ sky }) {
     ref.current.uniforms.uTime.value += Math.min(dt, 0.1)
   })
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={-0.02}>
+    <mesh rotation-x={-Math.PI / 2} position-y={-0.02} onClick={tapped(onTap)}>
       <circleGeometry args={[70, 72]} />
       <shaderMaterial ref={ref} vertexShader={VERTEX} fragmentShader={FRAGMENT} uniforms={uniforms} transparent />
     </mesh>

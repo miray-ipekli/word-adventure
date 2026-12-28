@@ -10,34 +10,14 @@ import { isWinter } from '../winter/season.js'
 import { LAND_NAMES } from './buildings.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import Winter from './Winter.jsx'
+import { Decorations, Ghost } from './Decor.jsx'
+import { decorKind } from '../lib/decor.js'
+import { inTheWay, without } from './placing.js'
 import Pip3D from './Pip3D.jsx'
-import { beachSpot, CASTLE, clearOfGames, DEEP, heightAt, hides, HOME, LANDS, pierSpot, plotById, PLOTS, scatter, TABLE, tableView, visitSpot } from './terrain.js'
+import { beachSpot, BENCHES, BIG, CASTLE, DEEP, heightAt, hides, HOME, LANDS, nature as plants, pierSpot, plotById, PLOTS, PROPS, TABLE, tableView, visitSpot } from './terrain.js'
 
 const SKY = '#a9e2f5'
 
-let scattered
-const plants = () => (scattered ??= scatter())
-
-// Things people use, placed by hand along the paths.
-const PROPS = [
-  ['streetlight', 1.35, -1.25, 0.8, 1.15],
-  ['streetlight', -1.45, -1.15, 2.4, 1.15],
-  ['streetlight', 1.2, 2.9, 0.4, 1.15],
-  ['barrel', 2.55, 5.85, 0, 1.5],
-  ['crate_A_big', 2.25, 5.5, 0.4, 1.5],
-  ['crate_long_A', 3.95, 6.3, 0.9, 1.5],
-  ['sack', 2.7, 5.4, 0.4, 1.8],
-  ['wheelbarrow', -1.7, -4.6, 0.8, 1.4],
-]
-const BENCHES = [
-  { x: 1.3, z: 1.45, turn: -2.4 },
-  { x: -1.35, z: 1.25, turn: 2.3 },
-]
-const BIG = [
-  ['mountain_A_grass_trees', -2.6, -6.1, 0.4, 1.55],
-  ['hills_A_trees', -6.4, -3.6, 1, 1.15],
-  ['hills_B', 5.9, -4.6, 0.3, 1.25],
-]
 const ROUTES = [
   ['Mage', [[0.75, 0.45], [3.3, 1.35], [0.75, 0.45], [0.35, 3.1]], 0],
   ['Rogue', [[-0.8, 0.2], [-3.1, -1.55], [-0.8, 0.2], [-3, 1.55]], 1],
@@ -123,8 +103,8 @@ function Camera({ controls, visit, game, under, scene, look, wide }) {
       to = { ...home.current, shift: [0, 0] }
       home.current = null
     } else if (look) {
-      const land = LANDS.find((l) => l.id === look.id) ?? { x: 0, z: 0 }
-      const dist = tall ? 33 : 21
+      const land = look.at ?? LANDS.find((l) => l.id === look.id) ?? { x: 0, z: 0 }
+      const dist = look.at ? (tall ? 19 : 13) : tall ? 33 : 21
       const at = new THREE.Vector3(land.x, 0, land.z + 0.6)
       to = { eye: at.clone().add(new THREE.Vector3(0, Math.sin(OVERVIEW) * dist, Math.cos(OVERVIEW) * dist)), look: at, shift: [0, 0] }
     } else return
@@ -241,8 +221,11 @@ const GAME_SIGNS = [
 // of the whole island. `flags` holds the ids of the plots whose exam was passed.
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
 // the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
+// `decor` holds the decorations on the island. `placing` ({ kind, x, z, turn, fits }) is the one being placed:
+// the signs go away and a tap on the ground (`onSpot`) says where it should stand. `aim` is filled with a
+// function that gives the middle of the view.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, placing, onSpot, aim }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -251,12 +234,13 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
   const spot = visited && visitSpot(visited)
   const host = visit && (plots.find((p) => p.id === visit)?.resident ?? (visit === 'castle' ? 'Knight' : null))
   const calm = !visit && !game
+  const signs = ready && calm && !placing
+  aim.current = () => controls.current?.target ?? { x: 0, z: 0 }
   const nature = useMemo(() => {
-    const all = plants()
-    // clear of the hills and the things placed by hand
-    const free = (it) => BIG.every(([, x, z, , s]) => Math.hypot(it.x - x, it.z - z) > s * 0.95) && PROPS.every(([, x, z]) => Math.hypot(it.x - x, it.z - z) > 0.4) && BENCHES.every((b) => Math.hypot(it.x - b.x, it.z - b.z) > 0.6) && clearOfGames(it.x, it.z)
-    return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.filter(free)]))
-  }, [])
+    const { bush, flower, rock_single_A, ...rest } = plants()
+    const on = placing ? [...decor, placing] : decor
+    return { ...rest, bush: without(bush, on), flower: without(flower, on), rock_single_A: without(rock_single_A, on) }
+  }, [decor, placing?.kind, placing?.x, placing?.z])
   return (
     <Canvas frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[SKY]} />
@@ -266,8 +250,10 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <Ready onReady={onReady} />
         {game === 'dive' && <Undersea scene={scene} stage={stage} moment={moment} shown={under} />}
         <group visible={!under}>
-        <Ground />
-        <Sea sky={SKY} />
+        <Ground onTap={placing && onSpot} />
+        <Sea sky={SKY} onTap={placing && onSpot} />
+        <Decorations items={decor} hidden={(d) => inTheWay(d, visited, game)} onTap={calm && !placing ? onDecor : null} />
+        {placing && <Ghost key={placing.kind} {...placing} r={decorKind(placing.kind).r} />}
         {['tree_single_A', 'tree_single_B', 'bush', 'rock_single_A', 'rock_single_C'].map((k) => (
           <ModelCopies key={k} name={k} items={nature[k]} />
         ))}
@@ -323,11 +309,10 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <Clouds />
         </group>
       </Suspense>
-      {ready && calm && plots.map((p) => <Sign key={p.id} {...p} plot={plotById(p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
-      {ready && calm && <Sign plot={HOME} lift={1.9} step={4} icon="🏠" name={t('Your home')} active={active === 'home'} onTap={() => onPlot('home')} />}
-      {ready && calm && <Sign plot={CASTLE} lift={3.3} step={4} icon="🏰" name={t('Castle')} active={active === 'castle'} onTap={() => onPlot('castle')} />}
-      {ready &&
-        calm &&
+      {signs && plots.map((p) => <Sign key={p.id} {...p} plot={plotById(p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
+      {signs && <Sign plot={HOME} lift={1.9} step={4} icon="🏠" name={t('Your home')} active={active === 'home'} onTap={() => onPlot('home')} />}
+      {signs && <Sign plot={CASTLE} lift={3.3} step={4} icon="🏰" name={t('Castle')} active={active === 'castle'} onTap={() => onPlot('castle')} />}
+      {signs &&
         LANDS.filter((l) => !open.includes(l.id)).map((l) => (
           <Html key={l.id} position={[l.x * 0.88, 2.6, l.z * 0.88]} center zIndexRange={[19, 0]}>
             <button type="button" className="plot-sign is-mist" onClick={() => onMist(l.id)}>
@@ -335,8 +320,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
             </button>
           </Html>
         ))}
-      {ready &&
-        calm &&
+      {signs &&
         GAME_SIGNS.map(({ id, at }) => (
           <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>
             <button type="button" className="plot-sign is-game" onClick={() => onGame(id)}>

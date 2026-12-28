@@ -97,7 +97,7 @@ export const paint = (geometry, hex) => {
 }
 
 // The packs have no palm, so this one is built here: a bent trunk, eight drooping leaves, coconuts.
-function palmGeometry() {
+export function palmGeometry() {
   const parts = []
   let x = 0
   for (let i = 0; i < 6; i++) {
@@ -123,7 +123,7 @@ function palmGeometry() {
   return mergeGeometries(parts)
 }
 
-function flowerGeometry() {
+export function flowerGeometry() {
   const parts = [paint(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 4).translate(0, 0.06, 0), 0x5aa845)]
   for (let i = 0; i < 5; i++) parts.push(paint(new THREE.IcosahedronGeometry(0.032, 0).translate(Math.cos(i * 1.257) * 0.042, 0.13, Math.sin(i * 1.257) * 0.042), 0xffffff))
   parts.push(paint(new THREE.IcosahedronGeometry(0.027, 0).translate(0, 0.145, 0), 0xffd23f))
@@ -444,6 +444,7 @@ export function Building({ model, step, scale = 1.5, fit = 1, plot, onTap }) {
       position={[plot.x, heightAt(plot.x, plot.z), plot.z]}
       rotation-y={plot.turn}
       onClick={(e) => {
+        if (e.delta > 8) return // the island was dragged
         e.stopPropagation()
         onTap?.()
       }}

@@ -256,3 +256,33 @@ export function clearOfGames(x, z) {
   const dz = z - TABLE.z
   return !(Math.abs(dx) < 1.75 && dz > -1.6 && dz < 3.2)
 }
+
+// Things people use, placed by hand along the paths.
+export const PROPS = [
+  ['streetlight', 1.35, -1.25, 0.8, 1.15],
+  ['streetlight', -1.45, -1.15, 2.4, 1.15],
+  ['streetlight', 1.2, 2.9, 0.4, 1.15],
+  ['barrel', 2.55, 5.85, 0, 1.5],
+  ['crate_A_big', 2.25, 5.5, 0.4, 1.5],
+  ['crate_long_A', 3.95, 6.3, 0.9, 1.5],
+  ['sack', 2.7, 5.4, 0.4, 1.8],
+  ['wheelbarrow', -1.7, -4.6, 0.8, 1.4],
+]
+export const BENCHES = [
+  { x: 1.3, z: 1.45, turn: -2.4 },
+  { x: -1.35, z: 1.25, turn: 2.3 },
+]
+export const BIG = [
+  ['mountain_A_grass_trees', -2.6, -6.1, 0.4, 1.55],
+  ['hills_A_trees', -6.4, -3.6, 1, 1.15],
+  ['hills_B', 5.9, -4.6, 0.3, 1.25],
+]
+
+// The plants and rocks of the island, clear of the hills and the things placed by hand.
+let grown
+export function nature() {
+  if (grown) return grown
+  const free = (it) => BIG.every(([, x, z, , s]) => Math.hypot(it.x - x, it.z - z) > s * 0.95) && PROPS.every(([, x, z]) => Math.hypot(it.x - x, it.z - z) > 0.4) && BENCHES.every((b) => Math.hypot(it.x - b.x, it.z - b.z) > 0.6) && clearOfGames(it.x, it.z)
+  grown = Object.fromEntries(Object.entries(scatter()).map(([k, v]) => [k, v.filter(free)]))
+  return grown
+}

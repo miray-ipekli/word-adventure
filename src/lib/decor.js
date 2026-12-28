@@ -1,0 +1,76 @@
+// The shop of decorations. No browser code here, so it can be tested on its own.
+//
+// profile.village.decor = { [id]: { kind, price, at, x, z, turn, out, moved } }
+//   out    true while it stands on the island, false while it is kept in the storage
+//   moved  when it was last put somewhere or put away; the latest move wins between two devices
+//
+// A bought thing is never lost and never sold, so the coins always follow from what was bought.
+import { coinsOf } from './village.js'
+
+export const DECOR_GROUPS = [
+  { id: 'garden', name: 'Garden' },
+  { id: 'street', name: 'Street' },
+  { id: 'fun', name: 'Fun' },
+]
+
+// `r` is how much room it needs. The words are part of the game: the English name is shown and read aloud.
+export const DECOR = [
+  { id: 'flowers', group: 'garden', en: 'flowers', tr: 'çiçekler', price: 5, r: 0.28 },
+  { id: 'plant', group: 'garden', en: 'potted plant', tr: 'saksı bitkisi', price: 5, r: 0.24 },
+  { id: 'rock', group: 'garden', en: 'rock', tr: 'kaya', price: 6, r: 0.3 },
+  { id: 'sunflower', group: 'garden', en: 'sunflower', tr: 'ayçiçeği', price: 8, r: 0.18 },
+  { id: 'tree', group: 'garden', en: 'tree', tr: 'ağaç', price: 10, r: 0.45 },
+  { id: 'palm', group: 'garden', en: 'palm tree', tr: 'palmiye', price: 15, r: 0.5 },
+  { id: 'fence', group: 'street', en: 'fence', tr: 'çit', price: 8, r: 0.3 },
+  { id: 'barrel', group: 'street', en: 'barrel', tr: 'varil', price: 6, r: 0.22 },
+  { id: 'crate', group: 'street', en: 'crate', tr: 'kasa', price: 6, r: 0.22 },
+  { id: 'hydrant', group: 'street', en: 'fire hydrant', tr: 'yangın musluğu', price: 10, r: 0.18 },
+  { id: 'wheelbarrow', group: 'street', en: 'wheelbarrow', tr: 'el arabası', price: 12, r: 0.32 },
+  { id: 'flag', group: 'street', en: 'flag', tr: 'bayrak', price: 12, r: 0.2 },
+  { id: 'bench', group: 'street', en: 'bench', tr: 'bank', price: 15, r: 0.4 },
+  { id: 'lamp', group: 'street', en: 'street lamp', tr: 'sokak lambası', price: 20, r: 0.2 },
+  { id: 'sandcastle', group: 'fun', en: 'sandcastle', tr: 'kumdan kale', price: 18, r: 0.4 },
+  { id: 'campfire', group: 'fun', en: 'campfire', tr: 'kamp ateşi', price: 25, r: 0.35 },
+  { id: 'umbrella', group: 'fun', en: 'beach umbrella', tr: 'plaj şemsiyesi', price: 30, r: 0.5 },
+  { id: 'gazebo', group: 'fun', en: 'gazebo', tr: 'çardak', price: 40, r: 0.6 },
+  { id: 'swing', group: 'fun', en: 'swing', tr: 'salıncak', price: 60, r: 0.6 },
+  { id: 'taxi', group: 'fun', en: 'taxi', tr: 'taksi', price: 80, r: 0.6 },
+  { id: 'boat', group: 'fun', en: 'sailboat', tr: 'yelkenli', price: 90, r: 1, sea: true },
+  { id: 'balloon', group: 'fun', en: 'hot-air balloon', tr: 'sıcak hava balonu', price: 110, r: 0.6 },
+  { id: 'fountain', group: 'fun', en: 'fountain', tr: 'çeşme', price: 120, r: 0.7 },
+]
+export const DECOR_MAX = 80 // so many may stand on the island, which keeps it quick on a phone
+
+const byId = new Map(DECOR.map((d) => [d.id, d]))
+export const decorKind = (id) => byId.get(id)
+
+// Everything that was bought, oldest first. A kind this version does not know yet is left alone.
+export const decorOf = (profile) =>
+  Object.entries(profile.village?.decor ?? {})
+    .filter(([, d]) => byId.has(d.kind))
+    .map(([id, d]) => ({ id, ...d }))
+    .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))
+export const standing = (profile) => decorOf(profile).filter((d) => d.out)
+export const stored = (profile) => decorOf(profile).filter((d) => !d.out)
+
+const round = (n) => Math.round(n * 100) / 100
+const put = (profile, id, d) => ({ ...profile, village: { ...profile.village, decor: { ...profile.village.decor, [id]: d } } })
+const place = ({ x, z, turn }) => ({ x: round(x), z: round(z), turn: round(turn), out: true })
+
+// Buys one and puts it at `spot` ({ x, z, turn }). Returns the same object when that is not possible.
+export function buyDecor(profile, id, kind, spot, now = Date.now()) {
+  const d = byId.get(kind)
+  if (!profile.village || !d || profile.village.decor?.[id] || d.price > coinsOf(profile) || standing(profile).length >= DECOR_MAX) return profile
+  return put(profile, id, { kind, price: d.price, at: now, ...place(spot), moved: now })
+}
+
+export function moveDecor(profile, id, spot, now = Date.now()) {
+  const d = profile.village?.decor?.[id]
+  if (!d || (!d.out && standing(profile).length >= DECOR_MAX)) return profile
+  return put(profile, id, { ...d, ...place(spot), moved: now })
+}
+
+export function storeDecor(profile, id, now = Date.now()) {
+  const d = profile.village?.decor?.[id]
+  return d?.out ? put(profile, id, { ...d, out: false, moved: now }) : profile
+}

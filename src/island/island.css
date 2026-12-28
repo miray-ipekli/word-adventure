@@ -215,3 +215,29 @@
 .flat-island .pip-tap { justify-self: center; width: 120px; }
 .is-flat > :is(.island-card, .island-dock, .island-news, .island-top) { position: fixed; }
 @media (prefers-reduced-motion: reduce) { .island-over { animation: none; } }
+
+/* ---------- The shop ---------- */
+.decor-pic { display: block; width: 72px; aspect-ratio: 1; margin: 0 auto; background: url('../assets/decor.webp') calc(var(--col) * 20%) calc(var(--row) * 33.333%) / 600% 400%; }
+.is-shop h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.shop-tabs { display: flex; gap: 6px; margin: 10px 0; }
+.shop-tabs button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; border: 2px solid #ead9b0; border-radius: 999px; background: #fffdf6; color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 0.95rem; cursor: pointer; }
+.shop-tabs button[aria-pressed='true'] { background: #ffc83c; border-color: #e0a31c; }
+.shop-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 0; padding: 0 0 4px; list-style: none; max-height: min(46vh, 380px); overflow-y: auto; }
+.shop-items button { display: grid; justify-items: center; width: 100%; height: 100%; align-content: start; gap: 1px; padding: 6px 4px 8px; border: 2px solid #ead9b0; border-radius: 16px; background: #fff; color: var(--ink); cursor: pointer; line-height: 1.2; }
+.shop-items button:hover { background: #fff6dd; }
+.shop-items button.is-dear .decor-pic { opacity: 0.55; }
+.shop-items button:focus-visible, .shop-tabs button:focus-visible { outline: 3px solid #1f2a44; outline-offset: 1px; }
+.shop-items strong { font-family: var(--display); font-weight: 600; font-size: 0.95rem; }
+.shop-items small { color: var(--ink-soft); font-size: 0.85rem; }
+.shop-items .coins { margin-top: 4px; font-size: 0.9rem; }
+.place-bar { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 2px 12px; }
+.place-bar .decor-pic { width: 64px; grid-row: 1 / 3; }
+.place-bar h2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; padding: 0; }
+.place-bar h2 .coins { font-size: 0.95rem; }
+.place-bar p, .place-bar p:last-child { margin: 0; }
+.place-bar .is-bad { color: #b3261e; font-weight: 700; }
+.place-actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 10px; }
+.place-actions .btn { min-width: 0; padding-inline: 10px; white-space: nowrap; }
+.place-actions .btn-primary { flex: 1; }
+.decor-head { display: flex; align-items: center; gap: 12px; }
+.decor-head .decor-pic { margin: 0; }

@@ -17,7 +17,7 @@ const STATIC = [
   ['flag_red', 'flag'],
   ...['building_stage_A', 'building_stage_B', 'building_stage_C', 'building_scaffolding', 'building_grain', 'building_dirt'].map((n) => [n, n.replace('building_', '')]),
   ...['tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_C', 'rock_single_E', 'mountain_A_grass_trees', 'mountain_B_grass', 'hills_A_trees', 'hills_B', 'cloud_big', 'cloud_small'].map((n) => [n, n]),
-  ...['fence_wood_straight', 'barrel', 'crate_A_big', 'crate_long_A', 'sack', 'resource_lumber', 'resource_stone', 'wheelbarrow', 'tent', 'streetlight', 'bush'].map((n) => [n, n]),
+  ...['fence_wood_straight', 'barrel', 'crate_A_big', 'crate_long_A', 'sack', 'resource_lumber', 'resource_stone', 'wheelbarrow', 'tent', 'streetlight', 'bush', 'car_taxi', 'firehydrant'].map((n) => [n, n]),
 ]
 const PEOPLE = ['Mage', 'Rogue', 'Barbarian', 'Knight']
 const MOVES = ['Idle', 'Walking_A', 'Cheer', 'Interact']
