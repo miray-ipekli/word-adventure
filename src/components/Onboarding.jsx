@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AVATARS, AVATAR_COLORS } from '../lib/storage.js'
+import { AVATAR_COLORS } from '../lib/storage.js'
+import { randomLook } from '../lib/look.js'
 import { PICK_COUNT } from '../data/topics.js'
 import { play } from '../lib/sound.js'
 import { defaultLangForLevel, LangRoot, useT } from '../lib/i18n.js'
@@ -14,7 +15,7 @@ export default function Onboarding({ canCancel, lang, busy, error, onCancel, onD
   const [step, setStep] = useState(0)
   const [form, setForm] = useState({
     name: '',
-    avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)],
+    avatar: randomLook(),
     color: AVATAR_COLORS[0],
     level: null,
     lang: null,
@@ -94,7 +95,7 @@ function OnboardingSteps({ canCancel, busy, error, onCancel, onDone, step, setSt
               />
             </label>
             <span className="field-label">{t('Avatar')}</span>
-            <AvatarPicker avatar={form.avatar} color={form.color} onChange={(v) => setForm({ ...form, ...v })} />
+            <AvatarPicker avatar={form.avatar} look={form.look} color={form.color} onChange={(v) => setForm({ ...form, ...v })} />
           </section>
         )}
 

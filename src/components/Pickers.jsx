@@ -5,11 +5,15 @@ import { isManifestAvatar, manifestMember } from '../data/manifest.js'
 import { play } from '../lib/sound.js'
 import { LANGS, useT } from '../lib/i18n.js'
 import ManifestPhoto from './ManifestPhoto.jsx'
+import HeroPicture from './HeroPicture.jsx'
+import Wardrobe from './Wardrobe.jsx'
+import { isLook, randomLook } from '../lib/look.js'
 import CanaryArt from './CanaryArt.jsx'
 import manifestLogo from '../assets/manifest/logo.webp'
 
-// An avatar is an emoji, the drawn canary, or the id of a Manifest member's photo.
+// An avatar is the explorer's own character, an emoji, the drawn canary, or the id of a Manifest member's photo.
 function AvatarArt({ avatar }) {
+  if (isLook(avatar)) return <HeroPicture look={avatar} stored />
   if (avatar === CANARY) return <CanaryArt />
   return isManifestAvatar(avatar) ? <ManifestPhoto avatar={avatar} /> : avatar
 }
@@ -17,7 +21,7 @@ function AvatarArt({ avatar }) {
 export function Avatar({ avatar, color, size = 56 }) {
   return (
     <span
-      className={`avatar ${isManifestAvatar(avatar) ? 'is-photo' : ''}`}
+      className={`avatar ${isManifestAvatar(avatar) || isLook(avatar) ? 'is-photo' : ''}`}
       style={{ '--avatar-bg': avatarBackground(color), width: size, height: size, fontSize: size * 0.55 }}
     >
       <AvatarArt avatar={avatar} />
@@ -26,7 +30,13 @@ export function Avatar({ avatar, color, size = 56 }) {
 }
 
 // The picture on each group's card.
-function GroupArt({ id }) {
+function GroupArt({ id, look }) {
+  if (id === 'me')
+    return (
+      <span className="group-me">
+        <HeroPicture look={look} />
+      </span>
+    )
   if (id === 'manifest') return <img className="group-logo" src={manifestLogo} alt="" draggable="false" />
   return (
     <span className="group-animals" aria-hidden="true">
@@ -37,8 +47,13 @@ function GroupArt({ id }) {
   )
 }
 
-export function AvatarPicker({ avatar, color, onChange }) {
+// `look` is the explorer's character, also while another avatar is the picture; `onChange` gets
+// { avatar, color, look }.
+export function AvatarPicker({ avatar, look, color, onChange }) {
   const t = useT()
+  const [idea] = useState(() => randomLook())
+  const mine = isLook(avatar) ? avatar : (look ?? idea)
+  const kept = isLook(avatar) ? avatar : look
   // The group of the current avatar starts open; tapping an open group closes it again.
   const [open, setOpen] = useState(() => avatarGroupOf(avatar))
   const current = avatarGroupOf(avatar)
@@ -57,13 +72,14 @@ export function AvatarPicker({ avatar, color, onChange }) {
             onClick={() => {
               play('tap')
               setOpen(g.id === open ? null : g.id)
+              if (g.id === 'me' && g.id !== open) onChange({ avatar: mine, color, look: mine })
             }}
           >
             <span className="group-art">
-              <GroupArt id={g.id} />
+              <GroupArt id={g.id} look={mine} />
             </span>
             <span className="group-name">
-              {t(g.name)} <span className="group-count">{g.avatars.length}</span>
+              {t(g.name)} {g.avatars.length > 0 && <span className="group-count">{g.avatars.length}</span>}
             </span>
             {g.id === current && (
               <span className="group-current" title={t('Your avatar is in this group')}>
@@ -73,7 +89,12 @@ export function AvatarPicker({ avatar, color, onChange }) {
           </button>
         ))}
       </div>
-      {group && (
+      {open === 'me' && (
+        <div id="avatar-group-panel">
+          <Wardrobe look={mine} onChange={(next) => onChange({ avatar: next, color, look: next })} />
+        </div>
+      )}
+      {group && open !== 'me' && (
         <div id="avatar-group-panel" className="avatar-grid" role="radiogroup" aria-label={t('{name} avatars', { name: t(group.name) })}>
           {group.avatars.map((a) => {
             const m = manifestMember(a)
@@ -88,7 +109,7 @@ export function AvatarPicker({ avatar, color, onChange }) {
                 style={{ '--avatar-bg': avatarBackground(color) }}
                 onClick={() => {
                   play('tap')
-                  onChange({ avatar: a, color })
+                  onChange({ avatar: a, color, ...(kept ? { look: kept } : {}) })
                 }}
               >
                 <AvatarArt avatar={a} />
@@ -97,6 +118,7 @@ export function AvatarPicker({ avatar, color, onChange }) {
           })}
         </div>
       )}
+      <span className="field-label">{t('Background of the picture')}</span>
       <div className="color-row" role="radiogroup" aria-label={t('Color')}>
         {AVATAR_COLORS.map((c) => (
           <button
@@ -108,7 +130,7 @@ export function AvatarPicker({ avatar, color, onChange }) {
             title={c === STRIPES ? t('Yellow and navy stripes') : undefined}
             className={`color-dot ${c === color ? 'is-on' : ''}`}
             style={{ background: avatarBackground(c) }}
-            onClick={() => onChange({ avatar, color: c })}
+            onClick={() => onChange({ avatar, color: c, ...(kept ? { look: kept } : {}) })}
           />
         ))}
       </div>

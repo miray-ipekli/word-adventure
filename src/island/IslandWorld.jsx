@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree, events as pointerEvents } from '@react-three/fiber'
 import { Html, MapControls, PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
@@ -10,6 +10,7 @@ import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
 import { useT } from '../lib/i18n.js'
 import { isWinter } from '../winter/season.js'
 import { PARTS, ROOF } from '../lib/village.js'
+import Hero from './Hero.jsx'
 import { LAND_NAMES } from './buildings.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import Winter from './Winter.jsx'
@@ -267,6 +268,21 @@ const underLamp = (x, z, turn, s) => ({ x: x + Math.cos(turn) * LAMP_HEAD * s, z
 const atDoor = (p) => ({ x: p.x + Math.sin(p.turn) * (1.15 + (p.front ?? 0)), z: p.z + Math.cos(p.turn) * (1.15 + (p.front ?? 0)), r: 1.1 })
 const LAMP_HEAD = -0.3
 
+// A tap on a sign is not a tap on what lies behind it in the scene.
+const onlyCanvas = (store) => {
+  const base = pointerEvents(store)
+  let onSign = false
+  return {
+    ...base,
+    compute: (event, state, previous) => {
+      onSign = event.target !== state.gl.domElement
+      base.compute(event, state, previous)
+    },
+    filter: (hits) => (onSign ? [] : hits),
+  }
+}
+
+const HERO_WAY = [[0.55, -2.7], [0.15, -1.35]] // from the door of the home to the well
 const QUIET = { mood: 'idle', say: null, at: -9999, n: 0 }
 const WISHING = { current: { talking: true } }
 
@@ -278,8 +294,9 @@ const WISHING = { current: { talking: true } }
 // `decor` holds the decorations on the island. `placing` ({ kind, x, z, turn, fits }) is the one being placed:
 // the signs go away and a tap on the ground (`onSpot`) says where it should stand. `aim` is filled with a
 // function that gives the middle of the view.
+// `hero` is the look of the explorer's character (look.js); it stands at the plot `heroAt`, or strolls at home.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, placing, onSpot, aim, alwaysDay }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -288,6 +305,8 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
   const spot = visited && visitSpot(visited)
   const host = visit && (plots.find((p) => p.id === visit)?.resident ?? (visit === 'castle' ? 'Knight' : null))
   const calm = !visit && !game
+  const by = calm && heroAt && plotById(heroAt)
+  const standing = visited && !game ? { ...spot.hero, turn: spot.turn } : by ? { ...visitSpot(by).pip, turn: by.turn } : null
   // Who has a wish waits at the door; the same person does not stroll around at that time.
   const asking = plots.filter((p) => p.wish).map((p) => ({ ...p, at: visitSpot(plotById(p.id)) }))
   const signs = ready && calm && !placing
@@ -304,7 +323,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
     return { ...rest, bush: without(bush, on), flower: without(flower, on), rock_single_A: without(rock_single_A, on) }
   }, [decor, placing?.kind, placing?.x, placing?.z])
   return (
-    <Canvas onCreated={({ gl }) => (gl.localClippingEnabled = true)} frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
+    <Canvas events={onlyCanvas} onCreated={({ gl }) => (gl.localClippingEnabled = true)} frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[SKY]} />
       <PerformanceAdapter />
       <Daylight always={alwaysDay} under={under} />
@@ -381,6 +400,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         {ROUTES.filter(([name]) => name !== host && !(calm && asking.some((p) => p.resident === name))).map(([name, route, start]) => (
           <Walker key={name} name={name} route={route} start={start} />
         ))}
+        {hero && !game && <Hero look={hero} at={standing} route={HERO_WAY} moment={moment} onTap={calm && !placing ? onHero : null} />}
         {host && <Resident key={visit} name={host} at={spot.resident} turn={spot.turn} moment={moment} scene={scene} />}
         {host && <Talk key={`talk-${visit}`} spot={spot} onSlot={onSlot} />}
         <Games game={game} scene={scene} onSlot={onSlot} onGame={(id) => calm && onGame(id)} />
@@ -398,6 +418,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
       </Suspense>
       {signs && plots.map((p) => <Sign key={p.id} {...p} plot={plotById(p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
       {signs && <Sign plot={HOME} lift={1.9} step={4} icon="🏠" name={t('Your home')} active={active === 'home'} onTap={() => onPlot('home')} />}
+      {signs && !hero && <Sign plot={{ x: 0.6, z: -2.4 }} lift={0.8} step={4} icon="✨" name={t('Create your character')} onTap={onHero} />}
       {signs && <Sign plot={CASTLE} lift={3.3} step={4} icon="🏰" name={t('Castle')} active={active === 'castle'} onTap={() => onPlot('castle')} />}
       {signs &&
         LANDS.filter((l) => !open.includes(l.id)).map((l) => (

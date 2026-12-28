@@ -14,7 +14,7 @@
 
 import { mergeVillage } from './village.js'
 
-export const SETTINGS = ['name', 'avatar', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang', 'light']
+export const SETTINGS = ['name', 'avatar', 'look', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang', 'light']
 
 export function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -24,11 +24,12 @@ function dayDiff(a, b) {
   return Math.round((new Date(b) - new Date(a)) / 86400000)
 }
 
-export function newProgress({ id, name, avatar, color, level, topics, lang }, now = Date.now()) {
+export function newProgress({ id, name, avatar, look, color, level, topics, lang }, now = Date.now()) {
   return {
     id,
     name,
     avatar,
+    ...(look ? { look } : {}),
     color,
     level,
     topics,

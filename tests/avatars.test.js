@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { AVATARS, AVATAR_COLORS, AVATAR_GROUPS, avatarBackground, avatarGroupOf, CANARY, STRIPES } from '../src/lib/storage.js'
+import { randomLook } from '../src/lib/look.js'
 import { isManifestAvatar, manifestMember, MANIFEST_MEMBERS } from '../src/data/manifest.js'
 
 test('every avatar fits the 16 characters the database rules allow, and none repeats', () => {
@@ -23,16 +24,17 @@ test('emoji avatars saved before are not mistaken for Manifest ones', () => {
   assert.equal(isManifestAvatar(undefined), false)
 })
 
-test('avatars are grouped into Animals and Manifest, each avatar in exactly one group', () => {
+test('avatars are grouped into the own character, Animals and Manifest, each avatar in exactly one group', () => {
   assert.deepEqual(
     AVATAR_GROUPS.map((g) => g.id),
-    ['animals', 'manifest'],
+    ['me', 'animals', 'manifest'],
   )
   const all = AVATAR_GROUPS.flatMap((g) => g.avatars)
   assert.equal(new Set(all).size, all.length)
   assert.equal(avatarGroupOf('🦊'), 'animals')
   assert.equal(avatarGroupOf('mf:mina'), 'manifest')
-  // an avatar from an older version opens the first group
+  assert.equal(avatarGroupOf(randomLook()), 'me')
+  // an avatar from an older version opens the animals
   assert.equal(avatarGroupOf('🤖'), 'animals')
 })
 

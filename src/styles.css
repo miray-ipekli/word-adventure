@@ -3672,3 +3672,38 @@ button.stage-node {
   .falling-speed { padding: 4px 10px; font-size: 0.9rem; }
   .falling-lives { font-size: 1.15rem; }
 }
+
+/* ---------- The explorer's own character ---------- */
+.hero-picture { display: block; width: 100%; height: 100%; object-fit: contain; }
+.hero-picture.is-coming { border-radius: 50%; background: radial-gradient(circle at 50% 42%, #ffffffb0 0 30%, transparent 31%), radial-gradient(circle at 50% 100%, #ffffffb0 0 38%, transparent 39%); }
+.group-me { width: 64px; height: 64px; }
+.wardrobe { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 14px; text-align: left; }
+.wardrobe-mirror { position: relative; min-height: 300px; border-radius: 20px; background: radial-gradient(circle at 50% 40%, #dff4ff, #a9dcf3); overflow: hidden; }
+.hero-stage { position: absolute; inset: 0; touch-action: pan-y; cursor: grab; }
+.hero-stage.is-plain { display: grid; place-items: center; font-size: 5rem; }
+.wardrobe-dice { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); white-space: nowrap; }
+.wardrobe-side { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.wardrobe-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.wardrobe-tabs button { padding: 8px 4px; border: 0; border-radius: 14px; background: #efe3c6; font: inherit; font-weight: 700; font-size: 0.86rem; color: inherit; cursor: pointer; }
+.wardrobe-tabs span { display: block; font-size: 1.25rem; }
+.wardrobe-tabs .is-on { background: #ffc53d; }
+.wardrobe-lines { overflow-y: auto; max-height: 330px; padding: 2px 4px 6px; scrollbar-width: thin; }
+.wardrobe-lines h3 { margin: 8px 0 6px; font-size: 0.95rem; }
+.wardrobe-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.wardrobe-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.wardrobe-part { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border: 3px solid transparent; border-radius: 16px; background: #f4ecd8; font: inherit; color: inherit; line-height: 1.15; cursor: pointer; }
+.wardrobe-part.is-on { border-color: #e0a31c; background: #fff0c9; }
+.wardrobe-part .hero-picture { width: 62px; height: 62px; }
+.wardrobe-part .is-body { height: 78px; }
+.wardrobe-part b { font-size: 0.84rem; }
+.wardrobe-part small { font-size: 0.76rem; opacity: 0.75; }
+.wardrobe-check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.wardrobe-check input { width: 22px; height: 22px; }
+.island-card.is-wardrobe { width: min(760px, calc(100vw - 24px)); max-width: none; }
+@media (max-width: 620px) {
+  .wardrobe { grid-template-columns: 1fr; gap: 8px; }
+  .wardrobe-mirror { min-height: 0; height: clamp(170px, 30vh, 260px); }
+  .wardrobe-lines { max-height: 27vh; }
+  .wardrobe-dice { left: auto; right: 8px; bottom: 8px; transform: none; }
+}
+.wardrobe-part .hero-picture { margin-bottom: 4px; border-radius: 12px; }

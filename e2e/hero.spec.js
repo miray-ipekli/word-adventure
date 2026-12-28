@@ -1,0 +1,61 @@
+import { card, expect, explorer, menu, sign, signedIn, test } from './fixtures.js'
+
+test.use({ launchOptions: { args: ['--ignore-gpu-blocklist', '--use-angle=d3d11'] } })
+
+const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('word-adventure.cache.e2etest001')).data)
+const LOOK = '@2214221316240'
+
+test('without 3D the character can still be made, and an animal can stay the picture', async ({ page }) => {
+  await signedIn(page, explorer())
+  await page.locator('.island-who').click()
+  await card(page).getByRole('button', { name: 'My character' }).click()
+  await card(page).getByRole('radio', { name: 'Braids' }).click()
+  await card(page).getByRole('tab', { name: 'Clothes' }).click()
+  await card(page).getByRole('radio', { name: 'Hoodie' }).click()
+  await card(page).getByLabel('Also use it as my profile picture').uncheck()
+  await card(page).getByRole('button', { name: 'Save' }).click()
+  await expect(card(page)).toHaveCount(0)
+  const p = await saved(page)
+  expect(p.avatar).toBe('🦊')
+  expect(p.look).toMatch(/^@...8.2/)
+})
+
+test('in 3D: the character lives on the island, changes clothes and comes along to a lesson', async ({ page }, testInfo) => {
+  test.setTimeout(120_000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.clock.setFixedTime(new Date('2027-06-10T12:00:00'))
+  const picture = (name) => page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-hero-${name}.png` })
+  await signedIn(page, explorer({ avatar: LOOK }), { world: true })
+  await expect(menu(page, 'Quests')).toBeVisible({ timeout: 40_000 })
+  await expect(page.locator('.island-who img.hero-picture')).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(2500)
+  await picture('island')
+  await page.locator('.island-who').click()
+  await card(page).getByRole('button', { name: 'My character' }).click()
+  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(9, { timeout: 20_000 })
+  await expect(card(page).locator('.hero-stage canvas')).toBeVisible()
+  await page.waitForTimeout(1500)
+  await picture('hair')
+  await card(page).getByRole('tab', { name: 'Clothes' }).click()
+  await card(page).getByRole('radio', { name: 'Dungarees' }).click()
+  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(9, { timeout: 20_000 })
+  await page.waitForTimeout(1200)
+  await picture('clothes')
+  await card(page).getByRole('button', { name: 'Save' }).click()
+  expect((await saved(page)).avatar[8]).toBe('3')
+  await sign(page, 'Farm').click()
+  await card(page).getByRole('button', { name: 'Start the lesson' }).click()
+  await page.waitForTimeout(4000)
+  await picture('lesson')
+  expect(errors).toEqual([])
+})
+
+test('a new explorer starts with an own character', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Create your explorer|New explorer/ }).first().click()
+  await expect(page.locator('.step-head img.hero-picture')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.wardrobe-part img')).toHaveCount(9, { timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-hero-new.png`, fullPage: true })
+})

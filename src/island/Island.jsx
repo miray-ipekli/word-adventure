@@ -30,6 +30,8 @@ import { buildOn, coinsOf, giftOf, growSteps, growth, hasFlag, isBuilt, layout, 
 import { BUILDINGS, LAND_NAMES } from './buildings.js'
 import FlatIsland from './FlatIsland.jsx'
 import IslandWorld from './IslandWorld.jsx'
+import Wardrobe from '../components/Wardrobe.jsx'
+import { isLook, lookOf, randomLook } from '../lib/look.js'
 import { canPlace, freeSpot } from './placing.js'
 import { plotById } from './terrain.js'
 import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
@@ -118,6 +120,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const [choice, setChoice] = useState(null) // the topic picked for an empty plot
   const [why, setWhy] = useState(null) // the topic whose exam is still closed
   const [look, setLook] = useState(null) // the land the camera flies to
+  const [heroAt, setHeroAt] = useState(null) // the building where the explorer worked last
   const [news, setNews] = useState(null) // what the last game brought: coins, grown buildings
   const [run, setRun] = useState(null)
   const [moment, setMoment] = useState({ mood: 'idle', say: null, at: -9999, n: 0 })
@@ -258,6 +261,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     setChoice(null)
     popElement(purse.current)
     play('coin')
+    setHeroAt(id)
     react('happy')
   }
 
@@ -390,7 +394,10 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             scene={scene}
             stage={stage.id}
             moment={moment}
-            paused={paused}
+            paused={paused || active === 'wardrobe'}
+            hero={lookOf(profile)}
+            heroAt={heroAt}
+            onHero={() => pick('wardrobe')}
             onSlot={setSlot}
             decor={others}
             onDecor={(id) => pick(`decor-${id}`)}
@@ -531,7 +538,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
         />
       )
     }
-    if (active === 'me') return <Me profile={profile} sound={sound} music={music} sync={sync} onClose={close} onLang={onLang} onSwitch={onSwitch} onSettings={() => openScreen('settings')} />
+    if (active === 'me') return <Me profile={profile} sound={sound} music={music} sync={sync} onClose={close} onLang={onLang} onSwitch={onSwitch} onSettings={() => openScreen('settings')} onWardrobe={() => pick('wardrobe')} />
     if (active?.startsWith('gift-')) {
       const topic = active.slice(5)
       const kept = keptOf(RESIDENTS[topic].gift)
@@ -556,6 +563,19 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           <p>{t('Discover a few words in a lesson first. Then you can play with them here.')}</p>
         </Card>
       )
+    if (active === 'wardrobe')
+      return (
+        <WardrobeCard
+          profile={profile}
+          onClose={close}
+          onSave={(change) => {
+            update((p) => ({ ...p, ...change, settingsAt: Date.now() }))
+            close()
+            play('fanfare')
+            react('cheer')
+          }}
+        />
+      )
     if (active === 'home') {
       const own = activeWords(profile, CUSTOM_TOPIC.id).length
       return (
@@ -568,6 +588,9 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           )}
           <button type="button" className={`btn btn-block ${own ? '' : 'btn-primary'}`} onClick={() => openScreen('words')}>
             {t('Add or see words')}
+          </button>
+          <button type="button" className="btn btn-block" onClick={() => pick('wardrobe')}>
+            <span aria-hidden="true">👕</span> {lookOf(profile) ? t('Open the wardrobe') : t('Create your character')}
           </button>
         </Card>
       )
@@ -663,7 +686,28 @@ function Dock({ profile, wishes, family, flat, ready, open, onLand, onCard, onOp
   )
 }
 
-function Me({ profile, sound, music, sync, onClose, onLang, onSwitch, onSettings }) {
+// The mirror at home: the explorer's own character.
+function WardrobeCard({ profile, onClose, onSave }) {
+  const t = useT()
+  const [look, setLook] = useState(() => lookOf(profile) ?? randomLook())
+  const [asPicture, setAsPicture] = useState(true)
+  const other = !isLook(profile.avatar)
+  return (
+    <Card title={`👕 ${t('My character')}`} onClose={onClose} className="is-wardrobe">
+      <Wardrobe look={look} onChange={setLook} />
+      {other && (
+        <label className="wardrobe-check">
+          <input type="checkbox" checked={asPicture} onChange={(e) => setAsPicture(e.target.checked)} /> {t('Also use it as my profile picture')}
+        </label>
+      )}
+      <button type="button" className="btn btn-primary btn-block" onClick={() => onSave({ look, ...(!other || asPicture ? { avatar: look } : {}) })}>
+        {t('Save')}
+      </button>
+    </Card>
+  )
+}
+
+function Me({ profile, sound, music, sync, onClose, onLang, onSwitch, onSettings, onWardrobe }) {
   const t = useT()
   const rank = rankInfo(totalXp(profile))
   const today = todayXp(profile)
@@ -690,6 +734,9 @@ function Me({ profile, sound, music, sync, onClose, onLang, onSwitch, onSettings
         <LangSwitch value={langOf(profile, t.lang)} onChange={onLang} />
       </div>
       <div className="pip-stages">
+        <button type="button" className="plot-sign" onClick={onWardrobe}>
+          <span aria-hidden="true">👕</span> {t('My character')}
+        </button>
         <button type="button" className="plot-sign" onClick={onSettings}>
           <span aria-hidden="true">⚙️</span> {t('Settings')}
         </button>

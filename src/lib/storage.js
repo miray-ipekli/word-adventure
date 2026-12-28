@@ -1,6 +1,7 @@
 // What this browser remembers on its own. Explorers and their progress live in the cloud;
 // the copies here make the game start fast and keep working without internet.
 import { MANIFEST_MEMBERS } from '../data/manifest.js'
+import { isLook } from './look.js'
 
 const PREFS = 'word-adventure.prefs'
 const SESSION = 'word-adventure.session'
@@ -68,14 +69,16 @@ export const savePublicCache = (list) => write(PUBLIC, list)
 export const CANARY = 'art:canary'
 
 // Avatars are picked group by group: open a group to see its avatars.
+// 'me' is the explorer's own character; its avatar is a text like "@1…" (see look.js).
 export const AVATAR_GROUPS = [
+  { id: 'me', name: 'My character', avatars: [] },
   { id: 'animals', name: 'Animals', avatars: ['🦊', '🐼', '🐯', '🐸', '🦉', '🐙', '🦄', '🐧', '🐨', '🦁', '🐳', '🐝', CANARY] },
   { id: 'manifest', name: 'Manifest', avatars: MANIFEST_MEMBERS.map((m) => m.id) },
 ]
 export const AVATARS = AVATAR_GROUPS.flatMap((g) => g.avatars)
 
-// The group an avatar belongs to; anything unknown falls back to the first group.
-export const avatarGroupOf = (avatar) => (AVATAR_GROUPS.find((g) => g.avatars.includes(avatar)) ?? AVATAR_GROUPS[0]).id
+// The group an avatar belongs to; anything unknown falls back to the animals.
+export const avatarGroupOf = (avatar) => (isLook(avatar) ? 'me' : (AVATAR_GROUPS.find((g) => g.avatars.includes(avatar))?.id ?? 'animals'))
 // Avatar backgrounds: plain colors, plus yellow and navy vertical stripes (Fenerbahçe colors),
 // saved as 'stripes' (the database allows up to 9 characters for the color).
 export const STRIPES = 'stripes'

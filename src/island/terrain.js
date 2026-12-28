@@ -132,7 +132,7 @@ export function visitSpot(plot, far = 7) {
   const f = [Math.sin(plot.turn), Math.cos(plot.turn)]
   const at = (ahead, side) => ({ x: plot.x + f[0] * ahead + f[1] * side, z: plot.z + f[1] * ahead - f[0] * side })
   const near = plot.front ?? 0
-  return { resident: at(1.75 + near, -0.5), pip: at(1.8 + near, 0.5), camera: at(far + (plot.far ?? 0), 0.35), look: at(0.9 + near, 0), flag: at(1.15 + near, plot.x > 0 ? 1.25 : -1.25), turn: plot.turn }
+  return { resident: at(1.75 + near, -0.5), pip: at(1.8 + near, 0.5), hero: at(1.95 + near, -1.15), camera: at(far + (plot.far ?? 0), 0.35), look: at(0.9 + near, 0), flag: at(1.15 + near, plot.x > 0 ? 1.25 : -1.25), turn: plot.turn }
 }
 
 // Trees would stand between the camera and a building.
