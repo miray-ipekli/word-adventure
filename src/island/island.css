@@ -17,7 +17,6 @@
 
 /* ---------- A lesson on the island ---------- */
 /* The game's own question cards, without the dark outlines and in the warm colours of the island. */
-.in-world { --line: 2px solid #ead9b0; --lift: 0 5px 0 rgba(112, 78, 34, 0.24), 0 12px 28px rgba(20, 60, 90, 0.2); --lift-sm: 0 3px 0 rgba(112, 78, 34, 0.24); --paper: #fffdf6; }
 .is-lesson .in-world { position: absolute; inset: 0; z-index: 40; overflow-y: auto; touch-action: pan-y; animation: lesson-in 0.5s 0.9s ease-out backwards; }
 @keyframes lesson-in { from { opacity: 0; transform: translateY(30px); } }
 .in-world .btn-primary { border-color: #e0a31c; }
@@ -173,7 +172,7 @@
 .island-choice [role='group'] + [role='group'] { margin-top: 14px; }
 
 /* ---------- The island as the home of the game ---------- */
-.island-over { --line: 2px solid #ead9b0; --lift: 0 5px 0 rgba(112, 78, 34, 0.24), 0 12px 28px rgba(20, 60, 90, 0.2); --lift-sm: 0 3px 0 rgba(112, 78, 34, 0.24); --paper: #fffdf6; position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: linear-gradient(#a9e2f5, #d9f3ec 45%, #f8e9c4) fixed; animation: island-card 0.25s ease-out; }
+.island-over { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: linear-gradient(#a9e2f5, #d9f3ec 45%, #f8e9c4) fixed; animation: island-card 0.25s ease-out; }
 .island-who { display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 48vw; padding: 4px 16px 4px 5px; border: 0; border-radius: 999px; background: #fffdf6; color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 1.05rem; box-shadow: 0 3px 0 rgba(20, 60, 90, 0.25); cursor: pointer; pointer-events: auto; }
 .island-who > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .island-who:focus-visible, .island-menu button:focus-visible { outline: 4px solid #1f2a44; outline-offset: 2px; }

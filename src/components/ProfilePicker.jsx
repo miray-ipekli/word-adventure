@@ -14,14 +14,11 @@ export default function ProfilePicker({ profiles, status, lang, onLang, onUnlock
   const [picked, setPicked] = useState(null)
 
   return (
-    <div className="screen sea-screen">
+    <div className="screen sea-screen start-screen">
       <div className="screen-corner">
         <LangSwitch value={lang} onChange={onLang} />
       </div>
       <div className="welcome">
-        <div className="logo" aria-hidden="true">
-          <span className="logo-flag" />
-        </div>
         <h1 className="title-xl">Word Adventure</h1>
         <p className="lead">
           {profiles.length ? t("Who's exploring today?") : t('Build a life on your own island, collect words and learn to speak English with confidence.')}

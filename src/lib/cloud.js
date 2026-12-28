@@ -36,6 +36,8 @@ export function watchProfiles(onList, onError) {
   return onSnapshot(
     collection(db, 'profiles'),
     (snap) => {
+      // Without a connection Firestore answers with an empty list of its own. That is not the real list.
+      if (snap.empty && snap.metadata.fromCache) return onError()
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
         .filter((p) => !p.hidden)

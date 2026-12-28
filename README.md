@@ -113,6 +113,7 @@ Mini oyunlar da adada oynanır: dalış iskelenin altında, sandıklar kumsalda,
 Hikâye ve rol yapma binanın önünde sakinle geçer, sınavlar kalededir (kapıdaki şövalye karşılar). Geçilen sınav binaya bayrak diker.
 Altın ve inşaat kuralları `src/lib/village.js` içinde: 5 XP 1 altın eder, ilk bina hediyedir, sonrakiler 30, 45, 60, 75 ve 90 altındır. Altın ayrıca saklanmaz; XP'den ve kurulan binalardan hesaplanır, böylece iki cihaz sorunsuz birleşir. Eski XP en çok 135 altın hediye olur, daha önce fethedilen konuların binası bedavadır. Bina, konusunun en az bir kez doğru bilinen kelimeleriyle 3 seviye büyür ve hiç küçülmez.
 Ada binalarla büyür: 4, 8 ve 12. binada sis kalkar ve doğu, batı, kuzey bölgeleri açılır (`REGIONS`, arsaların yeri `terrain.js` içinde). Oyuncu boş arsaya istediği konuyu kurar; konuların binaları ve sakinleri `src/island/buildings.js` içindedir. Fethedilmiş konular ilk boş arsalara yerleşir.
+Giriş ekranının arkasındaki resimler adanın kendisinden çekilir: ada değişince `npm run build` ardından `node scripts/start-pictures.mjs` çalıştır.
 Modeller KayKit setlerinden (Kay Lousberg, CC0). `scripts/island-models.mjs` kullanılanları `public/models/` içinde iki küçük dosyada toplar.
 
 ## Müzik

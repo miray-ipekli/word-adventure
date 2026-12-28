@@ -1,5 +1,4 @@
-/* Layout concept: a sunny sticker-book sea chart. Thick ink outlines and hard drop shadows
-   make every control feel like a toy you can press; the map is the hero of the home screen.
+/* One look with the 3D island: cream cards with soft sand edges and warm shadows, over the island itself.
    One deliberate daytime look, so colors are fixed instead of following dark mode. */
 :root {
   --sea: #3ec6d8;
@@ -8,7 +7,7 @@
   --foam: #e9fbfd;
   --sand: #ffe3a3;
   --sand-deep: #f0c36a;
-  --paper: #fffdf7;
+  --paper: #fffdf6;
   --paper-2: #fff3d6;
   --ink: #1f2a44;
   --ink-soft: #5b6680;
@@ -26,9 +25,10 @@
   --body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --radius: 18px;
-  --line: 3px solid var(--ink);
-  --lift: 0 5px 0 var(--ink);
-  --lift-sm: 0 3px 0 var(--ink);
+  --line: 2px solid #ead9b0;
+  --shade: rgba(112, 78, 34, 0.24);
+  --lift: 0 5px 0 var(--shade), 0 12px 28px rgba(20, 60, 90, 0.2);
+  --lift-sm: 0 3px 0 var(--shade);
 
   color-scheme: light;
 }
@@ -165,20 +165,46 @@ p {
   position: relative;
   display: grid;
   place-items: center;
-  background:
-    radial-gradient(circle at 14% 14%, var(--sun) 0 52px, rgba(255, 194, 61, 0.35) 53px 74px, transparent 75px),
-    radial-gradient(ellipse at 50% 120%, var(--sea-lo), transparent 70%),
-    radial-gradient(circle at 30% 20%, var(--sea-hi), var(--sea) 55%, var(--sea-lo));
-  position: relative;
+  background: #1587c5;
   overflow: hidden;
 }
 
+/* A picture of the finished island, taken by scripts/start-pictures.mjs. It stays in place while the
+   cards over it scroll. */
 .sea-screen::before {
   content: '';
-  position: absolute;
+  position: fixed;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='70'%3E%3Cpath d='M10 24q10-9 20 0t20 0M70 56q10-9 20 0t20 0' fill='none' stroke='%23ffffff' stroke-opacity='.45' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  background: url('./assets/start/summer-wide.webp') center 30% / cover;
+  animation: drift 40s ease-in-out infinite alternate;
   pointer-events: none;
+}
+
+.is-winter .sea-screen::before {
+  background-image: url('./assets/start/winter-wide.webp');
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .sea-screen::before {
+    background-image: url('./assets/start/summer-tall.webp');
+    background-position: center;
+  }
+
+  .is-winter .sea-screen::before {
+    background-image: url('./assets/start/winter-tall.webp');
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sea-screen::before {
+    animation: none;
+  }
 }
 
 .sea-screen > * {
@@ -210,12 +236,12 @@ p {
 .btn:hover:not(:disabled) {
   filter: brightness(1.04);
   transform: translateY(-1px);
-  box-shadow: 0 4px 0 var(--ink);
+  box-shadow: 0 4px 0 var(--shade);
 }
 
 .btn:active:not(:disabled) {
   transform: translateY(3px);
-  box-shadow: 0 0 0 var(--ink);
+  box-shadow: 0 0 0 var(--shade);
 }
 
 .btn:disabled {
@@ -297,7 +323,7 @@ p {
   width: 100%;
   min-height: 50px;
   padding: 10px 16px;
-  border: var(--line);
+  border: 2px solid #a8925c;
   border-radius: 14px;
   background: #fff;
   font-size: 1.05rem;
@@ -340,7 +366,7 @@ p {
 .chip {
   display: inline-block;
   padding: 2px 10px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 999px;
   background: var(--sand);
   font-weight: 800;
@@ -376,9 +402,9 @@ p {
 
 .welcome .title-xl {
   color: #fff;
-  -webkit-text-stroke: 2px var(--ink);
-  paint-order: stroke fill;
-  text-shadow: 0 5px 0 var(--ink);
+  text-shadow:
+    0 3px 0 rgba(14, 70, 112, 0.55),
+    0 4px 22px rgba(10, 60, 100, 0.65);
 }
 
 .lead {
@@ -389,36 +415,6 @@ p {
   border: var(--line);
   border-radius: 999px;
   padding: 6px 20px;
-}
-
-.logo {
-  width: 92px;
-  height: 70px;
-  border: var(--line);
-  border-radius: 50% 50% 46% 54% / 60% 60% 40% 40%;
-  background: radial-gradient(ellipse at 50% 35%, var(--leaf) 0 38%, var(--sand) 39%);
-  box-shadow: var(--lift);
-  position: relative;
-  animation: bob 3s ease-in-out infinite;
-}
-
-.logo-flag {
-  position: absolute;
-  left: 52%;
-  top: -26px;
-  width: 3px;
-  height: 36px;
-  background: var(--ink);
-}
-
-.logo-flag::after {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 0;
-  border-left: 22px solid var(--coral);
-  border-top: 8px solid transparent;
-  border-bottom: 8px solid transparent;
 }
 
 .profile-grid {
@@ -455,9 +451,61 @@ p {
 }
 
 .profile-new {
-  border: 3px dashed var(--ink);
+  border: 2px dashed #cfb06f;
   border-radius: var(--radius);
-  background: rgba(255, 253, 247, 0.7);
+  background: rgba(255, 253, 246, 0.94);
+}
+
+/* The name at the top, the explorers at the bottom, the island in between. */
+.start-screen {
+  place-items: stretch center;
+}
+
+.start-screen .welcome {
+  width: min(1080px, 100%);
+}
+
+.start-screen .profile-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: auto;
+}
+
+.start-screen .profile-card {
+  width: 196px;
+  gap: 5px;
+  padding: 16px 10px 14px;
+  border-radius: 22px;
+}
+
+@media (max-width: 640px) {
+  .start-screen .profile-grid {
+    gap: 12px;
+  }
+
+  .start-screen .profile-card {
+    width: calc(50% - 6px);
+    padding: 12px 8px;
+  }
+
+  /* a new explorer is a wide, low button under the others */
+  .start-screen .profile-new {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 14px;
+    justify-items: start;
+    width: 100%;
+    padding: 10px 16px;
+    text-align: left;
+  }
+
+  .start-screen .plus {
+    grid-row: 1 / 3;
+    width: 48px;
+    height: 48px;
+    font-size: 1.8rem;
+  }
 }
 
 .plus {
@@ -508,7 +556,7 @@ p {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   background: var(--paper);
   font-size: 0.85rem;
 }
@@ -631,7 +679,7 @@ p {
 }
 
 .avatar-option.is-on {
-  border: var(--line);
+  border: 2px solid var(--ink);
   background: var(--avatar-bg);
   box-shadow: var(--lift-sm);
   transform: translateY(-2px);
@@ -668,7 +716,7 @@ p {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
 }
 
 .color-dot.is-on {
@@ -697,6 +745,7 @@ p {
 }
 
 .level-card.is-on {
+  border-color: #d18f0a;
   background: var(--sand);
   box-shadow: var(--lift);
   transform: translateY(-3px);
@@ -766,7 +815,7 @@ p {
 }
 
 .topic-card.is-on {
-  border: var(--line);
+  border: 2px solid #d18f0a;
   background: color-mix(in srgb, var(--topic) 30%, var(--paper));
   box-shadow: var(--lift-sm);
 }
@@ -782,7 +831,7 @@ p {
   height: 56px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--topic) 35%, var(--paper));
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   font-size: 1.8rem;
 }
 
@@ -795,7 +844,7 @@ p {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   background: var(--coral);
   color: #fff;
   font-family: var(--display);
@@ -806,7 +855,7 @@ p {
 .meter {
   display: block;
   height: 14px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 999px;
   background: var(--paper-2);
   overflow: hidden;
@@ -816,21 +865,12 @@ p {
   display: block;
   height: 100%;
   background: repeating-linear-gradient(-45deg, var(--sun) 0 8px, #ffd56e 8px 16px);
-  border-right: 2px solid var(--ink);
+  border-right: 2px solid #ead9b0;
   transition: width 0.6s ease;
 }
 
 .streak.is-on {
   background: #ffe1d6;
-}
-
-/* Two sheets of wave marks sliding past each other. Each is one tile wider than the map and
-   moves by exactly one tile, so the loop has no seam. */
-
-.map {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 /* The map itself is drawn in IslandMap.jsx; fills and the small movements come from there.
@@ -910,7 +950,7 @@ p {
   height: 48px;
   flex: none;
   border-radius: 14px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   background: var(--sand);
   font-size: 1.5rem;
 }
@@ -936,7 +976,7 @@ p {
 
 .word-chip {
   padding: 3px 10px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 999px;
   background: var(--paper);
   font-weight: 700;
@@ -1016,7 +1056,7 @@ p {
   flex-direction: column;
   align-items: center;
   padding: 10px 6px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 14px;
   background: var(--paper-2);
   font-size: 0.82rem;
@@ -1089,7 +1129,7 @@ p {
   display: block;
   height: 100%;
   background: var(--leaf);
-  border-right: 3px solid var(--ink);
+  border-right: 2px solid #ead9b0;
   transition: width 0.4s ease;
 }
 
@@ -1125,7 +1165,7 @@ p {
   top: -14px;
   left: 20px;
   padding: 2px 12px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 999px;
   background: var(--boss);
   color: #fff;
@@ -1182,7 +1222,7 @@ p {
   padding: 4px 18px;
   border-radius: 999px;
   background: var(--sand);
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
 }
 
 .discover-ex {
@@ -1215,10 +1255,10 @@ p {
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 50%;
   background: var(--paper);
-  box-shadow: 0 2px 0 var(--ink);
+  box-shadow: 0 2px 0 var(--shade);
   font-size: 1.15rem;
   flex: none;
 }
@@ -1289,7 +1329,7 @@ p {
   width: 28px;
   height: 28px;
   flex: none;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 8px;
   font-size: 0.85rem;
   background: var(--paper-2);
@@ -1549,7 +1589,7 @@ p {
 
 .filter {
   padding: 6px 14px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 999px;
   background: var(--paper);
   font-weight: 800;
@@ -1628,7 +1668,7 @@ p {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   background: color-mix(in srgb, var(--topic) 40%, var(--paper));
 }
 
@@ -1658,7 +1698,7 @@ p {
 .pill {
   padding: 2px 10px;
   border-radius: 999px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   font-size: 0.78rem;
   font-weight: 800;
   white-space: nowrap;
@@ -1747,7 +1787,7 @@ p {
   width: 36px;
   height: 36px;
   flex: none;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 50%;
   background: var(--paper);
   color: var(--ink-soft);
@@ -1812,7 +1852,7 @@ p {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: var(--line);
+  border: 2px solid #a8925c;
   background: var(--paper);
   transition: background 0.1s;
 }
@@ -1881,7 +1921,7 @@ p {
   font-weight: 800;
   padding: 2px 10px;
   border-radius: 999px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   background: var(--good-bg);
   white-space: nowrap;
 }
@@ -1940,7 +1980,7 @@ p {
 
 .line-play {
   flex: none;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 50%;
   width: 32px;
   height: 32px;
@@ -2019,12 +2059,6 @@ p {
 
 /* ---------- Motion ---------- */
 
-@keyframes bob {
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
 @keyframes pop {
   0% {
     transform: scale(0.6);
@@ -2098,8 +2132,6 @@ p {
   }
 
   /* Phone top bar: who and the three buttons, then the rank bar, then the small counters. */
-
-  /* The door alone is enough here; the words stay for screen readers. */
 }
 
 /* The narrowest phones: four buttons leave no room for the name, so the avatar stands alone. */
@@ -2355,7 +2387,7 @@ p {
   max-width: min(230px, 58vw);
   margin: 0;
   padding: 8px 12px;
-  border: 2px solid var(--ink);
+  border: 2px solid #ead9b0;
   border-radius: 14px;
   background: #fff;
   box-shadow: var(--lift-sm);
@@ -2374,8 +2406,8 @@ p {
   width: 12px;
   height: 12px;
   background: #fff;
-  border-right: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
+  border-right: 2px solid #ead9b0;
+  border-bottom: 2px solid #ead9b0;
   transform: rotate(-45deg);
 }
 
