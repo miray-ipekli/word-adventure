@@ -1,13 +1,13 @@
 // The shop of decorations, the bar while one is being placed, and the card of one that stands on the island.
 // Their English names are words to learn too: a tap reads them aloud.
 import { useState } from 'react'
-import { DECOR, DECOR_GROUPS, DECOR_MAX, decorKind, standing, stored } from '../lib/decor.js'
+import { ALL_DECOR, DECOR, DECOR_GROUPS, DECOR_MAX, decorKind, standing, stored } from '../lib/decor.js'
 import { useT } from '../lib/i18n.js'
 import { play } from '../lib/sound.js'
 import { Card, Coins } from './Island.jsx'
 
-function DecorPic({ kind }) {
-  const i = DECOR.findIndex((d) => d.id === kind)
+export function DecorPic({ kind }) {
+  const i = ALL_DECOR.findIndex((d) => d.id === kind)
   return <span className="decor-pic" aria-hidden="true" style={{ '--col': i % 6, '--row': Math.floor(i / 6) }} />
 }
 

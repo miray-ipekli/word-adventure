@@ -1,16 +1,16 @@
 <!doctype html>
 <!-- Draws every decoration of the shop next to each other; decor-pictures.mjs takes the picture. -->
-<style>body { margin: 0; background: transparent } #root { width: 1152px; height: 768px }</style>
+<style>body { margin: 0; background: transparent } #root { width: 1152px; height: 1344px }</style>
 <div id="root"></div>
 <script type="module">
   import { createElement as h, StrictMode, Suspense, useLayoutEffect, useRef } from 'react'
   import { createRoot } from 'react-dom/client'
   import { Canvas, useFrame } from '@react-three/fiber'
   import * as THREE from 'three'
-  import { DECOR } from '/src/lib/decor.js'
+  import { ALL_DECOR } from '/src/lib/decor.js'
   import { Thing } from '/src/island/Decor.jsx'
 
-  const COLS = 6, ROWS = 4
+  const COLS = 6, ROWS = 7
   const eye = new THREE.Vector3(0.55, 0.6, 1).normalize()
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), eye).normalize()
   const up = new THREE.Vector3().crossVectors(eye, right)
@@ -44,7 +44,7 @@
     h(Canvas, { flat: true, orthographic: true, gl: { alpha: true, antialias: true, preserveDrawingBuffer: true }, camera: { zoom: 192, position: eye.clone().multiplyScalar(20).toArray(), near: 0.1, far: 60 } },
       h('hemisphereLight', { args: ['#e8f8ff', '#c9b98a', 1.9] }),
       h('directionalLight', { args: ['#fff0d2', 2.3], position: [6, 9, 7] }),
-      h(Suspense, { fallback: null }, DECOR.map((d, i) => h(Cell, { key: d.id, kind: d.id, i })), h(Done)),
+      h(Suspense, { fallback: null }, ALL_DECOR.map((d, i) => h(Cell, { key: d.id, kind: d.id, i })), h(Done)),
     ),
   )
 </script>

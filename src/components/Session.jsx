@@ -25,7 +25,7 @@ const EASIER = { speak: 'gap', type: 'gap', build: 'gap', order: 'gap', gap: 're
 // do not move words forward (only misses are recorded, so they come back as tricky words).
 // `world`: the session is played on the 3D island. Its Pip and resident react through world.react(mood, say),
 // so the drawn Pip stays away and the island shows behind the question.
-export default function Session({ profile, steps: initialSteps, mode, topicId, actions, onExamDone, onExit, world }) {
+export default function Session({ profile, steps: initialSteps, mode, topicId, actions, onExamDone, onDone, onExit, world }) {
   const index = useMemo(() => wordIndex(profile), [profile])
   const [steps, setSteps] = useState(initialSteps)
   const [at, setAt] = useState(0)
@@ -70,6 +70,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
       if (!playStinger(grew ? 'grow' : 'win')) play(grew ? 'grow' : 'fanfare')
     }
     if (exam) onExamDone(passed)
+    else if (tally.right) onDone?.()
     // Runs once, when the last step is answered.
   }, [finished])
 

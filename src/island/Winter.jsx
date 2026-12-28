@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { now } from './daylight.js'
 import { heightAt, random } from './terrain.js'
 
 // The New Year look of the island (see src/winter/season.js for its last day): falling snow, a snowman
@@ -34,6 +35,7 @@ function Snow() {
     return { geometry: new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(at, 3)), speeds: list }
   }, [])
   useFrame(({ clock }, dt) => {
+    ref.current.material.color.setRGB(...now.lit)
     if (still()) return
     const at = geometry.attributes.position
     for (let i = 0; i < FLAKES; i++) {

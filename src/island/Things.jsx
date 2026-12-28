@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bump } from './bumps.js'
+import { uniforms as light } from './daylight.js'
 import { Burst } from './Particles.jsx'
 import { heightAt, PIER, plotById, random } from './terrain.js'
 
@@ -23,11 +24,40 @@ const useModel = (name) => {
 
 // Metal and lacquer: these reflect the sky, everything else is dull like wood and cloth.
 const POLISH = { car_taxi: { roughness: 0.22, metalness: 0.15 }, firehydrant: { roughness: 0.3, metalness: 0.2 }, streetlight: { roughness: 0.38, metalness: 0.55 } }
-const polished = new Map()
+// Windows and lamps that light up in the evening. The models are painted with one picture of 8 x 4 colours;
+// these are the places of the glass in it.
+const OLD = [[6, 1]]
+const TOWER = [[3, 0], [6, 1]]
+const GLASS = [[0, 3], [1, 3]]
+const GLOW = { home_A: OLD, home_B: OLD, home_C: OLD, lumbermill: OLD, windmill: OLD, watermill: OLD, blacksmith: [[4, 3], [6, 1]], tower_A: TOWER, tower_B: TOWER, archeryrange: TOWER, castle: [[3, 0]], streetlight: [[3, 1]] }
+for (const c of 'ACDEGH') GLOW[`city_${c}`] = GLASS
+function glowing(material, name) {
+  const cells = GLOW[name].map(([x, y]) => `cell == vec2(${x}.0, ${y}.0)`).join(' || ')
+  const some = GLOW[name] === GLASS ? 'step(0.3, fract(sin(dot(floor(vSpot * vec3(5.0, 3.1, 5.0) + 0.5), vec3(12.99, 78.23, 37.7))) * 4375.85))' : '1.0' // not everybody is at home
+  const power = name === 'streetlight' ? '6.0' : '1.55'
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uLamp = light.uLamp
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nuniform float uLamp;').replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      vec2 cell = floor(vMapUv * vec2(8.0, 4.0));
+      if (${cells}) totalEmissiveRadiance += vec3(1.0, 0.5, 0.13) * uLamp * ${power} * ${some};`,
+    )
+  }
+  material.customProgramCacheKey = () => `glow-${name}`
+  return material
+}
+
+const finished = new Map()
 function finish(name, material) {
-  if (!POLISH[name]) return material
-  if (!polished.has(name)) polished.set(name, Object.assign(material.clone(), POLISH[name]))
-  return polished.get(name)
+  if (!POLISH[name] && !GLOW[name]) return material
+  const key = `${name}/${material.uuid}`
+  if (!finished.has(key)) {
+    const own = Object.assign(material.clone(), POLISH[name])
+    finished.set(key, GLOW[name] ? glowing(own, name) : own)
+  }
+  return finished.get(key)
 }
 
 // The hills of the pack are mustard yellow on top; here they get the colour of the island's grass.

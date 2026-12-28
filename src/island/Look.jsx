@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { isWinter } from '../winter/season.js'
 import { SCATTER } from './sky.js'
+import { now, uniforms as light } from './daylight.js'
 
 const LIGHT = `${import.meta.env.BASE_URL}models/sky.hdr`
 useLoader.preload(HDRLoader, LIGHT)
@@ -16,7 +17,7 @@ useLoader.preload(HDRLoader, LIGHT)
 export const quality = { level: 2 }
 
 // The light of a photographed sky: it colours the shaded sides and is what shiny things reflect.
-export function SkyLight({ under }) {
+export function SkyLight() {
   const photo = useLoader(HDRLoader, LIGHT)
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
@@ -30,31 +31,34 @@ export function SkyLight({ under }) {
       target.dispose()
     }
   }, [photo, gl, scene])
-  useEffect(() => {
-    scene.environmentIntensity = under ? 0.75 : isWinter() ? 0.5 : 0.62
-  }, [scene, under])
   return null
 }
 
 export function SkyDome() {
   const ref = useRef()
   useFrame(({ camera }) => ref.current.position.copy(camera.position))
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
+  const material = useMemo(() => {
+    const m = new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: false,
         vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `${SCATTER}
           varying vec3 vDir;
+          uniform float uStars;
+          float dice(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
           void main() {
             vec3 dir = normalize(vDir);
-            gl_FragColor = vec4(skyColor(dir) + vec3(9.0, 7.6, 5.2) * smoothstep(0.9990, 0.9996, dot(dir, SUN)), 1.0);
+            vec3 cell = floor(dir * 46.0);
+            vec3 at = fract(dir * 46.0) - 0.5 - (vec3(dice(cell), dice(cell + 7.0), dice(cell + 13.0)) - 0.5) * 0.6;
+            float star = step(0.93, dice(cell + 3.0)) * smoothstep(0.17, 0.02, length(at)) * smoothstep(0.02, 0.2, dir.y);
+            vec3 disc = mix(vec3(9.0, 7.6, 5.2), vec3(1.9, 1.95, 2.0), uStars) * smoothstep(0.9990 - uStars * 0.001, 0.9996 - uStars * 0.001, dot(dir, uSun));
+            gl_FragColor = vec4(skyColor(dir) + vec3(1.5, 1.6, 2.0) * star * uStars * (0.4 + dice(cell + 5.0)) + disc, 1.0);
           }`,
-      }),
-    [],
-  )
+      })
+    Object.assign(m.uniforms, light)
+    return m
+  }, [])
   useEffect(() => () => material.dispose(), [material])
   return (
     <mesh ref={ref} material={material} renderOrder={-10} frustumCulled={false}>
@@ -205,6 +209,7 @@ function build(gl) {
     larger: pass(LARGER, { tMap: null, uStep: new THREE.Vector2() }, { blending: THREE.AdditiveBlending, transparent: true }),
     film: pass(FILM, { tMap: scene.texture, tShade: shade[1].texture, tGlow: down[0].texture, tDepth: scene.depthTexture, uUnproject: eye.uUnproject, uWorld: new THREE.Matrix4(), uShade: 1, uGlow: 1, uHaze: 0, uFocus: 0, uSaturation: 1, uLow: new THREE.Vector3(), uHigh: new THREE.Vector3() }),
   }
+  Object.assign(mats.film.uniforms, { uSun: light.uSun, uAir: light.uAir, uGlowLow: light.uGlowLow })
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mats.film)
   quad.frustumCulled = false
   const stage = new THREE.Scene().add(quad)
@@ -282,13 +287,13 @@ export function Film({ under }) {
   const gl = useThree((s) => s.gl)
   const film = useMemo(() => build(gl), [gl])
   useEffect(() => () => film.dispose(), [film])
-  useEffect(() => {
+  useFrame(() => {
     const winter = isWinter()
-    film.bright.uFrom.value = winter && !under ? 1.5 : 1.15
-    film.film.uSaturation.value = under ? 1.06 : winter ? 1.02 : 1.03
-    film.film.uLow.value.set(...(under ? [0.9, 1, 1.1] : winter ? [0.95, 0.99, 1.09] : [0.97, 0.99, 1.06]))
-    film.film.uHigh.value.set(...(under ? [1, 1.02, 1.02] : winter ? [1.03, 1, 0.965] : [1.035, 1.005, 0.95]))
-  }, [film, under])
+    film.bright.uFrom.value = winter && !under ? 1.5 - 0.35 * now.lamp : 1.15
+    film.film.uSaturation.value = (under ? 1.06 : winter ? 1.02 : 1.03) * now.color
+    film.film.uLow.value.set(...(under ? [0.9, 1, 1.1] : winter ? [0.95, 0.99, 1.09] : [0.97, 0.99, 1.06])).multiply(now.low)
+    film.film.uHigh.value.set(...(under ? [1, 1.02, 1.02] : winter ? [1.03, 1, 0.965] : [1.035, 1.005, 0.95])).multiply(now.high)
+  })
   const odd = useRef(false)
   useFrame(({ scene, camera, controls }) => {
     // the shadows are drawn anew in every second picture, which nobody sees but the device feels

@@ -120,6 +120,147 @@ const SHAPES = {
       [new THREE.ExtrudeGeometry(jib, { depth: 0.02, bevelEnabled: false }).translate(0.04, 0.42, 0), 0xffc83c],
     ])
   },
+  // ---- Presents of the residents ----
+  mailbox: () =>
+    join([
+      [tube(0.03, 0.035, 0.62, 0.31, 8), WOOD],
+      [box(0.2, 0.14, 0.34, 0, 0.66, 0), 0xe8604c],
+      [new THREE.CylinderGeometry(0.1, 0.1, 0.34, 14).rotateX(Math.PI / 2).translate(0, 0.73, 0), 0xe8604c],
+      [box(0.13, 0.03, 0.012, 0, 0.72, 0.172), 0xfffaf0],
+      [box(0.012, 0.17, 0.025, 0.108, 0.8, 0.02), 0xffc83c],
+      [box(0.012, 0.06, 0.09, 0.108, 0.86, 0.055), 0xffc83c],
+    ]),
+  icecream() {
+    const parts = [[tube(0.24, 0.27, 0.06, 0.03, 16), 0xd5dbe2], [new THREE.ConeGeometry(0.2, 0.62, 12).rotateX(Math.PI).translate(0, 0.36, 0), 0xe0a458], [new THREE.TorusGeometry(0.195, 0.03, 6, 16).rotateX(Math.PI / 2).translate(0, 0.66, 0), 0xc98a3f]]
+    for (const [r, x, y, z, c] of [[0.17, -0.1, 0.78, 0.04, 0xff9fbe], [0.17, 0.1, 0.78, 0.04, 0xfff1cf], [0.17, 0, 0.97, 0, 0x9be0c8]]) parts.push([new THREE.IcosahedronGeometry(r, 2).translate(x, y, z), c])
+    parts.push([ball(0.055, 0, 1.16, 0), 0xe5383b], [new THREE.CylinderGeometry(0.022, 0.022, 0.32, 7).rotateZ(-0.5).translate(0.17, 1.08, -0.05), 0x8a5a34])
+    return join(parts)
+  },
+  signpost() {
+    const parts = [[tube(0.035, 0.045, 1.1, 0.55, 8), WOOD], [ball(0.055, 0, 1.12, 0), 0xffc83c]]
+    for (const [y, turn, c, side] of [[0.94, 0.35, 0x4fb8e8, 1], [0.74, -0.5, 0xffc83c, -1], [0.54, 0.1, 0xe8604c, 1]]) {
+      const s = new THREE.Shape([[-0.08, -0.07], [0.32, -0.07], [0.42, 0], [0.32, 0.07], [-0.08, 0.07]].map(([a, b]) => new THREE.Vector2(a, b)))
+      const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: false }).translate(0, 0, 0.03)
+      parts.push([(side < 0 ? g.rotateY(Math.PI).translate(0, 0, 0.09) : g).rotateY(turn).translate(0, y, 0), c])
+    }
+    return join(parts)
+  },
+  plane() {
+    const parts = [[new THREE.CapsuleGeometry(0.13, 0.62, 5, 12).rotateX(Math.PI / 2).translate(0, 0.38, 0), 0xfffaf0], [box(1.2, 0.035, 0.22, 0, 0.36, 0.06), 0xe8604c], [box(0.46, 0.03, 0.13, 0, 0.42, -0.37), 0xe8604c], [box(0.03, 0.24, 0.16, 0, 0.55, -0.37), 0xe8604c]]
+    parts.push([new THREE.SphereGeometry(0.1, 10, 8).scale(1, 0.9, 1.4).translate(0, 0.49, 0.1), 0x7cc8ff], [new THREE.CylinderGeometry(0.03, 0.05, 0.07, 8).rotateX(Math.PI / 2).translate(0, 0.38, 0.47), 0xffc83c], [box(0.46, 0.05, 0.015, 0, 0.38, 0.5), 0x8a5a34])
+    for (const [x, z] of [[-0.17, 0.12], [0.17, 0.12], [0, -0.32]]) parts.push([new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12).rotateZ(Math.PI / 2).translate(x, 0.07, z), 0x4d5a6b], [box(0.02, 0.26, 0.02, x, 0.18, z), 0x8d99a8])
+    return join(parts)
+  },
+  clock() {
+    const parts = [[tube(0.13, 0.15, 0.1, 0.05, 12), 0x33506b], [tube(0.035, 0.05, 0.95, 0.55, 8), 0x33506b], [new THREE.CylinderGeometry(0.2, 0.2, 0.12, 22).rotateX(Math.PI / 2).translate(0, 1.14, 0), 0x33506b], [new THREE.ConeGeometry(0.06, 0.12, 8).translate(0, 1.39, 0), 0xffc83c]]
+    for (const s of [-1, 1]) {
+      parts.push([new THREE.CylinderGeometry(0.165, 0.165, 0.01, 22).rotateX(Math.PI / 2).translate(0, 1.14, s * 0.064), 0xfffaf0], [box(0.018, 0.12, 0.01, 0, 1.19, s * 0.072), 0x22304d], [box(0.085, 0.018, 0.01, s * 0.04, 1.14, s * 0.072), 0xe5484d])
+      for (let i = 0; i < 12; i += 3) parts.push([box(0.02, 0.02, 0.01, Math.sin(i * 0.5236) * 0.135, 1.14 + Math.cos(i * 0.5236) * 0.135, s * 0.07), 0x22304d])
+    }
+    return join(parts)
+  },
+  trophy() {
+    const gold = 0xffc83c
+    const cup = new THREE.LatheGeometry([[0, 0.42], [0.05, 0.42], [0.06, 0.5], [0.17, 0.6], [0.21, 0.88], [0.19, 0.88], [0.15, 0.64], [0, 0.56]].map(([x, y]) => new THREE.Vector2(x, y)), 20)
+    const parts = [[box(0.4, 0.14, 0.4, 0, 0.07, 0), 0x8a5a34], [box(0.3, 0.12, 0.3, 0, 0.2, 0), 0xa8713f], [box(0.16, 0.06, 0.01, 0, 0.2, 0.155), gold], [tube(0.05, 0.12, 0.16, 0.34, 14), 0xe0a31c], [cup, gold]]
+    for (const s of [-1, 1]) parts.push([new THREE.TorusGeometry(0.09, 0.02, 6, 14).translate(s * 0.22, 0.75, 0), 0xe0a31c])
+    return join(parts)
+  },
+  globe() {
+    const g = new THREE.IcosahedronGeometry(0.27, 3).rotateZ(0.4).translate(0, 0.62, 0)
+    const c = paint(g, 0x3f9fe0)
+    const land = new THREE.Color(0x67b455)
+    const ice = new THREE.Color(0xffffff)
+    const [p, col] = [c.attributes.position, c.attributes.color]
+    for (let i = 0; i < p.count; i += 3) {
+      const [x, y, z] = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3)
+      const n = Math.sin(x * 13 + 1) + Math.sin(z * 11 + y * 7) + Math.sin(y * 9 - x * 6)
+      const paintIt = y > 0.85 || y < 0.39 ? ice : n > 0.5 ? land : null
+      if (paintIt) for (let k = 0; k < 3; k++) col.setXYZ(i + k, paintIt.r, paintIt.g, paintIt.b)
+    }
+    c.computeVertexNormals()
+    return mergeGeometries([c, join([[tube(0.2, 0.25, 0.08, 0.04, 16), WOOD], [tube(0.035, 0.05, 0.26, 0.2, 8), 0xe0a31c], [new THREE.TorusGeometry(0.32, 0.022, 6, 28, Math.PI * 1.15).rotateZ(-1.75).translate(0, 0.62, 0), 0xe0a31c]])])
+  },
+  robot() {
+    const body = 0x9fb6c9
+    const parts = [[box(0.3, 0.3, 0.22, 0, 0.4, 0), body], [box(0.36, 0.24, 0.26, 0, 0.72, 0), 0xc3d3e0], [box(0.28, 0.14, 0.01, 0, 0.73, 0.134), 0x22304d], [tube(0.01, 0.01, 0.12, 0.9, 5), 0x6b7684], [ball(0.04, 0, 0.98, 0), 0xe5484d], [box(0.12, 0.08, 0.01, 0, 0.42, 0.114), 0xffc83c]]
+    for (const s of [-1, 1]) parts.push([ball(0.032, s * 0.07, 0.74, 0.14), 0x7df0ff], [box(0.08, 0.24, 0.1, s * 0.2, 0.4, 0), 0x6b87a0], [ball(0.05, s * 0.2, 0.26, 0), 0xffc83c], [box(0.1, 0.22, 0.12, s * 0.08, 0.14, 0), 0x6b87a0], [box(0.13, 0.06, 0.18, s * 0.08, 0.03, 0.02), 0x4d5a6b])
+    return join(parts)
+  },
+  easel() {
+    const parts = []
+    for (const [x, a] of [[-0.2, 0.12], [0.2, -0.12]]) parts.push([new THREE.BoxGeometry(0.035, 1, 0.035).rotateZ(-a).rotateX(-0.14).translate(x, 0.5, 0.06), WOOD])
+    parts.push([new THREE.BoxGeometry(0.035, 1, 0.035).rotateX(0.32).translate(0, 0.48, -0.17), WOOD])
+    const board = (w, h, x, y, z, c) => parts.push([new THREE.BoxGeometry(w, h, 0.02).translate(x, y, z).rotateX(-0.14).translate(0, 0.34, 0.12), c])
+    board(0.5, 0.03, 0, 0, 0.03, LIGHT_WOOD)
+    board(0.56, 0.44, 0, 0.24, 0, 0xfffaf0)
+    board(0.5, 0.2, 0, 0.33, 0.008, 0x7cc8ff)
+    board(0.5, 0.18, 0, 0.14, 0.009, 0x67b455)
+    board(0.09, 0.09, 0.14, 0.36, 0.014, 0xffd23f)
+    board(0.13, 0.12, -0.1, 0.22, 0.014, 0xe8604c)
+    return join(parts)
+  },
+  birdhouse: () =>
+    join([
+      [tube(0.03, 0.035, 0.8, 0.4, 8), WOOD],
+      [box(0.26, 0.24, 0.22, 0, 0.92, 0), 0x4fb8e8],
+      ...[-1, 1].map((s) => [new THREE.BoxGeometry(0.24, 0.03, 0.32).rotateZ(-s * 0.7).translate(s * 0.085, 1.11, 0), 0xe8604c]),
+      [new THREE.CylinderGeometry(0.13, 0.13, 0.219, 3).rotateX(-Math.PI / 2).scale(1, 0.6, 1).translate(0, 1.075, 0), 0x4fb8e8],
+      [new THREE.CylinderGeometry(0.055, 0.055, 0.01, 14).rotateX(Math.PI / 2).translate(0, 0.94, 0.112), 0x3a2a1c],
+      [new THREE.CylinderGeometry(0.01, 0.01, 0.1, 6).rotateX(Math.PI / 2).translate(0, 0.85, 0.15), LIGHT_WOOD],
+      [ball(0.05, 0.02, 1.27, 0.08), 0xffc83c],
+      [ball(0.034, 0.02, 1.33, 0.11), 0xffc83c],
+      [new THREE.ConeGeometry(0.013, 0.04, 5).rotateX(Math.PI / 2).translate(0.02, 1.33, 0.155), 0xff8a2a],
+    ]),
+  doghouse: () =>
+    join([
+      [box(0.5, 0.36, 0.52, 0, 0.18, 0), LIGHT_WOOD],
+      [new THREE.CylinderGeometry(0.29, 0.29, 0.518, 3).rotateX(-Math.PI / 2).scale(1, 0.62, 1).translate(0, 0.445, 0), LIGHT_WOOD],
+      ...[-1, 1].map((s) => [new THREE.BoxGeometry(0.4, 0.045, 0.64).rotateZ(-s * 0.72).translate(s * 0.15, 0.51, 0), 0xe8604c]),
+      [box(0.2, 0.17, 0.01, 0, 0.085, 0.262), 0x3a2a1c],
+      [new THREE.CylinderGeometry(0.1, 0.1, 0.01, 18).rotateX(Math.PI / 2).translate(0, 0.17, 0.262), 0x3a2a1c],
+      [box(0.17, 0.045, 0.012, 0, 0.36, 0.266), 0xfffaf0],
+      [new THREE.CylinderGeometry(0.075, 0.09, 0.05, 14).translate(0.33, 0.025, 0.28), 0x4fb8e8],
+    ]),
+  heart() {
+    const s = new THREE.Shape()
+    s.moveTo(0, -0.26)
+    s.bezierCurveTo(-0.42, 0.02, -0.3, 0.34, -0.12, 0.3)
+    s.quadraticCurveTo(-0.03, 0.28, 0, 0.18)
+    s.quadraticCurveTo(0.03, 0.28, 0.12, 0.3)
+    s.bezierCurveTo(0.3, 0.34, 0.42, 0.02, 0, -0.26)
+    return join([[box(0.46, 0.12, 0.34, 0, 0.06, 0), 0xb9c2cc], [box(0.34, 0.12, 0.24, 0, 0.18, 0), 0xd5dbe2], [new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.05, bevelSegments: 3 }).translate(0, 0.55, -0.05), 0xff5f7e]])
+  },
+  piano() {
+    const black = 0x2b3550
+    const parts = [[box(0.8, 0.62, 0.22, 0, 0.35, -0.1), black], [box(0.86, 0.04, 0.27, 0, 0.68, -0.1), 0x3c4a6e], [box(0.8, 0.09, 0.2, 0, 0.36, 0.1), black], [box(0.7, 0.02, 0.13, 0, 0.415, 0.12), 0xfffaf0], [box(0.3, 0.17, 0.01, 0, 0.56, 0.02), 0xfff1cf]]
+    for (let i = 0; i < 10; i++) if (i % 7 !== 2 && i % 7 !== 6) parts.push([box(0.028, 0.02, 0.075, -0.3 + i * 0.066, 0.43, 0.09), 0x1b2338])
+    for (const x of [-0.36, 0.36]) parts.push([box(0.05, 0.32, 0.05, x, 0.16, 0.16), black])
+    parts.push([box(0.34, 0.05, 0.16, 0, 0.24, 0.42), 0xe8604c], ...[-0.13, 0.13].map((x) => [box(0.04, 0.22, 0.12, x, 0.11, 0.42), 0x8a5a34]))
+    return join(parts)
+  },
+  goal() {
+    const white = 0xffffff
+    const parts = [[new THREE.CylinderGeometry(0.03, 0.03, 1.1, 8).rotateZ(Math.PI / 2).translate(0, 0.66, 0.2), white]]
+    for (const x of [-0.54, 0.54]) parts.push([tube(0.03, 0.03, 0.68, 0.34, 8).translate(x, 0, 0.2), white], [new THREE.CylinderGeometry(0.015, 0.015, 0.8, 6).rotateX(0.57).translate(x, 0.33, -0.02), white])
+    for (let i = 0; i < 10; i++) parts.push([new THREE.BoxGeometry(0.007, 0.8, 0.007).rotateX(0.57).translate(-0.48 + i * 0.107, 0.33, -0.02), 0xdfe8ee])
+    for (let i = 0; i < 7; i++) parts.push([box(1.08, 0.007, 0.007, 0, 0.06 + i * 0.095, -0.2 + i * 0.061), 0xdfe8ee])
+    parts.push([new THREE.IcosahedronGeometry(0.09, 1).translate(0.2, 0.09, 0.4), white], [ball(0.035, 0.2, 0.11, 0.465), 0x22304d], [ball(0.035, 0.2, 0.165, 0.42), 0x22304d], [ball(0.035, 0.27, 0.1, 0.43), 0x22304d])
+    return join(parts)
+  },
+  camera() {
+    const dark = 0x3a4766
+    const parts = [[box(0.2, 0.22, 0.34, 0, 0.86, 0), dark], [new THREE.CylinderGeometry(0.06, 0.08, 0.16, 14).rotateX(Math.PI / 2).translate(0, 0.86, 0.24), 0x22304d], [new THREE.CylinderGeometry(0.05, 0.05, 0.01, 14).rotateX(Math.PI / 2).translate(0, 0.86, 0.325), 0x7cc8ff], [ball(0.028, 0.105, 0.92, 0.1), 0xe5484d]]
+    for (const z of [-0.1, 0.12]) parts.push([new THREE.CylinderGeometry(0.115, 0.115, 0.07, 18).rotateZ(Math.PI / 2).translate(0, 1.07, z), 0xffc83c], [new THREE.CylinderGeometry(0.04, 0.04, 0.08, 10).rotateZ(Math.PI / 2).translate(0, 1.07, z), dark])
+    for (let i = 0; i < 3; i++) parts.push([new THREE.CylinderGeometry(0.018, 0.02, 0.82, 6).translate(0, -0.38, 0).rotateX(-0.32).rotateY(i * 2.094).translate(0, 0.76, 0), LIGHT_WOOD])
+    return join(parts)
+  },
+  giftbox() {
+    const parts = [[box(0.46, 0.36, 0.46, 0, 0.18, 0), 0x4fb8e8], [box(0.52, 0.1, 0.52, 0, 0.41, 0), 0x3f9fe0], [box(0.1, 0.362, 0.47, 0, 0.18, 0), 0xffc83c], [box(0.47, 0.362, 0.1, 0, 0.18, 0), 0xffc83c], [box(0.1, 0.104, 0.53, 0, 0.411, 0), 0xffc83c], [box(0.53, 0.104, 0.1, 0, 0.411, 0), 0xffc83c]]
+    for (const s of [-1, 1]) parts.push([new THREE.TorusGeometry(0.085, 0.03, 6, 14).scale(1, 0.75, 1).rotateZ(s * 0.5).translate(s * 0.09, 0.53, 0), 0xffb01f])
+    parts.push([ball(0.05, 0, 0.49, 0), 0xffb01f])
+    return join(parts)
+  },
   fountain() {
     const stone = 0xb9c2cc
     const rim = 0xd5dbe2
@@ -259,7 +400,7 @@ export function Thing({ kind }) {
 const groundAt = (x, z) => Math.max(0, heightAt(x, z))
 
 // Unseen, but it catches the taps: a finger would miss a thin lamp or go between the planks of a bench.
-const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9 }
+const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9, icecream: 1.2, signpost: 1.1, clock: 1.4, globe: 1, robot: 1, easel: 1, birdhouse: 1.3, camera: 1.2 }
 const area = new THREE.Object3D()
 function TapAreas({ items, onTap }) {
   const ref = useRef()

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { isWinter } from '../winter/season.js'
 import { bump } from './bumps.js'
+import { uniforms as light } from './daylight.js'
 import { SCATTER } from './sky.js'
 import { HOME, heightAt, MIDDLE, pathDistance, PLOTS, shore, SIZE } from './terrain.js'
 
@@ -160,6 +161,8 @@ const FRAGMENT = /* glsl */ `
   uniform sampler2D uRipples;
   ${WAVES}
   ${SCATTER}
+  uniform vec3 uSea, uLit;
+  uniform float uStars;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -190,14 +193,14 @@ const FRAGMENT = /* glsl */ `
     vec3 see = normalize(cameraPosition - vAt);
     float far = length(cameraPosition - vAt);
     vec3 normal = normalize(vec3(-swell.y + r.x * 0.34, 1.0, -swell.z + r.y * 0.34));
-    c *= 0.86 + 0.5 * (dot(normal, SUN) - SUN.y) + 0.14;
+    c *= uSea * (1.0 + 0.5 * (dot(normal, uSun) - uSun.y));
     vec3 back = reflect(-see, normal);
     float shine = 0.02 + 0.98 * pow(1.0 - max(dot(normal, see), 0.0), 5.0);
     c = mix(c, skyColor(vec3(back.x, abs(back.y), back.z)), min(shine, 0.75) * smoothstep(0.1, 1.5, out_));
-    vec3 half_ = normalize(see + SUN);
+    vec3 half_ = normalize(see + uSun);
     float spark = pow(max(dot(normalize(vec3(normal.x * 1.7, normal.y, normal.z * 1.7)), half_), 0.0), 420.0);
-    c += vec3(1.0, 0.92, 0.75) * spark * 5.0 * smoothstep(0.8, 2.5, out_);
-    c = mix(c, vec3(1.0), foam * 0.9);
+    c += mix(vec3(1.0, 0.92, 0.75), vec3(0.4, 0.5, 0.7), uStars) * spark * 5.0 * smoothstep(0.8, 2.5, out_);
+    c = mix(c, uLit, foam * 0.9);
     c = mix(c, skyColor(vec3(-see.x, 0.0, -see.z)), smoothstep(34.0, 66.0, length(at)));
     gl_FragColor = vec4(c, smoothstep(0.0, 0.05, out_) * mix(0.8, 1.0, smoothstep(0.1, 2.2, out_)));
   }`
@@ -207,11 +210,10 @@ const coastDistance = () => (coast ??= distances(512, WATER, (x, z) => [-shore(x
 
 export function Sea({ onTap }) {
   // Made by hand: given as <shaderMaterial uniforms>, React would copy the values and the time would stand still.
-  const material = useMemo(() => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, uniforms: { uTime: { value: 0 }, uShore: { value: coastDistance() }, uRipples: { value: bump('water') } } }), [])
+  const material = useMemo(() => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, uniforms: { ...light, uTime: { value: 0 }, uShore: { value: coastDistance() }, uRipples: { value: bump('water') } } }), [])
   useEffect(() => () => material.dispose(), [material])
   useFrame((_, dt) => {
     material.uniforms.uTime.value += Math.min(dt, 0.1)
-
   })
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={-0.02} material={material} onClick={tapped(onTap)} frustumCulled={false}>

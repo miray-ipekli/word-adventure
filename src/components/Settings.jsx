@@ -14,6 +14,11 @@ const GOALS = [
   { xp: 200, name: 'Intense' },
 ]
 
+const LIGHTS = [
+  { id: 'clock', name: 'Like your clock' },
+  { id: 'day', name: 'Always day' },
+]
+
 export default function Settings(props) {
   const [lang, setLang] = useState(langOf(props.profile))
   // The page switches language as soon as a new one is picked, before saving.
@@ -34,6 +39,7 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
     topics: profile.topics,
     dailyGoal: profile.dailyGoal,
     micOn: profile.micOn !== false,
+    light: profile.light ?? 'clock',
   })
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [pinState, setPinState] = useState({ open: false, busy: false, error: '', done: false })
@@ -127,6 +133,18 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
               {!caps.mic && <span className="muted"> {t('(not supported in this browser, try Chrome or Edge)')}</span>}
             </span>
           </label>
+        </section>
+
+        <section className="panel sticker">
+          <h2 className="title-md">{t('Island light')}</h2>
+          <p className="muted">{t('Morning, evening and night come to the island when they come to you.')}</p>
+          <div className="filter-row">
+            {LIGHTS.map((l) => (
+              <button key={l.id} type="button" className={`filter ${form.light === l.id ? 'is-on' : ''}`} aria-pressed={form.light === l.id} onClick={() => setForm({ ...form, light: l.id })}>
+                {t(l.name)}
+              </button>
+            ))}
+          </div>
         </section>
 
         <section className="panel sticker">

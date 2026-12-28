@@ -14,7 +14,7 @@
 
 import { mergeVillage } from './village.js'
 
-export const SETTINGS = ['name', 'avatar', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang']
+export const SETTINGS = ['name', 'avatar', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang', 'light']
 
 export function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -116,7 +116,8 @@ function mergeGames(a = {}, b = {}) {
       const mine = plays[device]
       if (!mine || p.day > mine.day || (p.day === mine.day && p.n > mine.n)) plays[device] = p
     }
-    games[id] = { best: Math.max(games[id]?.best ?? 0, game.best ?? 0), plays }
+    const at = Math.max(games[id]?.at ?? 0, game.at ?? 0)
+    games[id] = { best: Math.max(games[id]?.best ?? 0, game.best ?? 0), plays, ...(at ? { at } : {}) }
   }
   return games
 }
@@ -191,7 +192,10 @@ export function mergeProgress(a, b) {
     settingsAt: settingsFrom.settingsAt,
     createdAt: Math.min(a.createdAt ?? Infinity, b.createdAt ?? Infinity),
   }
-  for (const k of SETTINGS) merged[k] = settingsFrom[k]
+  for (const k of SETTINGS) {
+    if (settingsFrom[k] === undefined) delete merged[k]
+    else merged[k] = settingsFrom[k]
+  }
   if (a.wins || b.wins) merged.wins = { ...b.wins, ...a.wins }
   if (a.games || b.games) merged.games = mergeGames(a.games, b.games)
   if (a.village || b.village) merged.village = mergeVillage(a.village, b.village)

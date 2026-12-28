@@ -62,7 +62,8 @@ export function nextRound(words, { recent = [], again = null, bothWays = true, c
 }
 
 // ---- Rewards and records ----
-// profile.games[id] = { best, plays: { [deviceId]: { day, n } } }; plays only remembers the last day.
+// profile.games[id] = { best, at, plays: { [deviceId]: { day, n } } }; plays only remembers the last day,
+// `at` is the last time the game was played with at least one right answer.
 export function rewardsLeft(profile, day = todayKey()) {
   let used = 0
   for (const game of Object.values(profile.games ?? {}))
@@ -77,11 +78,11 @@ export function gameXp(profile, right, day = todayKey()) {
   return right > 0 && rewardsLeft(profile, day) > 0 ? Math.min(MAX_XP, right * XP_PER_RIGHT) : 0
 }
 
-export function finishGame(profile, id, { score, right }, deviceId, day = todayKey()) {
+export function finishGame(profile, id, { score, right }, deviceId, day = todayKey(), now = Date.now()) {
   const xp = gameXp(profile, right, day)
   const game = profile.games?.[id] ?? {}
   const mine = game.plays?.[deviceId]
   const plays = xp ? { ...game.plays, [deviceId]: { day, n: (mine?.day === day ? mine.n : 0) + 1 } } : (game.plays ?? {})
-  const next = { ...profile, games: { ...profile.games, [id]: { best: Math.max(game.best ?? 0, score), plays } } }
+  const next = { ...profile, games: { ...profile.games, [id]: { best: Math.max(game.best ?? 0, score), plays, ...(right > 0 ? { at: now } : game.at ? { at: game.at } : {}) } } }
   return xp ? awardXp(next, xp, deviceId, day) : next
 }

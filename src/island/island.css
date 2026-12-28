@@ -217,7 +217,7 @@
 @media (prefers-reduced-motion: reduce) { .island-over { animation: none; } }
 
 /* ---------- The shop ---------- */
-.decor-pic { display: block; width: 72px; aspect-ratio: 1; margin: 0 auto; background: url('../assets/decor.webp') calc(var(--col) * 20%) calc(var(--row) * 33.333%) / 600% 400%; }
+.decor-pic { display: block; width: 72px; aspect-ratio: 1; margin: 0 auto; background: url('../assets/decor.webp') calc(var(--col) * 20%) calc(var(--row) * 16.667%) / 600% 700%; }
 .is-shop h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .shop-tabs { display: flex; gap: 6px; margin: 10px 0; }
 .shop-tabs button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; border: 2px solid #ead9b0; border-radius: 999px; background: #fffdf6; color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 0.95rem; cursor: pointer; }
@@ -241,3 +241,23 @@
 .place-actions .btn-primary { flex: 1; }
 .decor-head { display: flex; align-items: center; gap: 12px; }
 .decor-head .decor-pic { margin: 0; }
+
+/* ---------- Wishes of the residents ---------- */
+.sign-wish { width: 23px; margin: -3px -7px -3px 0; border-radius: 50%; background: #d8453b; color: #fff; line-height: 23px; text-align: center; animation: wish-nod 2.4s ease-in-out infinite; }
+@keyframes wish-nod { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-4px) rotate(-8deg); } 88% { transform: translateY(-2px) rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .sign-wish { animation: none; } }
+.hearts { white-space: nowrap; color: #e5484d; letter-spacing: 1px; }
+.hearts .is-empty { color: #dccfae; }
+.wish { margin: 6px 0 12px; }
+.island-card .wish p { margin: 0; }
+.wish-who { font-family: var(--display); font-size: 1.05rem; }
+.wish-say { display: grid; gap: 4px; margin-top: 8px; padding: 10px 14px 12px; border-radius: 18px; background: #fff0c9; line-height: 1.35; position: relative; }
+.wish-say::before { content: ''; position: absolute; top: -8px; left: 20px; border: 9px solid transparent; border-top: 0; border-bottom-color: #fff0c9; }
+.wish-say > p:first-child { font-family: var(--display); font-weight: 600; font-size: 1.1rem; }
+.wish-say .speaker { width: 34px; height: 34px; margin: -6px 0; font-size: 0.95rem; vertical-align: middle; }
+.wish-say .link-btn { justify-self: start; min-height: 32px; padding: 2px 0; font-size: 0.9rem; }
+.wish-go { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.wish-go > span { color: #c23338; }
+.wish-go .coins { color: var(--ink); }
+.island-card h3 { margin: 10px 0 0; font-family: var(--display); font-size: 1rem; font-weight: 600; }
+.island-card .decor-head + .btn-block { margin-top: 14px; }

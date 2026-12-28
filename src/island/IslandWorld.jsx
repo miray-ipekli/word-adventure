@@ -15,7 +15,8 @@ import Winter from './Winter.jsx'
 import { Decorations, Ghost } from './Decor.jsx'
 import { decorKind } from '../lib/decor.js'
 import { inTheWay, without } from './placing.js'
-import { SUN } from './sky.js'
+import { now } from './daylight.js'
+import { Daylight, Fireflies, Pools } from './Daylight.jsx'
 import Pip3D from './Pip3D.jsx'
 import { ARCH, beachSpot, BENCHES, BIG, CASTLE, DEEP, heightAt, hides, HOME, LANDS, nature as plants, pierSpot, plotById, PLOTS, PROPS, TABLE, shore, tableView, visitSpot, WRECK } from './terrain.js'
 
@@ -30,13 +31,22 @@ const ROUTES = [
 // The shadow map follows the view: close to a building it covers little ground and is sharp there. It moves
 // in whole pixels of its own, so the edges of the shadows do not shimmer.
 const SHARP = 2048
-const across = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize()
-const along = new THREE.Vector3().crossVectors(SUN, across)
+const across = new THREE.Vector3()
+const along = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0)
 function Lights() {
   const sun = useRef()
+  const sky = useRef()
   const at = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera, controls, size }) => {
+    sun.current.color.copy(now.sun)
+    sun.current.intensity = now.power
+    sky.current.color.copy(now.sky)
+    sky.current.groundColor.copy(now.ground)
+    sky.current.intensity = now.fill
     if (!controls?.target) return
+    across.crossVectors(UP, now.dir).normalize()
+    along.crossVectors(now.dir, across)
     const { target } = controls
     const dist = camera.position.distanceTo(target)
     const need = Math.max(11, dist * (size.width < size.height ? 0.62 : 0.8) + 2)
@@ -53,12 +63,12 @@ function Lights() {
     at.copy(across).multiplyScalar(a).addScaledVector(along, b)
     sun.current.target.position.copy(at)
     sun.current.target.updateMatrixWorld()
-    sun.current.position.copy(at).addScaledVector(SUN, 55)
+    sun.current.position.copy(at).addScaledVector(now.dir, 55)
   })
   return (
     <>
-      <hemisphereLight args={['#e8f8ff', '#c9b98a', 1.1]} />
-      <directionalLight ref={sun} intensity={2.5} color="#fff0d2" castShadow shadow-mapSize={[SHARP, SHARP]} shadow-bias={-0.0004} shadow-radius={2.5} />
+      <hemisphereLight ref={sky} />
+      <directionalLight ref={sun} castShadow shadow-mapSize={[SHARP, SHARP]} shadow-bias={-0.0004} shadow-radius={2.5} />
     </>
   )
 }
@@ -226,13 +236,19 @@ function Meter() {
   return null
 }
 
-function Sign({ plot, lift: top, step, level, icon, name, active, onTap }) {
+function Sign({ plot, lift: top, step, level, icon, name, wish, active, onTap }) {
+  const t = useT()
   const lift = step === 0 ? 1 : step === 4 ? top * (level ? GROWN[level] / GROWN[3] : 1) : 1.7
   return (
     <Html position={[plot.x, heightAt(plot.x, plot.z) + lift, plot.z]} center zIndexRange={[20, 0]}>
       <button type="button" className={`plot-sign ${step === 4 ? '' : 'is-empty'} ${active ? 'is-active' : ''}`} onClick={onTap}>
         <span aria-hidden="true">{step === 4 ? icon : '🔨'}</span> {name}
         {step === 4 && level > 1 && <span className="sign-level">{level}</span>}
+        {wish && (
+          <span className="sign-wish" role="img" aria-label={t('has a wish')}>
+            !
+          </span>
+        )}
       </button>
     </Html>
   )
@@ -245,6 +261,14 @@ const GAME_SIGNS = [
   { id: 'memory', at: { x: TABLE.x + 0.5, z: TABLE.z, y: 2 } },
 ]
 
+// Where the light of the evening falls: below the head of a street lamp and in front of a door.
+const underLamp = (x, z, turn, s) => ({ x: x + Math.cos(turn) * LAMP_HEAD * s, z: z - Math.sin(turn) * LAMP_HEAD * s, r: 1.25 })
+const atDoor = (p) => ({ x: p.x + Math.sin(p.turn) * (1.15 + (p.front ?? 0)), z: p.z + Math.cos(p.turn) * (1.15 + (p.front ?? 0)), r: 1.1 })
+const LAMP_HEAD = -0.3
+
+const QUIET = { mood: 'idle', say: null, at: -9999, n: 0 }
+const WISHING = { current: { talking: true } }
+
 // `open` lists the lands without mist, `look` ({ id, n }) sends the camera to one of them.
 // `visit` is the id of the plot (or 'castle') where a lesson, story or scene is going on, or null for the view
 // of the whole island. `flags` holds the ids of the plots whose exam was passed.
@@ -254,7 +278,7 @@ const GAME_SIGNS = [
 // the signs go away and a tap on the ground (`onSpot`) says where it should stand. `aim` is filled with a
 // function that gives the middle of the view.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, placing, onSpot, aim }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, placing, onSpot, aim, alwaysDay }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -263,8 +287,16 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
   const spot = visited && visitSpot(visited)
   const host = visit && (plots.find((p) => p.id === visit)?.resident ?? (visit === 'castle' ? 'Knight' : null))
   const calm = !visit && !game
+  // Who has a wish waits at the door; the same person does not stroll around at that time.
+  const asking = plots.filter((p) => p.wish).map((p) => ({ ...p, at: visitSpot(plotById(p.id)) }))
   const signs = ready && calm && !placing
   aim.current = () => controls.current?.target ?? { x: 0, z: 0 }
+  const pools = [
+    ...PROPS.filter(([name]) => name === 'streetlight').map(([, x, z, turn, s]) => underLamp(x, z, turn, s)),
+    ...decor.filter((d) => d.kind === 'lamp').map((d) => underLamp(d.x, d.z, d.turn, 1.15)),
+    ...decor.filter((d) => d.kind === 'campfire').map((d) => ({ x: d.x, z: d.z, r: 1.5 })),
+    ...[HOME, CASTLE, ...plots.filter((p) => p.step === 4).map((p) => plotById(p.id))].filter(shown).map((p) => atDoor(p)),
+  ]
   const nature = useMemo(() => {
     const { bush, flower, rock_single_A, ...rest } = plants()
     const on = placing ? [...decor, placing] : decor
@@ -274,9 +306,10 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
     <Canvas frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[SKY]} />
       <PerformanceAdapter />
+      <Daylight always={alwaysDay} under={under} />
       <Lights />
       <Suspense fallback={null}>
-        <SkyLight under={under} />
+        <SkyLight />
         <Film under={under} />
         <Ready onReady={onReady} />
         {game === 'dive' && <Undersea scene={scene} stage={stage} moment={moment} shown={under} />}
@@ -304,6 +337,8 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <Motes kind="spray" at={SPRAY} />
         <Motes kind="smoke" at={CHIMNEY} />
         {!isWinter() && <Butterflies around={nature.flower} />}
+        {!isWinter() && <Fireflies around={nature.flower} />}
+        <Pools items={pools} />
         <Supplies plots={plots.filter((p) => shown(plotById(p.id)))} />
         <group visible={shown(HOME)}>
           <Building model="home_A" step={4} scale={1.75} plot={HOME} onTap={() => onPlot('home')} />
@@ -329,7 +364,20 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
           const { x, z } = visitSpot(p).flag
           return <Model key={p.id} name="flag" position={[x, heightAt(x, z), z]} rotation-y={p.turn + 1.4} scale={4.2} />
         })}
-        {ROUTES.filter(([name]) => name !== host).map(([name, route, start]) => (
+        {calm &&
+          asking.map(({ id, resident, at }) => (
+            <group
+              key={id}
+              onClick={(e) => {
+                if (e.delta > 8 || placing) return
+                e.stopPropagation()
+                onPlot(id)
+              }}
+            >
+              <Resident name={resident} at={at.resident} turn={at.turn} moment={QUIET} scene={WISHING} />
+            </group>
+          ))}
+        {ROUTES.filter(([name]) => name !== host && !(calm && asking.some((p) => p.resident === name))).map(([name, route, start]) => (
           <Walker key={name} name={name} route={route} start={start} />
         ))}
         {host && <Resident key={visit} name={host} at={spot.resident} turn={spot.turn} moment={moment} scene={scene} />}

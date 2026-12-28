@@ -39,9 +39,29 @@ export const DECOR = [
   { id: 'balloon', group: 'fun', en: 'hot-air balloon', tr: 'sıcak hava balonu', price: 110, r: 0.6 },
   { id: 'fountain', group: 'fun', en: 'fountain', tr: 'çeşme', price: 120, r: 0.7 },
 ]
+// Presents of the residents (see residents.js). They are not sold.
+export const GIFTS = [
+  { id: 'mailbox', en: 'mailbox', tr: 'posta kutusu', r: 0.2 },
+  { id: 'icecream', en: 'giant ice cream', tr: 'dev dondurma', r: 0.3 },
+  { id: 'signpost', en: 'signpost', tr: 'yön tabelası', r: 0.22 },
+  { id: 'plane', en: 'plane', tr: 'uçak', r: 0.7 },
+  { id: 'clock', en: 'street clock', tr: 'sokak saati', r: 0.22 },
+  { id: 'trophy', en: 'trophy', tr: 'kupa', r: 0.3 },
+  { id: 'globe', en: 'globe', tr: 'yerküre', r: 0.35 },
+  { id: 'robot', en: 'robot', tr: 'robot', r: 0.3 },
+  { id: 'easel', en: 'easel', tr: 'ressam sehpası', r: 0.32 },
+  { id: 'birdhouse', en: 'birdhouse', tr: 'kuş evi', r: 0.22 },
+  { id: 'doghouse', en: 'doghouse', tr: 'köpek kulübesi', r: 0.42 },
+  { id: 'heart', en: 'heart statue', tr: 'kalp heykeli', r: 0.35 },
+  { id: 'piano', en: 'piano', tr: 'piyano', r: 0.45 },
+  { id: 'goal', en: 'football goal', tr: 'futbol kalesi', r: 0.6 },
+  { id: 'camera', en: 'film camera', tr: 'film kamerası', r: 0.32 },
+  { id: 'giftbox', en: 'gift box', tr: 'hediye kutusu', r: 0.35 },
+]
+export const ALL_DECOR = [...DECOR, ...GIFTS] // the order of the pictures in src/assets/decor.webp
 export const DECOR_MAX = 80 // so many may stand on the island, which keeps it quick on a phone
 
-const byId = new Map(DECOR.map((d) => [d.id, d]))
+const byId = new Map(ALL_DECOR.map((d) => [d.id, d]))
 export const decorKind = (id) => byId.get(id)
 
 // Everything that was bought, oldest first. A kind this version does not know yet is left alone.
@@ -60,7 +80,7 @@ const place = ({ x, z, turn }) => ({ x: round(x), z: round(z), turn: round(turn)
 // Buys one and puts it at `spot` ({ x, z, turn }). Returns the same object when that is not possible.
 export function buyDecor(profile, id, kind, spot, now = Date.now()) {
   const d = byId.get(kind)
-  if (!profile.village || !d || profile.village.decor?.[id] || d.price > coinsOf(profile) || standing(profile).length >= DECOR_MAX) return profile
+  if (!profile.village || !d?.price || profile.village.decor?.[id] || d.price > coinsOf(profile) || standing(profile).length >= DECOR_MAX) return profile
   return put(profile, id, { kind, price: d.price, at: now, ...place(spot), moved: now })
 }
 

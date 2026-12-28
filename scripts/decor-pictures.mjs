@@ -1,5 +1,5 @@
 // Takes the pictures of the shop from the real 3D decorations: node scripts/decor-pictures.mjs
-// All of them are in one file, six in a row, in the order of DECOR in src/lib/decor.js.
+// All of them are in one file, six in a row, in the order of ALL_DECOR in src/lib/decor.js.
 import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
@@ -17,7 +17,7 @@ for (let i = 0; i < 60; i++) {
 }
 const browser = await chromium.launch({ channel: 'chrome', args: ['--ignore-gpu-blocklist', '--use-angle=d3d11'] })
 try {
-  const page = await browser.newPage({ viewport: { width: 1152, height: 768 } })
+  const page = await browser.newPage({ viewport: { width: 1152, height: 1344 } })
   page.on('pageerror', (e) => console.log('ERROR', e.message))
   await page.goto(url)
   await page.waitForFunction(() => window.done, null, { timeout: 40_000 })

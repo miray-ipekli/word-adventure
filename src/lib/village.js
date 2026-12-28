@@ -30,7 +30,8 @@ export function coinsOf(profile) {
   const { village } = profile
   if (!village) return 0
   const spent = [...Object.values(village.built), ...Object.values(village.decor ?? {})].reduce((sum, b) => sum + b.price, 0)
-  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) - spent)
+  const thanks = Object.values(village.friends ?? {}).flatMap(Object.values).reduce((sum, n) => sum + n, 0)
+  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks - spent)
 }
 
 // An exam that was passed at any level, also in the time of the old map.
@@ -103,15 +104,34 @@ export function growth(profile, topicId) {
 }
 
 // ---- Two devices ----
+// The wishes of the later day; of the same day the longer list, then the one that was made first.
+function laterWishes(a, b) {
+  if (!a || !b) return a ?? b
+  if (a.day !== b.day) return a.day > b.day ? a : b
+  if (a.list.length !== b.list.length) return a.list.length > b.list.length ? a : b
+  const [x, y] = [a, b].map((w) => `${w.list[0]?.at}${JSON.stringify(w.list)}`)
+  return x <= y ? a : b
+}
+
 export function mergeVillage(a, b) {
   if (!a || !b) return a ?? b
   // The device that knew about more of the old work is right about the gift.
   const first = b.from > a.from || (b.from === a.from && b.at < a.at) ? b : a
   const built = { ...a.built }
   for (const [id, mine] of Object.entries(b.built)) if (!built[id] || mine.price < built[id].price || (mine.price === built[id].price && mine.at < built[id].at)) built[id] = mine
-  if (!a.decor && !b.decor) return { at: first.at, from: first.from, built }
+  const out = { at: first.at, from: first.from, built }
+  if (a.friends || b.friends) {
+    out.friends = { ...a.friends }
+    for (const [topic, days] of Object.entries(b.friends ?? {})) {
+      out.friends[topic] = { ...out.friends[topic] }
+      for (const [day, coins] of Object.entries(days)) out.friends[topic][day] = Math.max(out.friends[topic][day] ?? 0, coins)
+    }
+  }
+  const wishes = laterWishes(a.wishes, b.wishes)
+  if (wishes) out.wishes = wishes
+  if (!a.decor && !b.decor) return out
   // Everything bought on either device stays; the latest move says where it stands.
   const decor = { ...a.decor }
   for (const [id, d] of Object.entries(b.decor ?? {})) if (!decor[id] || d.moved > decor[id].moved) decor[id] = d
-  return { at: first.at, from: first.from, built, decor }
+  return { ...out, decor }
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { uniforms as light } from './daylight.js'
 import { random } from './terrain.js'
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -13,6 +14,7 @@ const KINDS = {
   smoke: { n: 14, life: 4.5, up: 0.32, wide: 0.12, fall: 0, wind: 0.1, size: [0.16, 0.5], from: [0.8, 0.8, 0.84], to: [0.92, 0.94, 0.97], alpha: 0.34 },
   spray: { n: 7, life: 1.7, up: 1.15, wide: 0.42, fall: 1.45, size: [0.05, 0.03], from: [1.3, 1.35, 1.4], to: [1, 1.1, 1.15], alpha: 0.85, rest: 2.2 },
   dust: { n: 46, life: 1.3, up: 0.6, wide: 1.5, fall: 0.35, size: [0.3, 0.75], from: [0.82, 0.68, 0.46], to: [0.93, 0.86, 0.72], alpha: 0.5 },
+  fireflies: { n: 3, life: 5, up: 0.12, wide: 0.9, fall: 0, wind: 0.02, size: [0.075, 0.075], from: [2.6, 2.4, 0.5], to: [2.2, 2.6, 0.6], alpha: 1, add: true },
   confetti: { n: 90, life: 2.6, up: 3.4, wide: 1.5, fall: 1.9, size: [0.095, 0.075], alpha: 1, colors: [[1, 0.22, 0.15], [1, 0.55, 0.05], [0.08, 0.5, 0.95], [0.25, 0.75, 0.2], [1, 0.3, 0.55]], square: true },
 }
 
@@ -39,7 +41,7 @@ const VERTEX = /* glsl */ `
     gl_PointSize = mix(uSize.x, uSize.y, t) * (0.7 + 0.6 * aSeed.z) * uPixels / -eye.z;
   }`
 const FRAGMENT = /* glsl */ `
-  uniform vec3 uFrom, uTo;
+  uniform vec3 uFrom, uTo, uDim;
   uniform float uAlpha, uSquare;
   varying float vAge, vSeed;
   varying vec3 vTint;
@@ -53,7 +55,7 @@ const FRAGMENT = /* glsl */ `
     }
     a *= uAlpha * smoothstep(0.0, 0.12, vAge) * (1.0 - smoothstep(0.6, 1.0, vAge));
     if (a < 0.01) discard;
-    gl_FragColor = vec4(uSquare > 0.5 ? vTint : mix(uFrom, uTo, vAge), a);
+    gl_FragColor = vec4(uSquare > 0.5 ? vTint : mix(uFrom, uTo, vAge) * uDim, a);
   }`
 
 const drawn = new THREE.Vector2()
@@ -76,6 +78,7 @@ export function Motes({ kind, at, once = false }) {
     g.setAttribute('aTint', new THREE.Float32BufferAttribute(tint, 3))
     const values = { uTime: 0, uLife: k.life, uUp: k.up, uWide: k.wide, uFall: k.fall, uWind: k.wind ?? 0, uRest: k.rest ?? 1, uPixels: 1, uOnce: once ? 1 : 0, uSize: new THREE.Vector2(...k.size), uFrom: new THREE.Vector3(...(k.from ?? [1, 1, 1])), uTo: new THREE.Vector3(...(k.to ?? [1, 1, 1])), uAlpha: k.alpha, uSquare: k.square ? 1 : 0 }
     const m = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: k.add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: Object.fromEntries(Object.entries(values).map(([n, value]) => [n, { value }])) })
+    m.uniforms.uDim = k.add ? { value: new THREE.Vector3(1, 1, 1) } : light.uLit // what does not glow gets dark with the island
     return { geometry: g, material: m }
   }, [kind, at, once])
   useEffect(
