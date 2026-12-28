@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { isWinter } from '../winter/season.js'
@@ -206,14 +206,16 @@ let coast
 const coastDistance = () => (coast ??= distances(512, WATER, (x, z) => [-shore(x, z), 0]))
 
 export function Sea({ onTap }) {
-  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uShore: { value: coastDistance() }, uRipples: { value: bump('water') } }), [])
+  // Made by hand: given as <shaderMaterial uniforms>, React would copy the values and the time would stand still.
+  const material = useMemo(() => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, uniforms: { uTime: { value: 0 }, uShore: { value: coastDistance() }, uRipples: { value: bump('water') } } }), [])
+  useEffect(() => () => material.dispose(), [material])
   useFrame((_, dt) => {
-    uniforms.uTime.value += Math.min(dt, 0.1)
+    material.uniforms.uTime.value += Math.min(dt, 0.1)
+
   })
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={-0.02} onClick={tapped(onTap)} frustumCulled={false}>
+    <mesh rotation-x={-Math.PI / 2} position-y={-0.02} material={material} onClick={tapped(onTap)} frustumCulled={false}>
       <ringGeometry args={[4, 70, 150, 74]} />
-      <shaderMaterial vertexShader={VERTEX} fragmentShader={FRAGMENT} uniforms={uniforms} transparent />
     </mesh>
   )
 }

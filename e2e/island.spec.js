@@ -107,6 +107,19 @@ test.describe('in 3D', () => {
     expect(errors).toEqual([])
   })
 
+  test('the sea moves', async ({ page }) => {
+    // Summer and no other movement: no snow, no butterflies, and the camera stands still.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.clock.setFixedTime(new Date('2027-06-10T12:00:00'))
+    await signedIn(page, explorer(), { world: true })
+    await expect(sign(page, 'Farm')).toBeAttached({ timeout: 40_000 })
+    await page.waitForTimeout(3000)
+    const water = { clip: { x: 0, y: page.viewportSize().height * 0.72, width: 120, height: 60 } }
+    const first = await page.screenshot(water)
+    await page.waitForTimeout(1500)
+    expect(first.equals(await page.screenshot(water)), 'the sea stands still').toBe(false)
+  })
+
   test('when the models do not arrive, the plain island opens', async ({ page }) => {
     await page.route('**/models/*.glb', (route) => route.abort())
     await signedIn(page, explorer(), { world: true })
