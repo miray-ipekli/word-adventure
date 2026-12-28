@@ -9,6 +9,9 @@ import { heightAt, PIER, random } from './terrain.js'
 const ISLAND = `${import.meta.env.BASE_URL}models/island.glb`
 const PEOPLE = `${import.meta.env.BASE_URL}models/people.glb`
 
+useLoader.preload(GLTFLoader, ISLAND)
+useLoader.preload(GLTFLoader, PEOPLE)
+
 const useModel = (name) => {
   const { scene } = useLoader(GLTFLoader, ISLAND)
   return scene.getObjectByName(name)

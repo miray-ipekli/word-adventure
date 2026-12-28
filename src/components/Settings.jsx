@@ -62,7 +62,7 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
   return (
     <div className="screen page-screen">
       <header className="page-top">
-        <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Back to the map')}>
+        <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Back to the island')}>
           ←
         </button>
         <h1 className="title-lg">
@@ -102,7 +102,7 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
         </section>
 
         <section className="panel sticker">
-          <h2 className="title-md">{t('Islands')}</h2>
+          <h2 className="title-md">{t('Topics')}</h2>
           <TopicPicker value={form.topics} onChange={(topics) => setForm({ ...form, topics })} />
         </section>
 

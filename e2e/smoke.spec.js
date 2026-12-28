@@ -1,4 +1,4 @@
-import { expect, explorer, shot, signedIn, test } from './fixtures.js'
+import { expect, explorer, shot, sign, signedIn, test } from './fixtures.js'
 
 test('the start screen opens without the cloud', async ({ page }, testInfo) => {
   await page.goto('/')
@@ -6,21 +6,20 @@ test('the start screen opens without the cloud', async ({ page }, testInfo) => {
   await shot(page, 'start', testInfo)
 })
 
-test('a signed-in explorer lands on the map', async ({ page }, testInfo) => {
+test('a signed-in explorer lands on the island', async ({ page }, testInfo) => {
   await signedIn(page)
-  await expect(page.getByLabel('Your island map')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible()
   await expect(page.getByText('Tester').first()).toBeVisible()
-  await page.waitForTimeout(800) // let the map's entrance animation settle
-  await shot(page, 'map', testInfo)
+  await page.waitForTimeout(800) // let the entrance animations settle
+  await shot(page, 'island', testInfo)
 })
 
-test('an island session starts and a question can be answered', async ({ page }, testInfo) => {
+test('a lesson starts and a question can be answered', async ({ page }, testInfo) => {
   await signedIn(page, explorer())
-  // The first island in the explorer's order is open; the others are locked.
-  await page.getByRole('button', { name: /^Animals, \d+% explored/ }).click()
-  await expect(page.getByRole('button', { name: 'Play now' })).toBeVisible()
-  await shot(page, 'island', testInfo)
-  await page.getByRole('button', { name: 'Play now' }).click()
+  await sign(page, 'Farm').click()
+  await expect(page.getByRole('button', { name: 'Start the lesson' })).toBeVisible()
+  await shot(page, 'building', testInfo)
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
   await expect(page.getByLabel(/Step 1 of/)).toBeVisible()
   await shot(page, 'session', testInfo)
 })

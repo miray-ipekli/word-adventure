@@ -21,21 +21,19 @@ Sonra tarayıcıda http://localhost:5173 adresini aç. Mikrofonlu sorular için 
 - `src/lib/progress.js`: ilerleme verisi ve iki cihazdaki kopyaların birleştirilmesi.
 - `src/lib/cloud.js`: Firestore'a kaydetme, PIN ile giriş.
 - `src/lib/storage.js`: bu tarayıcıdaki yerel kopya (hızlı açılış ve internetsiz oynama için).
-- `src/components/`: ekranlar (harita, sorular, Speak Studio, My words, ayarlar).
+- `src/components/`: ekranlar (sorular, hikâye, mini oyunlar, Speak Studio, My words, ayarlar).
 - `src/data/manifest.js` ve `src/assets/manifest/`: Manifest üyelerinin avatarları. Fotoğraflar proje sahibinin seçtiği
   görsellerden kırpıldı ve arka planları silindi (saydam WebP), böylece arkada profilin seçtiği renk görünür.
   Grup logosu Wikimedia Commons'tan ([Manifest-logo.svg](https://commons.wikimedia.org/wiki/File:Manifest-logo.svg), kamu malı yazı logosu).
 
 ## Yılbaşı teması (geçici)
 
-Harita, `src/winter/season.js` içindeki son güne kadar (15 Ocak 2027) kış görünümünde açılır: donmuş deniz,
-paten kayan kız, buzda balık tutan adam, kardan adam, yılbaşı ağacı ve kar yağışı. O günden sonra kendiliğinden
-normal haritaya döner.
+Ada, `src/winter/season.js` içindeki son güne kadar (15 Ocak 2027) kış görünümünde açılır: karlı zemin, kar yağışı,
+kardan adam ve yılbaşı ağacı. O günden sonra kendiliğinden normal görünümüne döner.
 
 - Erken kapatmak için: `src/winter/season.js` içinde `WINTER_ON = false`.
-- Tamamen kaldırmak için: `src/winter/` klasörünü ve `tests/winter.test.js` dosyasını sil, sonra
-  `src/components/IslandMap.jsx` içinde `winter` yazan satırları sil (iki import, `const winter`, `is-winter` sınıfı,
-  kızak/tekne seçimi ve `<WinterScene />` satırı; kızak yerine sadece `<Boat />` kalır).
+- Tamamen kaldırmak için: `src/winter/` klasörünü, `src/island/Winter.jsx` ve `tests/winter.test.js` dosyalarını sil, sonra
+  `src/island/` içinde `isWinter` geçen satırları kaldır (`IslandWorld.jsx` ve `Land.jsx`).
 
 ## Ada fethi
 
@@ -105,9 +103,11 @@ saklanır ve cihazlar arasında birleşir.
 - Düşen kelimeler (`FallingWords.jsx`, çizimler `FallingScene.jsx`, hızlar `src/lib/falling.js`): İngilizce kelimeli sandık paraşütle iner,
   suya değmeden 3 Türkçe anlamdan doğrusu seçilir. 3 can var, her 5 doğruda hız artar (9 saniyeden 3,8 saniyeye).
 
-## 3D ada (deneme)
+## 3D ada
 
-Oyunun adresinin sonuna `#ada` ekleyince açılır (örneğin http://localhost:5173/#ada). Hiçbir şey kaydetmez; normal oyun bu dosyaları indirmez.
+Oyunun ana ekranı `Island.jsx`: dersler, hikâyeler, sınavlar ve mini oyunlar burada oynanır. Kelimelerim, albüm, konuşma ve ayarlar adanın üstünde açılır.
+Cihaz 3D çizemezse ya da modeller inmezse aynı oyun düz bir liste ile açılır (`FlatIsland.jsx`). Kendi kelimelerin evindedir (`Evin`).
+Hikâye ilk aşamalar yıldız alınca, rol yapma ve kale sınavı bütün aşamalar iki yıldız alınca açılır (kurallar `src/lib/islands.js`).
 Kod `src/island/` içinde: adanın şekli `terrain.js`, zemin ve deniz `Land.jsx`, binalar ve kişiler `Things.jsx`, sahne `IslandWorld.jsx`.
 Mini oyunlar da adada oynanır: dalış iskelenin altında, sandıklar kumsalda, kartlar piknik masasında. Sahneleri `GameScenes.jsx`, kuralları normal oyunun bileşenlerinde (`world` verilince 3D sahneyi kullanırlar). Pip'in dört evresi `Pip3D.jsx`.
 Hikâye ve rol yapma binanın önünde sakinle geçer, sınavlar kalededir (kapıdaki şövalye karşılar). Geçilen sınav binaya bayrak diker.
@@ -118,7 +118,7 @@ Modeller KayKit setlerinden (Kay Lousberg, CC0). `scripts/island-models.mjs` kul
 ## Müzik
 
 `public/music/` içindeki parçalar acemusic.ai'de ACE-Step v1.5 XL ile üretildi (bu model ücretsiz ve ticari kullanıma açık):
-`map` (harita, döngü), `session` (oturum, hikâye, rol yapma, mini oyunlar), `castle` (kale sınavı), `win` (oturum bitişi), `grow` (Pip büyüdü).
+`map` (ada, döngü), `session` (oturum, hikâye, rol yapma, mini oyunlar), `castle` (kale sınavı), `win` (oturum bitişi), `grow` (Pip büyüdü).
 `src/lib/music.js` ekrana göre parçayı seçer, döngünün sonunu başına yumuşak geçişle bağlar, mikrofon dinlerken müziği kısar
 ve Speak Studio'da susar. Tarayıcılar ses için bir dokunuş beklediğinden müzik ilk dokunuşla başlar. Haritadaki 🎵 düğmesi
 müziği efekt seslerinden ayrı açıp kapatır (bu cihazda saklanır).

@@ -157,8 +157,8 @@ export function TopicPicker({ value, onChange }) {
   return (
     <>
       <p className="pick-counter" aria-live="polite">
-        <strong>{value.length}</strong> / {t('{n} islands chosen', { n: PICK_COUNT })}
-        {value.length === PICK_COUNT && <span className="pick-done"> · {t('Ready to sail!')}</span>}
+        <strong>{value.length}</strong> / {t('{n} topics chosen', { n: PICK_COUNT })}
+        {value.length === PICK_COUNT && <span className="pick-done"> · {t('Ready to build!')}</span>}
       </p>
       <div className="topic-grid">
         {TOPICS.map((topic) => {

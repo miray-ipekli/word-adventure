@@ -29,7 +29,7 @@ export default function Album({ profile, actions, onExit }) {
   return (
     <div className="screen page-screen album-screen">
       <header className="page-top">
-        <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Back to the map')}>
+        <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Back to the island')}>
           ←
         </button>
         <h1 className="title-lg">{t('Card album')}</h1>

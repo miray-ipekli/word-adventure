@@ -5,7 +5,11 @@ import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
 import { Bench, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Plants, Resident, Walker } from './Things.jsx'
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
+import { useT } from '../lib/i18n.js'
+import { isWinter } from '../winter/season.js'
 import { LAND_NAMES } from './buildings.js'
+import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
+import Winter from './Winter.jsx'
 import Pip3D from './Pip3D.jsx'
 import { beachSpot, CASTLE, clearOfGames, DEEP, heightAt, hides, HOME, LANDS, pierSpot, plotById, PLOTS, scatter, TABLE, tableView, visitSpot } from './terrain.js'
 
@@ -197,7 +201,8 @@ const keepNear = (open) => (e) => {
   c.target.y = 0
 }
 
-function Meter({ onFps }) {
+// Frames per second and what is drawn, for the measuring scripts.
+function Meter() {
   const seen = useRef({ n: 0, from: performance.now() })
   const gl = useThree((s) => s.gl)
   useFrame(() => {
@@ -205,7 +210,7 @@ function Meter({ onFps }) {
     s.n += 1
     const now = performance.now()
     if (now - s.from > 1000) {
-      onFps(Math.round((s.n * 1000) / (now - s.from)), gl.info.render)
+      window.__island = { fps: Math.round((s.n * 1000) / (now - s.from)), calls: gl.info.render.calls, triangles: gl.info.render.triangles }
       seen.current = { n: 0, from: now }
     }
   })
@@ -226,9 +231,9 @@ function Sign({ plot, lift: top, step, level, icon, name, active, onTap }) {
 
 // The three mini games have a sign of their own colour.
 const GAME_SIGNS = [
-  { id: 'dive', icon: '🤿', name: 'Dalış', at: { ...pierSpot().sign, y: 1.5 } },
-  { id: 'falling', icon: '📦', name: 'Sandıklar', at: { ...beachSpot().pile, y: 1.35 } },
-  { id: 'memory', icon: '🃏', name: 'Kartlar', at: { x: TABLE.x + 0.5, z: TABLE.z, y: 2 } },
+  { id: 'dive', at: { ...pierSpot().sign, y: 1.5 } },
+  { id: 'falling', at: { ...beachSpot().pile, y: 1.35 } },
+  { id: 'memory', at: { x: TABLE.x + 0.5, z: TABLE.z, y: 2 } },
 ]
 
 // `open` lists the lands without mist, `look` ({ id, n }) sends the camera to one of them.
@@ -237,13 +242,14 @@ const GAME_SIGNS = [
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
 // the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, onFps, ready, onReady }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady }) {
+  const t = useT()
   const controls = useRef()
-  const visited = visit ? [...PLOTS, CASTLE].find((p) => p.id === visit) : null
+  const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
   // Buildings that would stand between the camera and a lesson step aside.
   const shown = (p) => !visited || !hides(p, visited)
   const spot = visited && visitSpot(visited)
-  const host = visit && (plots.find((p) => p.id === visit)?.resident ?? 'Knight')
+  const host = visit && (plots.find((p) => p.id === visit)?.resident ?? (visit === 'castle' ? 'Knight' : null))
   const calm = !visit && !game
   const nature = useMemo(() => {
     const all = plants()
@@ -252,7 +258,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
     return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.filter(free)]))
   }, [])
   return (
-    <Canvas flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
+    <Canvas frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[SKY]} />
       <PerformanceAdapter />
       <Lights wide={open.length > 1} />
@@ -269,7 +275,8 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         {[...BIG, ...PROPS].map(([name, x, z, turn, s], i) => (
           <Model key={i} visible={shown({ x, z })} name={name} grassy={i < BIG.length} position={[x, heightAt(x, z) - (i < BIG.length ? 0.03 : 0), z]} rotation-y={turn} scale={s} />
         ))}
-        <Model name="well" position={[0, heightAt(0, 0), 0]} rotation-y={0.4} scale={1.15} />
+        {isWinter() && <Winter />}
+        <Model name="well" visible={shown({ x: 0, z: 0 })} position={[0, heightAt(0, 0), 0]} rotation-y={0.4} scale={1.15} />
         {BENCHES.map((b) => (
           <Bench key={b.x} {...b} />
         ))}
@@ -317,28 +324,29 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         </group>
       </Suspense>
       {ready && calm && plots.map((p) => <Sign key={p.id} {...p} plot={plotById(p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
-      {ready && calm && <Sign plot={CASTLE} lift={3.3} step={4} icon="🏰" name="Kale" active={active === 'castle'} onTap={() => onPlot('castle')} />}
+      {ready && calm && <Sign plot={HOME} lift={1.9} step={4} icon="🏠" name={t('Your home')} active={active === 'home'} onTap={() => onPlot('home')} />}
+      {ready && calm && <Sign plot={CASTLE} lift={3.3} step={4} icon="🏰" name={t('Castle')} active={active === 'castle'} onTap={() => onPlot('castle')} />}
       {ready &&
         calm &&
         LANDS.filter((l) => !open.includes(l.id)).map((l) => (
           <Html key={l.id} position={[l.x * 0.88, 2.6, l.z * 0.88]} center zIndexRange={[19, 0]}>
             <button type="button" className="plot-sign is-mist" onClick={() => onMist(l.id)}>
-              <span aria-hidden="true">☁️</span> {LAND_NAMES[l.id]}
+              <span aria-hidden="true">☁️</span> {t(LAND_NAMES[l.id])}
             </button>
           </Html>
         ))}
       {ready &&
         calm &&
-        GAME_SIGNS.map(({ id, icon, name, at }) => (
+        GAME_SIGNS.map(({ id, at }) => (
           <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>
             <button type="button" className="plot-sign is-game" onClick={() => onGame(id)}>
-              <span aria-hidden="true">{icon}</span> {name}
+              <span aria-hidden="true">{GAME_ICONS[id]}</span> {t(GAME_NAMES[id])}
             </button>
           </Html>
         ))}
       <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={calm ? 6 : 1} maxDistance={open.length > 1 ? 58 : 46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear(open)} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
       <Camera controls={controls} visit={visited} game={game} under={under} scene={scene} look={look} wide={open.length > 1} />
-      <Meter onFps={onFps} />
+      <Meter />
     </Canvas>
   )
 }

@@ -1,5 +1,5 @@
 import { ALL_ITEMS } from '../src/data/topics.js'
-import { expect, explorer, shot, signedIn, test } from './fixtures.js'
+import { expect, explorer, quest, shot, sign, signedIn, test } from './fixtures.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const wordsOf = (level) => ALL_ITEMS.filter((w) => w.level === level && w.kind === 'word')
@@ -20,20 +20,19 @@ for (const [stage, strong] of [
   ['young', 25],
   ['captain', 80],
 ]) {
-  test(`Pip shows as ${stage} on the map with ${strong} strong words`, async ({ page }, testInfo) => {
+  test(`Pip shows as ${stage} on the island with ${strong} strong words`, async ({ page }, testInfo) => {
     await signedIn(page, explorer({ cards: strongCards('beginner', strong) }))
-    const card = page.locator('.pip-card')
-    await expect(card.locator(`.parrot.stage-${stage}`)).toBeVisible()
-    await card.getByRole('button').click() // tap Pip: a hop and a tip
-    await expect(card.locator('.pip-bubble')).toBeVisible()
-    await shot(page, `pip-map-${stage}`, testInfo)
+    await expect(page.locator(`.flat-island .parrot.stage-${stage}`)).toBeVisible()
+    await page.locator('.flat-island .pip-tap').click() // tap Pip: how far to the next stage
+    await expect(page.locator('.island-card .pip-progress')).toBeVisible()
+    await shot(page, `pip-island-${stage}`, testInfo)
   })
 }
 
 test('right answers send coins to the counter and three in a row set off a combo', async ({ page }, testInfo) => {
   await signedIn(page, explorer())
-  await page.getByRole('button', { name: /^Animals, \d+% explored/ }).click()
-  await page.getByRole('button', { name: 'Play now' }).click()
+  await sign(page, 'Farm').click()
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
   await expect(page.locator('.pip-perch .parrot')).toBeVisible()
   await shot(page, 'pip-session-start', testInfo)
 
@@ -72,8 +71,8 @@ test('Pip hatches when the third word becomes strong in a session', async ({ pag
     [due.id]: { box: 4, due: Date.now() - 1000, lapses: 0, right: 3, wrong: 0, focus: false, at: Date.now() - 2 * DAY },
   }
   await signedIn(page, explorer({ level: 'intermediate', openIslands: { intermediate: 1 }, cards }))
-  await expect(page.locator('.pip-card .parrot.stage-egg')).toBeVisible()
-  await page.getByRole('button', { name: 'Review 1 word' }).click()
+  await expect(page.locator('.flat-island .parrot.stage-egg')).toBeVisible()
+  await quest(page, 'Review 1 word')
   // Box 4 for intermediate explorers: type the English word.
   await page.locator('.type-form input').fill(due.en)
   await page.locator('.type-form input').press('Enter')

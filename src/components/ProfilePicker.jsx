@@ -24,7 +24,7 @@ export default function ProfilePicker({ profiles, status, lang, onLang, onUnlock
         </div>
         <h1 className="title-xl">Word Adventure</h1>
         <p className="lead">
-          {profiles.length ? t("Who's exploring today?") : t('Sail between islands, collect words and learn to speak English with confidence.')}
+          {profiles.length ? t("Who's exploring today?") : t('Build a life on your own island, collect words and learn to speak English with confidence.')}
         </p>
 
         {status === 'loading' && !profiles.length && <p className="lead">{t('Loading explorers…')}</p>}
@@ -58,7 +58,7 @@ export default function ProfilePicker({ profiles, status, lang, onLang, onUnlock
               +
             </span>
             <span className="profile-name">{profiles.length ? t('New explorer') : t('Create your explorer')}</span>
-            <span className="profile-meta">{t('Pick a level, 5 islands and a PIN')}</span>
+            <span className="profile-meta">{t('Pick a level, 5 topics and a PIN')}</span>
           </button>
         </div>
       </div>

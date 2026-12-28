@@ -500,7 +500,7 @@ export const TOPICS = [
 export const PICK_COUNT = 5
 
 // The player's own words live on a bonus island next to the harbor.
-export const CUSTOM_TOPIC = { id: 'custom', name: 'My Island', icon: '⭐', color: '#FFB703' }
+export const CUSTOM_TOPIC = { id: 'custom', name: 'My words', icon: '⭐', color: '#FFB703' }
 
 export const topicById = (id) => (id === CUSTOM_TOPIC.id ? CUSTOM_TOPIC : TOPICS.find((t) => t.id === id))
 

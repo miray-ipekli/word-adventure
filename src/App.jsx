@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   loadCache,
   loadPrefs,
@@ -10,31 +10,27 @@ import {
   savePublicCache,
   saveSession,
 } from './lib/storage.js'
-import { awardXp, mergeProgress, newProgress, publicFields, todayKey } from './lib/progress.js'
+import { awardXp, mergeProgress, newProgress, publicFields } from './lib/progress.js'
 import { changePin, deleteProfile, keyFor, newProfileId, saveProgress, unlock, watchProfiles } from './lib/cloud.js'
 import { withTimeout } from './lib/timeout.js'
 import { browserLang, LangRoot, langOf, withLang } from './lib/i18n.js'
-import { applyAnswer, buildSession, discoverCard, focusCard, isStarred } from './lib/srs.js'
-import { buildExam, islandKey, islandSessionOptions, legacyOpenCount } from './lib/islands.js'
+import { applyAnswer, discoverCard, focusCard, isStarred } from './lib/srs.js'
+import { islandKey, legacyOpenCount } from './lib/islands.js'
 import { familyCards, newWins, recordWins } from './lib/family.js'
 import { finishGame } from './lib/games.js'
-import { caps } from './lib/speech.js'
+import { startVillage } from './lib/village.js'
 import { play, setSoundEnabled } from './lib/sound.js'
 import { playMusic, setMusicEnabled, trackFor } from './lib/music.js'
 import ProfilePicker from './components/ProfilePicker.jsx'
 import Onboarding from './components/Onboarding.jsx'
-import MapScreen from './components/MapScreen.jsx'
-import Session from './components/Session.jsx'
-import IslandScreen from './components/IslandScreen.jsx'
-import StoryTower from './components/StoryTower.jsx'
-import RolePlay from './components/RolePlay.jsx'
-import TreasureDive from './components/TreasureDive.jsx'
-import MemoryGame from './components/MemoryGame.jsx'
-import FallingWords from './components/FallingWords.jsx'
 import SpeakStudio from './components/SpeakStudio.jsx'
 import Album from './components/Album.jsx'
 import MyWords from './components/MyWords.jsx'
 import Settings from './components/Settings.jsx'
+
+// The 3D island is a big file. The start screen does not wait for it, but it is fetched right away.
+const islandCode = import('./island/Island.jsx')
+const Island = lazy(() => islandCode)
 
 const SAVE_DELAY = 1500
 const OFFLINE_MSG = "Couldn't reach the cloud. Check your internet connection and try again."
@@ -59,8 +55,10 @@ export default function App() {
   const [session, setSession] = useState(start.session)
   const [profile, setProfile] = useState(start.profile)
   const [screen, setScreen] = useState(start.profile ? 'map' : 'profiles')
-  const [run, setRun] = useState(null)
-  const [island, setIsland] = useState(null)
+  // What is being played on the island: { screen, mode }, or null. Only the music needs to know.
+  const [playing, setPlaying] = useState(null)
+  // A session another screen asks the island to start.
+  const [wish, setWish] = useState(null)
   const [wordsFilter, setWordsFilter] = useState('all')
   const [explorers, setExplorers] = useState(loadPublicCache)
   const [listStatus, setListStatus] = useState('loading')
@@ -77,7 +75,7 @@ export default function App() {
   useEffect(() => setSoundEnabled(prefs.sound), [prefs.sound])
   // Music is its own setting (on unless turned off) and follows the screen.
   useEffect(() => setMusicEnabled(prefs.music !== false), [prefs.music])
-  useEffect(() => playMusic(trackFor(profile ? screen : 'profiles', run?.mode)), [screen, run?.mode, run?.key, !!profile])
+  useEffect(() => playMusic(trackFor(profile ? (playing?.screen ?? screen) : 'profiles', playing?.mode)), [screen, playing, !!profile])
 
   // ---- The shared explorer list ----
   useEffect(() => {
@@ -180,7 +178,7 @@ export default function App() {
   const [familyWon, setFamilyWon] = useState(false)
   const familyKnown = listStatus === 'ok' && !!profile && explorers.some((e) => e.id === profile.id)
   useEffect(() => {
-    if (screen !== 'map' || !familyKnown) return
+    if (screen !== 'map' || playing || !familyKnown) return
     const { add, celebrate } = newWins(profile, familyCards(explorers, profile))
     if (!add.length) return
     updateProfile((p) => recordWins(p, add))
@@ -188,7 +186,7 @@ export default function App() {
       setFamilyWon(true)
       play('fanfare')
     }
-  }, [screen, familyKnown, explorers, profile])
+  }, [screen, playing, familyKnown, explorers, profile])
 
   const setCard = (wordId, fn) => updateProfile((p) => ({ ...p, cards: { ...p.cards, [wordId]: fn(p.cards[wordId]) } }))
   const changeSettings = (changes) => updateProfile((p) => ({ ...p, ...changes, settingsAt: Date.now() }))
@@ -248,7 +246,7 @@ export default function App() {
     saveSession(null)
     setSession(null)
     setProfile(null)
-    setRun(null)
+    setPlaying(null)
     setScreen('profiles')
   }
 
@@ -277,16 +275,10 @@ export default function App() {
     if (profile && !profile.openIslands) updateProfile((p) => (p.openIslands ? p : { ...p, openIslands: { [p.level]: legacyOpenCount(p) } }))
   }, [profile?.id, profile?.openIslands])
 
-  const startRun = (opts) => {
-    const steps = opts.mode === 'exam' ? buildExam(profile, opts.topicId, caps) : buildSession(profile, { ...opts, caps })
-    setRun({ ...opts, steps, key: Date.now() })
-    setScreen('session')
-  }
-
-  const openIsland = (topicId) => {
-    setIsland(topicId)
-    setScreen('island')
-  }
+  // The first visit to the island: work from before it existed becomes the welcome gift.
+  useEffect(() => {
+    if (profile && !profile.village) updateProfile(startVillage)
+  }, [profile?.id, profile?.village])
 
   // Records a step of island conquest (story read, scene played, exam passed or failed).
   const markIsland = (topicId, fields) =>
@@ -304,15 +296,7 @@ export default function App() {
     xp: (amount) => amount > 0 && updateProfile((p) => awardXp(p, amount, prefs.deviceId)),
   }
 
-  const goMap = () => {
-    setRun(null)
-    setScreen('map')
-  }
-
-  const backToIsland = () => {
-    setRun(null)
-    setScreen('island')
-  }
+  const goMap = () => setScreen('map')
 
   // ---- Interface language: the explorer's own while playing, this device's before signing in ----
   const deviceLang = prefs.menuLang ?? browserLang()
@@ -360,83 +344,47 @@ export default function App() {
   const soundToggle = { on: prefs.sound, toggle: () => setPrefs((p) => ({ ...p, sound: !p.sound })) }
   const musicToggle = { on: prefs.music !== false, toggle: () => setPrefs((p) => ({ ...p, music: p.music === false })) }
 
+  return (
+    <>
+      <Suspense fallback={<p className="island-loading">…</p>}>
+        {profile.village && (
+          <Island
+            key={profile.id}
+            profile={profile}
+            update={updateProfile}
+            actions={actions}
+            paused={screen !== 'map'}
+            wish={wish}
+            onWishDone={() => setWish(null)}
+            sound={soundToggle}
+            music={musicToggle}
+            sync={sync}
+            family={familyCards(explorers, profile)}
+            familyWon={familyWon}
+            onFamilySeen={() => setFamilyWon(false)}
+            onMark={markIsland}
+            onFinishGame={(game, result) => updateProfile((p) => finishGame(p, game, result, prefs.deviceId))}
+            onOpen={(name, filter) => {
+              setWordsFilter(filter ?? 'all')
+              setScreen(name)
+            }}
+            onPlaying={setPlaying}
+            onLevelUp={(level) => changeSettings({ level })}
+            onLang={(lang) => changeSettings({ lang })}
+            onSwitch={signOut}
+          />
+        )}
+      </Suspense>
+      {screen !== 'map' && <div className="island-over">{page()}</div>}
+    </>
+  )
+  }
+
+  // The screens that open over the island.
+  function page() {
   switch (screen) {
-    case 'session':
-      return (
-        <Session
-          key={run.key}
-          profile={profile}
-          steps={run.steps}
-          mode={run.mode}
-          topicId={run.topicId}
-          actions={actions}
-          onExamDone={(passed) =>
-            markIsland(run.topicId, passed ? { examPassedAt: Date.now() } : { examFailedOn: todayKey() })
-          }
-          onExit={run.mode === 'island' || run.mode === 'exam' ? backToIsland : goMap}
-        />
-      )
-    case 'island':
-      return (
-        <IslandScreen
-          profile={profile}
-          topicId={island}
-          onPlay={() => startRun(islandSessionOptions(profile, island))}
-          onStory={() => setScreen('story')}
-          onRolePlay={() => setScreen('roleplay')}
-          onExam={() => startRun({ mode: 'exam', topicId: island })}
-          onBack={goMap}
-        />
-      )
-    case 'story':
-      return (
-        <StoryTower
-          profile={profile}
-          topicId={island}
-          actions={actions}
-          onDone={() => markIsland(island, { storyAt: Date.now() })}
-          onExit={backToIsland}
-        />
-      )
-    case 'roleplay':
-      return (
-        <RolePlay
-          profile={profile}
-          topicId={island}
-          actions={actions}
-          onDone={() => markIsland(island, { roleplayAt: Date.now() })}
-          onExit={backToIsland}
-        />
-      )
     case 'speak':
       return <SpeakStudio profile={profile} actions={actions} onExit={goMap} />
-    case 'dive':
-      return (
-        <TreasureDive
-          profile={profile}
-          soundOn={prefs.sound}
-          onFinish={(result) => updateProfile((p) => finishGame(p, 'dive', result, prefs.deviceId))}
-          onExit={goMap}
-        />
-      )
-    case 'memory':
-      return (
-        <MemoryGame
-          profile={profile}
-          soundOn={prefs.sound}
-          onFinish={(result) => updateProfile((p) => finishGame(p, 'memory', result, prefs.deviceId))}
-          onExit={goMap}
-        />
-      )
-    case 'falling':
-      return (
-        <FallingWords
-          profile={profile}
-          soundOn={prefs.sound}
-          onFinish={(result) => updateProfile((p) => finishGame(p, 'falling', result, prefs.deviceId))}
-          onExit={goMap}
-        />
-      )
     case 'album':
       return <Album profile={profile} actions={actions} onExit={goMap} />
     case 'words':
@@ -454,7 +402,10 @@ export default function App() {
               return { ...p, custom: p.custom.filter((w) => w.id !== id), cards, removed: { ...p.removed, [id]: Date.now() } }
             })
           }
-          onPractice={() => startRun({ mode: 'tricky' })}
+          onPractice={() => {
+            setWish({ kind: 'tricky' })
+            goMap()
+          }}
           onExit={goMap}
         />
       )
@@ -495,34 +446,7 @@ export default function App() {
         />
       )
     default:
-      return (
-        <MapScreen
-          profile={profile}
-          sound={soundToggle}
-          music={musicToggle}
-          sync={sync}
-          family={familyCards(explorers, profile)}
-          familyWon={familyWon}
-          onFamilySeen={() => setFamilyWon(false)}
-          onIsland={openIsland}
-          onReview={() => startRun({ mode: 'review' })}
-          onTricky={() => startRun({ mode: 'tricky' })}
-          onDive={() => setScreen('dive')}
-          onMemory={() => setScreen('memory')}
-          onFalling={() => setScreen('falling')}
-          onAlbum={() => setScreen('album')}
-          onSpeak={() => setScreen('speak')}
-          onWords={(filter) => {
-            setWordsFilter(filter ?? 'all')
-            setScreen('words')
-          }}
-          onStarred={() => startRun({ mode: 'starred' })}
-          onSettings={() => setScreen('settings')}
-          onLevelUp={(level) => changeSettings({ level })}
-          onLang={(lang) => changeSettings({ lang })}
-          onSwitch={signOut}
-        />
-      )
+      return null
   }
   }
 }

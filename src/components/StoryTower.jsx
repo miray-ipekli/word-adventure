@@ -76,7 +76,7 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit, 
           ✕
         </button>
         <h1 className="session-title">
-          📖 {t(topicById(topicId).name)} · {t('Story Tower')}
+          📖 {t(topicById(topicId).name)} · {t('Story')}
         </h1>
       </header>
 

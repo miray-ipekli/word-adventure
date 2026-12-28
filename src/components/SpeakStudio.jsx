@@ -73,7 +73,7 @@ export default function SpeakStudio({ profile, actions, onExit }) {
   return (
     <div className="screen session-screen">
       <header className="session-top">
-        <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Back to the map')}>
+        <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Back to the island')}>
           ✕
         </button>
         <h1 className="session-title">Speak Studio</h1>
@@ -83,7 +83,7 @@ export default function SpeakStudio({ profile, actions, onExit }) {
       <main className="session-stage studio">
         <div className="filter-row" role="tablist" aria-label={t('Topic')}>
           <button type="button" role="tab" aria-selected={topicId === 'all'} className={`filter ${topicId === 'all' ? 'is-on' : ''}`} onClick={() => pickTopic('all')}>
-            {t('All islands')}
+            {t('All topics')}
           </button>
           {topics.map((id) => {
             const topic = topicById(id)
@@ -167,7 +167,7 @@ export default function SpeakStudio({ profile, actions, onExit }) {
           </div>
         ) : (
           <div className="panel sticker end-card">
-            <p>{t('No sentences here yet. Explore an island first.')}</p>
+            <p>{t('No sentences here yet. Take a lesson first.')}</p>
           </div>
         )}
       </main>

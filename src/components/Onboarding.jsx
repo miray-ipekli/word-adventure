@@ -6,7 +6,7 @@ import { defaultLangForLevel, LangRoot, useT } from '../lib/i18n.js'
 import { Avatar, AvatarPicker, LangPicker, LangSwitch, LevelPicker, TopicPicker } from './Pickers.jsx'
 import { NewPin } from './PinPad.jsx'
 
-const STEPS = ['Explorer', 'Level', 'Islands', 'PIN']
+const STEPS = ['Explorer', 'Level', 'Topics', 'PIN']
 
 // `lang` is this device's language. Once a level is picked, the new explorer's own language
 // (Turkish for Beginner, English otherwise, changeable) takes over for the rest of the steps.
@@ -78,7 +78,7 @@ function OnboardingSteps({ canCancel, busy, error, onCancel, onDone, step, setSt
               <Avatar avatar={form.avatar} color={form.color} size={84} />
               <div>
                 <h2 className="title-lg">{t('Who is the explorer?')}</h2>
-                <p className="muted">{t('Each explorer has their own level, islands and progress.')}</p>
+                <p className="muted">{t('Each explorer has their own island, level and progress.')}</p>
               </div>
             </div>
             <label className="field">
@@ -115,8 +115,8 @@ function OnboardingSteps({ canCancel, busy, error, onCancel, onDone, step, setSt
 
         {step === 2 && (
           <section className="step">
-            <h2 className="title-lg">{t('Choose your {n} islands', { n: PICK_COUNT })}</h2>
-            <p className="muted">{t('Your map is built from these topics, in the order you pick them.')}</p>
+            <h2 className="title-lg">{t('Choose your {n} topics', { n: PICK_COUNT })}</h2>
+            <p className="muted">{t('These topics come first when you build. You can add the others later.')}</p>
             <TopicPicker value={form.topics} onChange={(topics) => setForm({ ...form, topics })} />
           </section>
         )}

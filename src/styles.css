@@ -801,82 +801,8 @@ p {
   font-family: var(--display);
 }
 
-/* ---------- Map screen ---------- */
-
-.map-screen {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  max-width: 1360px;
-  margin: 0 auto;
-}
-
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 14px;
-  flex-wrap: wrap;
-  position: sticky;
-  top: max(8px, env(safe-area-inset-top, 0px));
-  z-index: 5;
-}
-
-.hud-who {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 0;
-  background: none;
-  padding: 0;
-  text-align: left;
-}
-
-.hud-name {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.2;
-  /* takes the room that is left and cuts what does not fit, instead of sliding under the buttons */
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.hud-name .chip {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* A long name is cut with "…" instead of pushing the buttons to another row. */
-.hud-name strong {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 1.15rem;
-}
 
-.hud-rank {
-  flex: 1;
-  min-width: 140px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.hud-label {
-  font-weight: 800;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.xp-bar,
 .meter {
   display: block;
   height: 14px;
@@ -886,7 +812,6 @@ p {
   overflow: hidden;
 }
 
-.xp-bar span,
 .meter span {
   display: block;
   height: 100%;
@@ -895,148 +820,17 @@ p {
   transition: width 0.6s ease;
 }
 
-.hud-stats {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.hud-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 800;
-  padding: 4px 10px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--paper-2);
-}
-
 .streak.is-on {
   background: #ffe1d6;
 }
 
-.goal-ring {
-  width: 26px;
-  height: 26px;
-}
-
-.goal-track {
-  fill: none;
-  stroke: rgba(31, 42, 68, 0.15);
-  stroke-width: 6;
-}
-
-.goal-fill {
-  fill: none;
-  stroke: var(--good);
-  stroke-width: 6;
-  stroke-linecap: round;
-  transition: stroke-dasharray 0.6s;
-}
-
-.map-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 18px;
-  align-items: start;
-}
-
-.map-frame {
-  position: relative;
-  overflow: hidden;
-  padding: 0;
-  background: #1f8fc6;
-  /* lets the layers below measure themselves against the frame (the cqw unit) */
-  container-type: inline-size;
-}
-
-/* The map is a stack of layers (see IslandMap.jsx). --u is one unit of the map's own
-   coordinates in pixels, so the CSS layers scale together with the SVG. */
-.map-stack {
-  --u: calc(100cqw / var(--units));
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(55% 42% at 95% 98%, rgba(10, 87, 160, 0.5), rgba(10, 87, 160, 0)),
-    radial-gradient(40% 30% at 2% 2%, rgba(10, 87, 160, 0.5), rgba(10, 87, 160, 0)),
-    radial-gradient(88% 88% at 38% 30%, #86ebe4 0%, #38c2dd 42%, #1170b3 100%);
-}
-
-.map-stack > * {
-  position: absolute;
-  inset: 0;
-}
-
 /* Two sheets of wave marks sliding past each other. Each is one tile wider than the map and
    moves by exactly one tile, so the loop has no seam. */
-.map-waves {
-  right: auto;
-  width: calc(100% + var(--u) * 120);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='64' fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M8 18q9-7 18 0t18 0' stroke-opacity='.34' stroke-width='2'/%3E%3Cpath d='M70 48q7-5 14 0t14 0' stroke-opacity='.3' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / calc(var(--u) * 120) calc(var(--u) * 64);
-  animation: waves-near 26s linear infinite;
-  will-change: transform;
-}
-
-.map-waves-far {
-  left: calc(var(--u) * -190);
-  width: calc(100% + var(--u) * 190);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='112' fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M20 30q12-9 24 0t24 0t24 0M112 86q10-7 20 0t20 0' stroke-opacity='.16' stroke-width='2.4'/%3E%3C/svg%3E") 0 0 / calc(var(--u) * 190) calc(var(--u) * 112);
-  animation: waves-far 64s linear infinite;
-}
-
-.map-vignette {
-  background: radial-gradient(74% 74% at 50% 48%, rgba(5, 42, 85, 0) 58%, rgba(5, 42, 85, 0.55) 100%);
-}
-
-.map-glints {
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  animation: glint 5s ease-in-out infinite;
-  will-change: opacity;
-}
-
-.map-glints-1 {
-  animation-duration: 6.5s;
-  animation-delay: -2s;
-}
-
-.map-glints-2 {
-  animation-duration: 8s;
-  animation-delay: -5s;
-}
 
 .map {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-.map-sky {
-  pointer-events: none;
-}
-
-.sky-cloud,
-.sky-gulls {
-  position: absolute;
-  height: auto;
-  overflow: visible;
-  will-change: transform;
-}
-
-.sky-cloud {
-  animation: cloud-drift 60s ease-in-out infinite alternate;
-}
-
-.sky-cloud-back {
-  animation-duration: 80s;
-  animation-direction: alternate-reverse;
-}
-
-.sky-gulls {
-  animation: gulls 48s linear infinite;
 }
 
 /* The map itself is drawn in IslandMap.jsx; fills and the small movements come from there.
@@ -1050,23 +844,6 @@ p {
   stroke-dasharray: 0.1 17;
 }
 
-.route-shadow {
-  stroke: #062a52;
-  stroke-opacity: 0.28;
-  stroke-width: 7;
-}
-
-.route-ahead {
-  stroke: #fff;
-  stroke-opacity: 0.85;
-  stroke-width: 6;
-}
-
-.route-done {
-  stroke: #ffd447;
-  stroke-width: 8;
-}
-
 .island,
 .chest {
   cursor: pointer;
@@ -1074,94 +851,13 @@ p {
 }
 
 /* The group that lifts has no transform attribute of its own, so CSS may move it. */
-.island-lift {
-  transition: transform 0.2s ease;
-}
-
-.island:hover .island-lift,
-.island:focus-visible .island-lift {
-  transform: translateY(-4px);
-}
-
-.focus-ring {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 5;
-  stroke-dasharray: 10 8;
-  stroke-linecap: round;
-  opacity: 0;
-}
-
-.island:focus-visible .focus-ring,
-.chest:focus-visible .focus-ring {
-  opacity: 1;
-}
 
 .foam {
   fill: none;
   stroke: #fff;
 }
 
-.here-ring {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 4;
-}
-
-.island-icon {
-  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
-  pointer-events: none;
-}
-
 /* Locked islands are washed out and still, under a bit of mist. */
-.island.is-locked .isle-art {
-  filter: saturate(0.22) brightness(1.04);
-}
-
-.plate {
-  stroke: rgba(6, 42, 82, 0.16);
-  stroke-width: 1;
-}
-
-.island:hover .plate,
-.chest:hover .plate {
-  stroke: #ffc531;
-  stroke-width: 2.5;
-}
-
-.plate-text,
-.island-name {
-  font-family: var(--display);
-  font-weight: 600;
-  fill: #16324f;
-}
-
-.plate-text {
-  font-size: 13.5px;
-}
-
-.island-name {
-  font-size: 15.5px;
-}
-
-.island.is-locked .plate {
-  fill-opacity: 0.84;
-}
-
-.island.is-locked .island-name {
-  fill: #51657c;
-}
-
-.island-bar-bg {
-  fill: rgba(6, 42, 82, 0.13);
-}
-
-.island-badge text {
-  fill: #fff;
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 14px;
-}
 
 .wake {
   fill: none;
@@ -1180,247 +876,7 @@ p {
   stroke-width: 3px;
 }
 
-.gull {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.9;
-}
-
-/* ---------- New look: soft light and depth instead of ink outlines. The map screen has it
-   first; the other screens follow. ---------- */
-
-body:has(.map-screen) {
-  background: radial-gradient(1200px 800px at 20% -10%, #2c9fd6 0%, #1273b0 42%, #0a4f86 100%) fixed;
-}
-
-.map-screen .sticker {
-  border: 0;
-  border-radius: 22px;
-  background: linear-gradient(#ffffff, #f5f8fc);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 14px 30px -12px rgba(3, 30, 66, 0.55),
-    0 3px 8px rgba(3, 30, 66, 0.18);
-}
-
-.map-screen .hud {
-  padding: 10px 16px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px) saturate(1.4);
-}
-
-/* On a wide and tall screen the map stays in view while the quests scroll past it. (On a short
-   screen a stuck map would keep its lower part out of reach.) */
-@media (min-width: 981px) and (min-height: 800px) {
-  .map-screen .map-frame {
-    position: sticky;
-    top: 96px;
-  }
-}
-
-.map-screen .map-frame {
-  border: 5px solid rgba(255, 255, 255, 0.94);
-  border-radius: 28px;
-  background: #1f8fc6;
-  box-shadow:
-    0 22px 44px -18px rgba(3, 30, 66, 0.7),
-    0 4px 10px rgba(3, 30, 66, 0.25);
-}
-
-/* A thin inner shadow, so the sea looks set into its frame. */
-.map-screen .map-frame::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 23px;
-  box-shadow:
-    inset 0 0 0 1px rgba(6, 42, 82, 0.28),
-    inset 0 4px 12px rgba(6, 42, 82, 0.35);
-  pointer-events: none;
-}
-
-.map-screen .quests-title {
-  color: #fff;
-  text-shadow: 0 2px 6px rgba(3, 30, 66, 0.5);
-}
-
-.map-screen .avatar {
-  border: 3px solid #fff;
-  box-shadow:
-    0 0 0 2px rgba(18, 115, 176, 0.35),
-    0 6px 12px -4px rgba(3, 30, 66, 0.5);
-}
-
-.map-screen .chip {
-  border: 0;
-  background: linear-gradient(#e3f1ff, #cfe4fb);
-  color: #17538f;
-}
-
-.map-screen .hud-label {
-  color: var(--ink-soft);
-}
-
-.map-screen .xp-bar,
-.map-screen .meter {
-  height: 12px;
-  border: 0;
-  background: #e3eaf3;
-  box-shadow: inset 0 2px 3px rgba(6, 42, 82, 0.2);
-}
-
-.map-screen .xp-bar span,
-.map-screen .meter span {
-  border-right: 0;
-  border-radius: 999px;
-  background: linear-gradient(#ffe588, #ffb41f);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6);
-}
-
-.map-screen .hud-stat {
-  border: 0;
-  background: #eef3f9;
-  box-shadow: inset 0 0 0 1px rgba(6, 42, 82, 0.08);
-}
-
-.map-screen .streak.is-on {
-  background: linear-gradient(#ffe9d9, #ffd2b3);
-  color: #a9410c;
-}
-
-.map-screen .sync {
-  border: 0;
-  padding: 4px 12px;
-  background: #dff6e8;
-  color: #14713d;
-}
-
-.map-screen .sync-saving {
-  background: #eef3f9;
-  color: var(--ink-soft);
-}
-
-.map-screen .sync-offline,
-.map-screen .sync-gone {
-  background: #ffe4e1;
-  color: #b3261e;
-}
-
 /* Buttons look pressable: a lit top edge, a darker rim underneath, a soft shadow below. */
-.map-screen .btn,
-.map-screen .icon-btn {
-  --rim: #c3d1e2;
-  --glow: rgba(3, 30, 66, 0.4);
-  border: 0;
-  border-radius: 16px;
-  background: linear-gradient(#ffffff, #e9f0f8);
-  color: var(--ink);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 4px 0 var(--rim),
-    0 12px 18px -8px var(--glow);
-}
-
-.map-screen .icon-btn {
-  border-radius: 14px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 3px 0 var(--rim),
-    0 8px 12px -6px var(--glow);
-}
-
-.map-screen .btn:hover:not(:disabled),
-.map-screen .icon-btn:hover {
-  filter: brightness(1.03);
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 5px 0 var(--rim),
-    0 14px 20px -8px var(--glow);
-}
-
-.map-screen .btn:active:not(:disabled),
-.map-screen .icon-btn:active {
-  transform: translateY(3px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 1px 0 var(--rim);
-}
-
-.map-screen .btn-primary,
-.map-screen .btn-star {
-  --rim: #d48806;
-  --glow: rgba(212, 136, 6, 0.7);
-  background: linear-gradient(#ffe06d, #ffb21f);
-  color: #5a3600;
-}
-
-.map-screen .btn-boss {
-  --rim: #4a25b3;
-  --glow: rgba(74, 37, 179, 0.7);
-  background: linear-gradient(#a182ff, #6a3fe0);
-  color: #fff;
-}
-
-.map-screen .btn:disabled {
-  opacity: 1;
-  background: #e8edf4;
-  color: #93a1b3;
-  box-shadow: inset 0 0 0 1px rgba(6, 42, 82, 0.06);
-}
-
-.map-screen .btn-ghost,
-.map-screen .btn-ghost:hover:not(:disabled) {
-  background: transparent;
-  box-shadow: none;
-  color: #17538f;
-}
-
-.map-screen .quest-icon {
-  border: 0;
-  border-radius: 16px;
-  background: linear-gradient(#fff3cf, #ffe09a);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 4px 8px -3px rgba(160, 110, 0, 0.4);
-}
-
-.map-screen .quest-boss .quest-icon {
-  background: linear-gradient(#f3ecff, #dccbff);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 4px 8px -3px rgba(74, 37, 179, 0.4);
-}
-
-.map-screen .quest-hot {
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 0 0 3px rgba(255, 200, 60, 0.75),
-    0 14px 30px -12px rgba(3, 30, 66, 0.55);
-}
-
-.map-screen .word-chip {
-  border: 0;
-  background: #eef3f9;
-}
-
-.map-screen .word-chip.is-tricky {
-  background: #efe8ff;
-  color: #5b34c9;
-}
-
-.map-screen .word-chip.is-starred {
-  background: #fff1c7;
-  color: #8a5a00;
-}
-
-.map-screen .modal-backdrop {
-  background: rgba(3, 30, 66, 0.55);
-  backdrop-filter: blur(4px);
-}
 
 /* Quests column */
 
@@ -1428,10 +884,6 @@ body:has(.map-screen) {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.quests-title {
-  font-size: 1.3rem;
 }
 
 .quest {
@@ -1463,11 +915,6 @@ body:has(.map-screen) {
   font-size: 1.5rem;
 }
 
-.quest-hot {
-  background: linear-gradient(var(--paper), var(--paper)) padding-box;
-  animation: nudge 3s ease-in-out infinite;
-}
-
 .quest-boss .quest-icon {
   background: var(--boss-bg);
 }
@@ -1476,35 +923,6 @@ body:has(.map-screen) {
   border: 2px dashed var(--boss);
   border-radius: var(--radius);
   background: var(--boss-bg);
-}
-
-.quest-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-
-.quest-small {
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  transition: transform 0.12s;
-}
-
-.quest-small:hover {
-  transform: translateY(-3px);
-}
-
-.quest-small > span:last-child {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.85rem;
-}
-
-.quest-small strong {
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 1.05rem;
 }
 
 .word-chips {
@@ -1584,31 +1002,6 @@ body:has(.map-screen) {
 .chest-dialog {
   text-align: center;
   align-items: center;
-}
-
-.sheet-head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.sheet-icon {
-  display: grid;
-  place-items: center;
-  width: 70px;
-  height: 70px;
-  flex: none;
-  border-radius: 50%;
-  border: var(--line);
-  background: color-mix(in srgb, var(--topic) 40%, var(--paper));
-  font-size: 2.2rem;
-}
-
-.locked-note {
-  padding: 12px 14px;
-  border: 2px dashed var(--ink-soft);
-  border-radius: 14px;
-  background: var(--paper-2);
 }
 
 .stat-row {
@@ -2339,8 +1732,7 @@ body:has(.map-screen) {
   color: var(--bad);
 }
 
-.hud-signout,
-.hud .lang-switch {
+.hud-signout {
   min-height: 44px;
   white-space: nowrap;
 }
@@ -2380,21 +1772,6 @@ body:has(.map-screen) {
 
 .btn-star {
   background: var(--sun);
-}
-
-.quest-star .quest-icon {
-  background: #fff1c7;
-}
-
-.quest-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.quest-actions .btn-star {
-  flex: 1;
 }
 
 /* ---------- PIN, cloud and sync ---------- */
@@ -2520,181 +1897,12 @@ body:has(.map-screen) {
 
 /* ---------- Island screen ---------- */
 
-.island-layout {
-  width: min(1100px, 100%);
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-}
-
-.island-screen > .panel {
-  width: min(1100px, 100%);
-  margin: 0 auto;
-}
-
-.island-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 22px;
-  text-align: center;
-  background:
-    radial-gradient(circle at 50% 38%, var(--sea-hi) 0 30%, transparent 31%),
-    var(--sea);
-}
-
-.island-art {
-  display: grid;
-  place-items: center;
-  width: 170px;
-  height: 130px;
-  border: var(--line);
-  border-radius: 48% 52% 44% 56% / 58% 54% 46% 42%;
-  background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--topic) 75%, #fff) 0 46%, var(--sand) 47%);
-  box-shadow: 0 8px 0 var(--ink);
-  font-size: 3.4rem;
-  animation: bob 3.2s ease-in-out infinite;
-}
-
-.island-summary {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border: var(--line);
-  border-radius: var(--radius);
-  background: var(--paper);
-}
-
-.island-next {
-  font-family: var(--display);
-  font-size: 1.15rem;
-  font-weight: 600;
-}
-
-.stations {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  position: relative;
-}
-
-.stations::before {
-  content: '';
-  position: absolute;
-  left: 41px;
-  top: 30px;
-  bottom: 30px;
-  border-left: 4px dashed var(--ink-soft);
-  opacity: 0.5;
-}
-
 .station {
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 14px;
   padding: 14px 16px;
-}
-
-.station-icon {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: var(--line);
-  background: var(--paper-2);
-  font-size: 1.6rem;
-}
-
-.station-open .station-icon {
-  background: var(--sun);
-}
-
-.station-done .station-icon {
-  background: var(--leaf);
-}
-
-.station-locked {
-  background: #f3efe4;
-  box-shadow: none;
-  border-style: dashed;
-}
-
-.station-locked .station-icon {
-  filter: grayscale(1);
-  opacity: 0.6;
-}
-
-.station-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.station-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.station-head h3 {
-  font-size: 1.2rem;
-}
-
-.station-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.pill-station-open {
-  background: var(--sun);
-}
-
-.pill-station-done {
-  background: var(--leaf);
-}
-
-.pill-station-locked {
-  background: var(--paper-2);
-  color: var(--ink-soft);
-}
-
-.word-chip.strength-new {
-  border-style: dashed;
-  color: var(--ink-soft);
-}
-
-.word-chip.strength-learning {
-  background: var(--foam);
-}
-
-.word-chip.strength-growing {
-  background: #fff1c7;
-}
-
-.word-chip.strength-strong {
-  background: var(--leaf);
-}
-
-.legend {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  align-items: center;
-  font-size: 0.85rem;
 }
 
 /* ---------- Story Tower & role-play ---------- */
@@ -2809,12 +2017,6 @@ body:has(.map-screen) {
   box-shadow: var(--lift-sm);
 }
 
-@media (max-width: 980px) {
-  .island-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* ---------- Motion ---------- */
 
 @keyframes bob {
@@ -2873,55 +2075,6 @@ body:has(.map-screen) {
   }
 }
 
-@keyframes glint {
-  0%,
-  55%,
-  100% {
-    opacity: 0;
-  }
-  78% {
-    opacity: 0.95;
-  }
-}
-
-@keyframes waves-near {
-  to {
-    transform: translateX(calc(var(--u) * -120));
-  }
-}
-
-@keyframes waves-far {
-  to {
-    transform: translateX(calc(var(--u) * 190));
-  }
-}
-
-@keyframes cloud-drift {
-  to {
-    transform: translateX(calc(var(--u) * 60));
-  }
-}
-
-@keyframes gulls {
-  to {
-    transform: translate(calc(var(--u) * var(--span)), calc(var(--u) * -70));
-  }
-}
-
-@keyframes nudge {
-  0%,
-  86%,
-  100% {
-    transform: rotate(0);
-  }
-  90% {
-    transform: rotate(-1.2deg);
-  }
-  95% {
-    transform: rotate(1.2deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2934,7 +2087,6 @@ body:has(.map-screen) {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 980px) {
-  .map-layout,
   .page-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2946,74 +2098,12 @@ body:has(.map-screen) {
   }
 
   /* Phone top bar: who and the three buttons, then the rank bar, then the small counters. */
-  .hud {
-    gap: 10px 8px;
-  }
-
-  .hud-who {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .hud-stats {
-    display: contents;
-  }
-
-  .hud-rank {
-    order: 2;
-    flex-basis: 100%;
-  }
-
-  .hud-stat,
-  .hud .sync {
-    order: 3;
-  }
 
   /* The door alone is enough here; the words stay for screen readers. */
-  .hud .hud-signout {
-    width: 44px;
-    padding: 0;
-    font-size: 0;
-  }
-
-  .hud .hud-signout span {
-    font-size: 1.2rem;
-  }
-
-  /* The language switch becomes a fourth square button: "EN" or "TR". */
-  .hud .lang-switch {
-    width: 44px;
-    min-height: 44px;
-    padding: 0;
-    font-size: 0;
-  }
-
-  .hud .lang-switch .lang-globe,
-  .hud .lang-switch .lang-name {
-    display: none;
-  }
-
-  .hud .lang-switch .lang-code {
-    display: inline;
-    font-size: 0.95rem;
-  }
 }
 
 /* The narrowest phones: four buttons leave no room for the name, so the avatar stands alone. */
 @media (max-width: 360px) {
-  .hud .hud-name {
-    display: none;
-  }
-
-  .hud .sync {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .quest-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
   .word-row {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -3490,23 +2580,6 @@ body:has(.map-screen) {
   line-height: 1.35;
 }
 
-.pip-card {
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px 10px 10px;
-}
-
-.pip-card .companion {
-  flex: none;
-  width: 84px;
-}
-
-.pip-card .pip-progress {
-  padding: 0;
-  background: none;
-}
-
 @media (max-width: 560px) {
   .combo {
     max-width: 26vw;
@@ -3522,24 +2595,7 @@ body:has(.map-screen) {
   }
 }
 
-/* Music on/off in the map bar */
-.map-screen .music-btn.is-off {
-  opacity: 0.5;
-  filter: grayscale(1);
-}
-
 /* ---------- Treasure dive ---------- */
-
-.map-screen .btn-dive {
-  --rim: #0b6f8f;
-  --glow: rgba(11, 111, 143, 0.7);
-  background: linear-gradient(#4fd3e6, #1796bd);
-  color: #fff;
-}
-
-.map-screen .quest-dive .quest-icon {
-  background: linear-gradient(#d8f7fb, #a5e6f0);
-}
 
 .dive-screen {
   position: relative;
@@ -3820,10 +2876,6 @@ body:has(.map-screen) {
 
 /* ---------- Family quest ---------- */
 
-.map-screen .quest-family .quest-icon {
-  background: linear-gradient(#ffe9e2, #ffc9b8);
-}
-
 .family-bar {
   display: flex;
   height: 18px;
@@ -3936,47 +2988,6 @@ button .gloss { cursor: inherit; }
 
 .gloss-hint { font-size: 0.9rem; }
 
-/* ---------- Shortcuts on the map ---------- */
-
-.map-shortcuts {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  /* the three games side by side, album and family below: clear of the chest and the first island */
-  width: 170px;
-  gap: 8px;
-}
-
-.map-shortcut {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(#fff, #eef5fc);
-  box-shadow: 0 3px 0 #b9cbe0, 0 8px 16px -6px rgba(3, 30, 66, 0.6);
-  color: var(--ink);
-  font-family: var(--display);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.map-shortcut > span[aria-hidden] { font-size: 1.3rem; line-height: 1; }
-.map-shortcut:active { transform: translateY(2px); }
-.map-shortcut:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; }
-
-.map-shortcut.is-icon {
-  justify-content: center;
-  width: 48px;
-  padding: 6px;
-}
-
 /* ---------- Word pictures and the card album ---------- */
 
 .word-picture {
@@ -4012,12 +3023,6 @@ button .gloss { cursor: inherit; }
 .tier-bronze { --tier: #c98a55; --tier-lo: #f6e3d2; }
 .tier-silver { --tier: #93a3b8; --tier-lo: #e6edf5; }
 .tier-gold { --tier: #e9a914; --tier-lo: #fff0b8; }
-
-.quest-album {
-  flex-direction: row;
-  align-items: center;
-  width: 100%;
-}
 
 .album-total {
   margin-left: auto;
@@ -4251,17 +3256,6 @@ button.stage-node {
 
 /* ---------- Memory cards ---------- */
 
-.map-screen .btn-memory {
-  --rim: #a3532a;
-  --glow: rgba(163, 83, 42, 0.7);
-  background: linear-gradient(#ffb765, #e97f3a);
-  color: #fff;
-}
-
-.map-screen .quest-memory .quest-icon {
-  background: linear-gradient(#ffeccf, #ffd09a);
-}
-
 /* The captain's table: warm planks under the cards. */
 .memory-screen {
   display: flex;
@@ -4454,17 +3448,6 @@ button.stage-node {
 }
 
 /* ---------- Falling words ---------- */
-
-.map-screen .btn-falling {
-  --rim: #a92f3c;
-  --glow: rgba(169, 47, 60, 0.7);
-  background: linear-gradient(#ff8d7f, #e5525a);
-  color: #fff;
-}
-
-.map-screen .quest-falling .quest-icon {
-  background: linear-gradient(#ffe4df, #ffbcb3);
-}
 
 .falling-screen {
   position: relative;

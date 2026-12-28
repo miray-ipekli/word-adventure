@@ -1,0 +1,769 @@
+// The island: the home of the game. Lessons, stories, scenes, exams and mini games all take place in the
+// 3D world, which stays loaded behind them. A device that cannot draw it gets the same game with a plain
+// list of places (FlatIsland) and the drawn scenes of the games.
+import { Component, useEffect, useRef, useState } from 'react'
+import { PipProgress, stageLabel } from '../components/Companion.jsx'
+import FallingWords from '../components/FallingWords.jsx'
+import FamilyQuest from '../components/FamilyQuest.jsx'
+import MemoryGame from '../components/MemoryGame.jsx'
+import { Avatar, LangSwitch } from '../components/Pickers.jsx'
+import RolePlay from '../components/RolePlay.jsx'
+import Session from '../components/Session.jsx'
+import StagePath from '../components/StagePath.jsx'
+import StoryTower from '../components/StoryTower.jsx'
+import TreasureDive from '../components/TreasureDive.jsx'
+import { CUSTOM_TOPIC, topicById, TOPICS } from '../data/topics.js'
+import { weekStatus } from '../lib/family.js'
+import { canPlay, gameWords, rewardsLeft } from '../lib/games.js'
+import { langOf, useT } from '../lib/i18n.js'
+import { buildExam, CASTLE_STARS, chestProgress, islandState, passMark, TOWER_STAGE } from '../lib/islands.js'
+import { popElement } from '../lib/juice.js'
+import { MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
+import { canPlayMemory } from '../lib/memory.js'
+import { liveStreak, rankInfo, todayKey, todayXp, totalXp } from '../lib/progress.js'
+import { play } from '../lib/sound.js'
+import { caps } from '../lib/speech.js'
+import { activeWords, buildSession, dueCount, levelName, nextDueAt, nextLevel, starredWords, trickyWords } from '../lib/srs.js'
+import { buildOn, coinsOf, giftOf, growth, hasFlag, isBuilt, layout, nextPrice, openRegions, REGIONS, XP_PER_COIN } from '../lib/village.js'
+import { BUILDINGS, LAND_NAMES } from './buildings.js'
+import FlatIsland from './FlatIsland.jsx'
+import IslandWorld from './IslandWorld.jsx'
+import './island.css'
+
+const SAY_MS = 3200
+const GAMES = { dive: TreasureDive, falling: FallingWords, memory: MemoryGame }
+const SCENES = { story: StoryTower, roleplay: RolePlay }
+const DIP = 1350 // the flight to the pier, before the camera goes under water
+const SPLASH = 260 // the splash covers the screen after this
+const SYNC_LABEL = { saved: 'Saved', saving: 'Saving…', offline: 'Offline · will sync', gone: 'Not saved · sign in again' }
+
+function canDraw() {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2')
+  } catch {
+    return false
+  }
+}
+
+// When the 3D world fails (no graphics, or the models did not arrive), the plain island takes over.
+class Guard extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    this.props.onFail()
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+const Coins = ({ n }) => {
+  const t = useT()
+  return (
+    <span className="coins">
+      <span className="coin" aria-hidden="true" />
+      <span className="tabular">{n}</span>
+      <span>{t('coins')}</span>
+    </span>
+  )
+}
+
+function Card({ title, onClose, children, className = '' }) {
+  const t = useT()
+  return (
+    <section className={`island-card in-world ${className}`} aria-live="polite">
+      {onClose && (
+        <button type="button" className="island-close" aria-label={t('Close')} onClick={onClose}>
+          ✕
+        </button>
+      )}
+      <h2>{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+const Bar = ({ value }) => (
+  <span className="island-bar" aria-hidden="true">
+    <span style={{ width: `${Math.min(1, Math.max(0, value)) * 100}%` }} />
+  </span>
+)
+
+function formatWait(ms, t) {
+  const min = Math.ceil(ms / 60000)
+  if (min < 60) return t('{n} min', { n: min })
+  const h = Math.round(min / 60)
+  if (h < 24) return t('{n} h', { n: h })
+  return t('{n} days', { n: Math.round(h / 24) })
+}
+
+export default function Island({ profile, update, actions, paused, wish, onWishDone, sound, music, sync, family, familyWon, onFamilySeen, onMark, onFinishGame, onOpen, onPlaying, onLevelUp, onLang, onSwitch }) {
+  const t = useT()
+  const openScreen = (name, filter) => {
+    setActive(null)
+    onOpen(name, filter)
+  }
+  const [flat, setFlat] = useState(() => !canDraw())
+  const [site, setSite] = useState({}) // building sites: plot id -> 1, 2 or 3
+  const [active, setActive] = useState(() => (Object.keys(layout({ village: profile.village })).length ? null : 'welcome'))
+  const [choice, setChoice] = useState(null) // the topic picked for an empty plot
+  const [why, setWhy] = useState(null) // the topic whose exam is still closed
+  const [look, setLook] = useState(null) // the land the camera flies to
+  const [news, setNews] = useState(null) // what the last game brought: coins, grown buildings
+  const [run, setRun] = useState(null)
+  const [moment, setMoment] = useState({ mood: 'idle', say: null, at: -9999, n: 0 })
+  const [ready, setReady] = useState(false)
+  const [under, setUnder] = useState(false)
+  const [splash, setSplash] = useState(0)
+  const [slot, setSlot] = useState(null) // where the 3D world lets a game draw its cards or its word
+  const purse = useRef(null)
+  const scene = useRef({ depth: 0, at: 0, crate: null, caught: 0 })
+  const timers = useRef([])
+  const sayTimer = useRef(null)
+  const newsTimer = useRef(null)
+  useEffect(
+    () => () => {
+      timers.current.forEach(clearTimeout)
+      clearTimeout(sayTimer.current)
+      clearTimeout(newsTimer.current)
+    },
+    [],
+  )
+  useEffect(() => onPlaying(run && { screen: run.game ?? (SCENES[run.kind] ? run.kind : 'session'), mode: run.kind }), [run])
+  useEffect(() => {
+    if (familyWon && !run) setActive('family')
+  }, [familyWon, !run])
+
+  const later = (ms, fn) => timers.current.push(setTimeout(fn, ms))
+  const tell = (what) => {
+    setNews(what)
+    clearTimeout(newsTimer.current)
+    newsTimer.current = setTimeout(() => setNews(null), 8000)
+  }
+  const react = (mood, say = null) => {
+    setMoment((m) => ({ mood, say, at: performance.now(), n: m.n + 1 }))
+    clearTimeout(sayTimer.current)
+    if (say) sayTimer.current = setTimeout(() => setMoment((m) => ({ ...m, say: null })), SAY_MS)
+  }
+  const world = flat ? undefined : { react, scene, slot }
+  const close = () => setActive(null)
+
+  // ---- What stands on the island ----
+  const stage = mascotStage(strongCount(profile))
+  const coins = coinsOf(profile)
+  const price = nextPrice(profile)
+  const places = layout(profile)
+  // A new land shows itself when the building that opens it is finished.
+  const opened = openRegions(profile)
+  const shownLands = useRef(opened)
+  if (!Object.values(site).some(Boolean)) shownLands.current = opened
+  const open = shownLands.current
+  const now = REGIONS.filter((r) => open.includes(r.id)).flatMap((r) =>
+    r.plots.map((id) => {
+      const topic = places[id]
+      return topic ? { id, topic, ...BUILDINGS[topic], name: t(BUILDINGS[topic].name), step: site[id] ?? 4, ...growth(profile, topic) } : { id, step: 0, name: t('Empty plot') }
+    }),
+  )
+  const seenLands = useRef(open.length)
+  useEffect(() => {
+    if (open.length > seenLands.current) {
+      const id = open.at(-1)
+      later(500, () => setLook({ id }))
+      tell({ coins: 0, grown: [], won: [], land: id })
+    }
+    seenLands.current = open.length
+  }, [open.length])
+  // Nothing on the island changes behind an open lesson: buildings grow when the explorer comes back.
+  const before = useRef(null)
+  if (!run || !before.current) before.current = now
+  const plots = run ? before.current : now
+  const flags = now.filter((p) => p.topic && hasFlag(profile, p.topic)).map((p) => p.id)
+  const built = now.filter((p) => p.step === 4)
+  const plot = plots.find((p) => p.id === active)
+  const topicsLeft = TOPICS.filter((x) => !isBuilt(profile, x.id)).map((x) => x.id)
+
+  // Back on the island: tell what was earned.
+  const start = useRef(null)
+  useEffect(() => {
+    if (run) {
+      start.current ??= { coins, levels: Object.fromEntries(now.map((p) => [p.id, p.level])), flags }
+      setNews(null)
+      return
+    }
+    if (!start.current) return
+    const was = start.current
+    start.current = null
+    const grown = built.filter((p) => p.level > was.levels[p.id]).map((p) => p.name)
+    const won = now.filter((p) => flags.includes(p.id) && !was.flags.includes(p.id)).map((p) => p.name)
+    if (coins <= was.coins && !grown.length && !won.length) return
+    tell({ coins: coins - was.coins, grown, won })
+    later(900, () => {
+      play(grown.length ? 'fanfare' : 'coin')
+      popElement(purse.current)
+    })
+    if (grown.length || won.length) react('cheer')
+  }, [run])
+
+  const build = (id, topic) => {
+    if (!topic || site[id] || price > coins) return
+    const step = (n) => setSite((s) => ({ ...s, [id]: n }))
+    update((p) => buildOn(p, topic, id))
+    setChoice(null)
+    popElement(purse.current)
+    play('coin')
+    step(1)
+    later(900, () => step(2))
+    later(1800, () => step(3))
+    later(2700, () => {
+      step(undefined)
+      play('fanfare')
+      react('cheer')
+    })
+  }
+
+  // ---- Playing ----
+  const words = gameWords(profile)
+  const canGame = { dive: canPlay(words), falling: canPlay(words), memory: canPlayMemory(words) }
+  const openGame = (game) => {
+    if (run) return
+    if (!canGame[game]) return setActive('few-words')
+    Object.assign(scene.current, { depth: 0, level: 0, at: 0, crate: null, caught: 0 })
+    setActive(null)
+    setRun({ game })
+    if (game !== 'dive' || flat) return
+    later(DIP, () => setSplash((n) => n + 1))
+    later(DIP + SPLASH, () => setUnder(true))
+  }
+  const closeGame = () => {
+    setMoment((m) => ({ ...m, say: null }))
+    if (!under) return setRun(null)
+    setSplash((n) => n + 1)
+    later(SPLASH, () => {
+      setUnder(false)
+      setRun(null)
+    })
+  }
+  // A session at a place: 'island' at the building of a topic, 'exam' at the castle, all others at home.
+  const startSession = (kind, where, topicId) => {
+    const steps = kind === 'exam' ? buildExam(profile, topicId, caps) : buildSession(profile, { mode: kind, topicId, caps })
+    setRun({ kind, plot: where, topicId, steps })
+    setActive(null)
+  }
+  useEffect(() => {
+    if (!wish) return
+    startSession(wish.kind, 'home')
+    onWishDone()
+  }, [wish])
+  const openScene = (kind) => {
+    setRun({ kind, plot: plot.id, topicId: plot.topic })
+    setActive(null)
+  }
+  const leave = () => {
+    setMoment((m) => ({ ...m, say: null }))
+    setRun(null)
+  }
+
+  const Game = GAMES[run?.game]
+  const Scene = SCENES[run?.kind]
+  const pick = (id) => {
+    if (run) return
+    play('tap')
+    setChoice(null)
+    setWhy(null)
+    setActive(id)
+  }
+  const map = {
+    plots,
+    open,
+    onMist: (id) => pick(`mist-${id}`),
+    active,
+    onGame: openGame,
+    onPlot: pick,
+    onPip: () => {
+      play('chirp')
+      react('cheer')
+      if (!run) setActive('pip')
+    },
+  }
+
+  return (
+    <div className={`island-trial ${run ? 'is-lesson' : ''} ${run?.game ? `is-game is-${run.game}` : ''} ${run?.kind === 'roleplay' ? 'is-roleplay' : ''} ${flat ? 'is-flat' : ''}`}>
+      {flat ? (
+        !run && <FlatIsland {...map} flags={flags} stage={stage.id} />
+      ) : (
+        <Guard
+          onFail={() => {
+            setFlat(true)
+            setRun(null)
+            setUnder(false)
+          }}
+        >
+          <IslandWorld
+            {...map}
+            look={look}
+            visit={run?.plot ?? null}
+            flags={flags}
+            game={run?.game ?? null}
+            under={under}
+            scene={scene}
+            stage={stage.id}
+            moment={moment}
+            paused={paused}
+            onSlot={setSlot}
+            ready={ready}
+            onReady={() => setReady(true)}
+          />
+        </Guard>
+      )}
+      {!ready && !flat && <p className="island-loading">{t('Getting the island ready…')}</p>}
+      {splash > 0 && <div key={splash} className="island-splash" aria-hidden="true" />}
+      {run ? (
+        <div className={flat ? 'flat-stage' : 'in-world'}>
+          {Game ? (
+            <Game profile={profile} soundOn={sound.on} world={world} onFinish={(result) => onFinishGame(run.game, result)} onExit={closeGame} />
+          ) : Scene ? (
+            <Scene profile={profile} topicId={run.topicId} actions={actions} world={world} onDone={() => onMark(run.topicId, { [run.kind === 'story' ? 'storyAt' : 'roleplayAt']: Date.now() })} onExit={leave} />
+          ) : (
+            <Session
+              profile={profile}
+              steps={run.steps}
+              mode={run.kind}
+              topicId={run.topicId}
+              actions={actions}
+              world={world && { react }}
+              onExamDone={(passed) => onMark(run.topicId, passed ? { examPassedAt: Date.now() } : { examFailedOn: todayKey() })}
+              onExit={leave}
+            />
+          )}
+        </div>
+      ) : (
+        <>
+          <header className="island-top">
+            <button type="button" className="island-who" onClick={() => pick('me')} aria-label={t('{name}: your explorer', { name: profile.name })}>
+              <Avatar avatar={profile.avatar} color={profile.color} size={36} />
+              <span>{profile.name}</span>
+              {['offline', 'gone'].includes(sync) && <span aria-hidden="true">⚠️</span>}
+            </button>
+            <button type="button" className="island-purse" ref={purse} onClick={() => pick('purse')}>
+              <Coins n={coins} />
+            </button>
+          </header>
+          {news && (
+            <p className="island-news" role="status">
+              {news.coins > 0 && (
+                <span>
+                  <Coins n={`+${news.coins}`} />
+                </span>
+              )}
+              {news.land && <span>🌤️ {t('The mist is gone: {land}', { land: t(LAND_NAMES[news.land]) })}</span>}
+              {news.won.map((name) => (
+                <span key={name}>🚩 {t('Your flag flies here: {name}', { name })}</span>
+              ))}
+              {news.grown.map((name) => (
+                <span key={name}>⭐ {t('It has grown: {name}', { name })}</span>
+              ))}
+            </p>
+          )}
+          {!active && <Dock profile={profile} family={family} open={flat ? [] : open} onLand={(id) => setLook({ id })} onCard={pick} onOpen={onOpen} />}
+          {cards()}
+        </>
+      )}
+    </div>
+  )
+
+  function cards() {
+    if (active === 'welcome')
+      return (
+        <Card title={`🏝️ ${t('Welcome to your island!')}`}>
+          {giftOf(profile.village) > 0 ? (
+            <>
+              <p>
+                {t('A present for all your work so far:')} <Coins n={giftOf(profile.village)} />
+              </p>
+              {flags.length > 0 && <p>{t('The topics you conquered already have their building, with your flag.')}</p>}
+              <p>{t('The first building you put up is free. Tap one of the yellow signs.')}</p>
+            </>
+          ) : (
+            <p>{t('You will build a life here. The first building is a present: tap one of the yellow signs and put it up.')}</p>
+          )}
+          <button type="button" className="btn btn-primary btn-block" onClick={close}>
+            {t('Start')}
+          </button>
+        </Card>
+      )
+    if (active === 'purse')
+      return (
+        <Card title={<Coins n={coins} />} onClose={close}>
+          <p>{t('Every {n} XP is worth a coin. Lessons, reviews, stories, role-plays, exams and the first 3 mini games of the day bring some.', { n: XP_PER_COIN })}</p>
+          {topicsLeft.length > 0 && (
+            <p>
+              {t('The next building costs:')} <Coins n={price} />
+            </p>
+          )}
+        </Card>
+      )
+    if (active === 'me') return <Me profile={profile} sound={sound} music={music} sync={sync} onClose={close} onLang={onLang} onSwitch={onSwitch} onSettings={() => openScreen('settings')} />
+    if (active === 'quests') return <Quests profile={profile} onClose={close} onSession={(kind) => startSession(kind, 'home')} onWords={() => openScreen('words', 'starred')} />
+    if (active === 'family')
+      return (
+        <Card title="" onClose={close} className="is-family">
+          <FamilyQuest cards={family} won={familyWon} onWonSeen={onFamilySeen} />
+        </Card>
+      )
+    if (active === 'pip')
+      return (
+        <Card title={`🦜 ${MASCOT_NAME} · ${stageLabel(t, stage.id)}`} onClose={close}>
+          <PipProgress stage={stage} compact />
+        </Card>
+      )
+    if (active === 'few-words')
+      return (
+        <Card title={t('Not enough words yet')} onClose={close}>
+          <p>{t('Discover a few words in a lesson first. Then you can play with them here.')}</p>
+        </Card>
+      )
+    if (active === 'home') {
+      const own = activeWords(profile, CUSTOM_TOPIC.id).length
+      return (
+        <Card title={`🏠 ${t('Your home')}`} onClose={close}>
+          <p>{own ? t.plural(own, 'Your own words live here: {n} word.', 'Your own words live here: {n} words.') : t('Your own words live here. Add words you heard today and practice them.')}</p>
+          {own > 0 && (
+            <button type="button" className="btn btn-primary btn-block" onClick={() => startSession('island', 'home', CUSTOM_TOPIC.id)}>
+              {t('Practice my words')}
+            </button>
+          )}
+          <button type="button" className={`btn btn-block ${own ? '' : 'btn-primary'}`} onClick={() => openScreen('words')}>
+            {t('Add or see words')}
+          </button>
+        </Card>
+      )
+    }
+    if (active === 'castle') return <Castle profile={profile} built={built} why={why} onWhy={setWhy} onClose={close} onExam={(topic) => startSession('exam', 'castle', topic)} onLevelUp={onLevelUp} />
+    if (active?.startsWith('mist-')) {
+      const region = REGIONS.find((r) => r.id === active.slice(5))
+      return (
+        <Card title={`☁️ ${t(LAND_NAMES[region.id])}`} onClose={close}>
+          <p>{t.plural(region.opens - Object.keys(places).length, 'Still hidden in the mist. {n} more building and new plots open here.', 'Still hidden in the mist. {n} more buildings and new plots open here.')}</p>
+        </Card>
+      )
+    }
+    if (!plot) return null
+    if (plot.step === 4)
+      return <BuildingCard profile={profile} plot={plot} onClose={close} onLesson={() => startSession('island', plot.id, plot.topic)} onScene={openScene} onCastle={() => pick('castle')} />
+    return (
+      <Card title={`${plot.icon ?? '🔨'} ${plot.name}`} onClose={close}>
+        {plot.step > 0 ? (
+          <button type="button" className="btn btn-primary btn-block" disabled>
+            {t('Building…')}
+          </button>
+        ) : (
+          <>
+            <p>{t('What shall we build here?')}</p>
+            <div className="island-choice">
+              {[
+                [t('Your topics'), topicsLeft.filter((id) => profile.topics.includes(id))],
+                [t('Other topics'), topicsLeft.filter((id) => !profile.topics.includes(id))],
+              ].map(
+                ([title, ids]) =>
+                  ids.length > 0 && (
+                    <div key={title} role="group" aria-label={title}>
+                      <h3>{title}</h3>
+                      {ids.map((id) => (
+                        <button key={id} type="button" className="plot-sign" aria-pressed={choice === id} onClick={() => setChoice(id)}>
+                          <span aria-hidden="true">{BUILDINGS[id].icon}</span> {t(BUILDINGS[id].name)}
+                        </button>
+                      ))}
+                    </div>
+                  ),
+              )}
+            </div>
+            {choice && <p>{t('Its words: {topic}', { topic: t(topicById(choice).name) })}</p>}
+            <button type="button" className="btn btn-primary btn-block" disabled={price > coins || !choice} onClick={() => build(plot.id, choice)}>
+              {price ? (
+                <>
+                  {t('Build:')} <Coins n={price} />
+                </>
+              ) : (
+                `🎁 ${t('Build: the first one is free')}`
+              )}
+            </button>
+            {price > coins && (
+              <p className="island-need">
+                {t('Still missing:')} <Coins n={price - coins} />. {t('Take a lesson or play a mini game to earn them.')}
+              </p>
+            )}
+          </>
+        )}
+      </Card>
+    )
+  }
+}
+
+// The buttons at the bottom: the lands to fly to, and everything that is not a place on the island.
+function Dock({ profile, family, open, onLand, onCard, onOpen }) {
+  const t = useT()
+  const due = dueCount(profile)
+  const week = weekStatus(family)
+  const items = [
+    ['📋', t('Quests'), due || null, () => onCard('quests')],
+    ['📒', t('My words'), null, () => onOpen('words')],
+    ['🖼️', t('Card album'), null, () => onOpen('album')],
+    ['🎙️', t('Speaking'), null, () => onOpen('speak')],
+    ['🏴‍☠️', t('Family quest'), week.goal ? `${Math.min(100, Math.floor((week.total / week.goal) * 100))}%` : null, () => onCard('family')],
+  ]
+  return (
+    <div className="island-dock">
+      {open.length > 1 && (
+        <nav className="island-lands" aria-label={t('Lands')}>
+          {open.map((id) => (
+            <button key={id} type="button" className="plot-sign" onClick={() => onLand(id)}>
+              {t(LAND_NAMES[id])}
+            </button>
+          ))}
+        </nav>
+      )}
+      <nav className="island-menu" aria-label={t('Menu')}>
+        {items.map(([icon, name, badge, go]) => (
+          <button key={name} type="button" onClick={go}>
+            <span aria-hidden="true">{icon}</span>
+            <small>{name}</small>
+            {badge && <b className="tabular">{badge}</b>}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+function Me({ profile, sound, music, sync, onClose, onLang, onSwitch, onSettings }) {
+  const t = useT()
+  const rank = rankInfo(totalXp(profile))
+  const today = todayXp(profile)
+  return (
+    <Card title={profile.name} onClose={onClose}>
+      <div className="island-growth">
+        <span>
+          {t(levelName(profile.level))} · {t('Rank {n}', { n: rank.rank })} · {t('{into} / {need} XP to the next rank', { into: rank.into, need: rank.need })}
+        </span>
+        <Bar value={rank.into / rank.need} />
+        <span>
+          {t('Daily goal')}: {Math.min(today, profile.dailyGoal)}/{profile.dailyGoal} XP · 🔥 {t('Days in a row')}: {liveStreak(profile)}
+        </span>
+        <Bar value={today / profile.dailyGoal} />
+        <span className={`sync sync-${sync}`}>{t(SYNC_LABEL[sync])}</span>
+      </div>
+      <div className="island-toggles">
+        <button type="button" className="icon-btn" onClick={sound.toggle} aria-label={sound.on ? t('Mute sounds') : t('Turn sounds on')}>
+          {sound.on ? '🔊' : '🔈'}
+        </button>
+        <button type="button" className={`icon-btn music-btn ${music.on ? '' : 'is-off'}`} onClick={music.toggle} aria-label={music.on ? t('Turn music off') : t('Turn music on')} aria-pressed={music.on}>
+          🎵
+        </button>
+        <LangSwitch value={langOf(profile, t.lang)} onChange={onLang} />
+      </div>
+      <div className="pip-stages">
+        <button type="button" className="plot-sign" onClick={onSettings}>
+          <span aria-hidden="true">⚙️</span> {t('Settings')}
+        </button>
+        <button type="button" className="plot-sign" onClick={onSwitch}>
+          <span aria-hidden="true">🚪</span> {t('Sign out')}
+        </button>
+      </div>
+    </Card>
+  )
+}
+
+// Everything that is not tied to a topic: the daily review, tricky and starred words.
+function Quests({ profile, onClose, onSession, onWords }) {
+  const t = useT()
+  const due = dueCount(profile)
+  const tricky = trickyWords(profile)
+  const starred = starredWords(profile)
+  const nextDue = nextDueAt(profile)
+  const games = rewardsLeft(profile)
+  const row = (icon, title, text, n, label, kind) => (
+    <li>
+      <span aria-hidden="true">{icon}</span>
+      <div>
+        <strong>{title}</strong>
+        <span className="muted">{text}</span>
+      </div>
+      {n > 0 && (
+        <button type="button" className="btn btn-primary btn-small" onClick={() => onSession(kind)}>
+          {label}
+        </button>
+      )}
+    </li>
+  )
+  return (
+    <Card title={t("Today's quests")} onClose={onClose}>
+      <ul className="island-quests">
+        {row(
+          '🧭',
+          t('Daily review'),
+          due
+            ? t.plural(due, '{n} word is ready to review.', '{n} words are ready to review.')
+            : nextDue
+              ? t('All caught up. Next review in {wait}.', { wait: formatWait(nextDue - Date.now(), t) })
+              : t('Put up a building and collect your first words there.'),
+          due,
+          t.plural(due, 'Review {n} word', 'Review {n} words'),
+          'review',
+        )}
+        {row(
+          '🐙',
+          t('Tricky words'),
+          tricky.length ? t('Words you missed come back here until you beat them.') : t('Miss a word and it joins the boss fight. None yet!'),
+          tricky.length,
+          t.plural(tricky.length, 'Fight {n} tricky word', 'Fight {n} tricky words'),
+          'tricky',
+        )}
+        {row(
+          '⭐',
+          t('Starred words'),
+          starred.length ? t('Your chosen words. They also come back in every daily review.') : t('Tap ☆ next to any word to keep practicing it, even when you know it.'),
+          starred.length,
+          t('Practice {n} starred', { n: starred.length }),
+          'starred',
+        )}
+      </ul>
+      {starred.length > 0 && (
+        <button type="button" className="link-btn" onClick={onWords}>
+          {t('See all')} ⭐
+        </button>
+      )}
+      <p className="muted">{games ? t.plural(games, '{n} more mini game gives XP today.', '{n} more mini games give XP today.') : t("Today's XP games are done. Now play for your record!")}</p>
+    </Card>
+  )
+}
+
+// A finished building: its lesson, story and role-play, and what to do next.
+function BuildingCard({ profile, plot, onClose, onLesson, onScene, onCastle }) {
+  const t = useT()
+  const [note, setNote] = useState(null)
+  const s = islandState(profile, plot.topic, 0)
+  const items = activeWords(profile, plot.topic)
+  const left = s.current < 0 ? 0 : s.stages[s.current].words.length - s.stages[s.current].done
+  const canTalk = s.castleOpen || s.conquered
+  const storyNote = t('The story opens when the first {n} stages have a star.', { n: TOWER_STAGE })
+  const talkNote = castleNote(t, s)
+  // The one thing worth doing next has the big button.
+  const next =
+    s.towerOpen && !s.storyDone
+      ? { text: t('A story is waiting for you.'), label: t('Listen to the story'), go: () => onScene('story') }
+      : s.castleOpen && !s.roleplayDone && !s.conquered
+        ? { text: t('Time to talk to the people here.'), label: t('Start the role-play'), go: () => onScene('roleplay') }
+        : s.castleOpen && !s.conquered && !s.examBlocked
+          ? { text: t('One last challenge waits at the castle.'), label: t('Go to the castle'), go: onCastle }
+          : {
+              text: s.current >= 0 ? t.plural(left, 'Stage {n}: answer 1 more word right to earn its star.', 'Stage {n}: answer {left} more words right to earn its star.', { n: s.current + 1, left }) : s.due || s.fresh ? t('{due} to review and {fresh} new today.', { due: s.due, fresh: s.fresh }) : t('Your words are resting until their next review. Sleep helps them settle in.'),
+              label: s.due || s.fresh ? t('Start the lesson') : t('Extra practice'),
+              go: onLesson,
+            }
+  const side = (icon, name, open, locked, go) => (
+    <button type="button" className={`plot-sign ${open ? '' : 'is-locked'}`} onClick={open ? go : () => setNote(locked)}>
+      <span aria-hidden="true">{open ? icon : '🔒'}</span> {name}
+    </button>
+  )
+  return (
+    <Card
+      onClose={onClose}
+      title={
+        <>
+          {plot.icon} {plot.name} <span className="island-level">{t('Level {n}', { n: plot.level })}</span>
+        </>
+      }
+    >
+      <div className="island-growth">
+        <Bar value={plot.next ? plot.known / plot.next : 1} />
+        <span>{plot.next ? t.plural(plot.next - plot.known, 'Learn {n} more word and it grows', 'Learn {n} more words and it grows') : t('It is as big as it gets!')}</span>
+      </div>
+      <StagePath stages={s.stages} current={s.current} onPlay={onLesson} />
+      <p>{next.text}</p>
+      <button type="button" className="btn btn-primary btn-block" onClick={next.go}>
+        {next.label}
+      </button>
+      <div className="pip-stages">
+        {next.go !== onLesson && side('✏️', t('Lesson'), true, null, onLesson)}
+        {side('📖', t('Story'), s.towerOpen, storyNote, () => onScene('story'))}
+        {side('🎭', t('Role-play'), canTalk, talkNote, () => onScene('roleplay'))}
+      </div>
+      {note && (
+        <p className="island-need" role="status">
+          🔒 {note}
+        </p>
+      )}
+      <details className="island-words">
+        <summary>{t('Words and phrases')}</summary>
+        <ul className="word-chips">
+          {items.map((w) => {
+            const met = !!profile.cards[w.id]
+            return (
+              <li key={w.id} className="word-chip" title={met ? w.tr : t('Not discovered yet')}>
+                {met ? w.en : '???'}
+              </li>
+            )
+          })}
+        </ul>
+      </details>
+    </Card>
+  )
+}
+
+const castleNote = (t, s) => {
+  const two = s.stages.filter((x) => x.stars >= CASTLE_STARS).length
+  if (!s.castleOpen) return two < s.stages.length ? t('Opens when every stage has two stars ({n}/{total}).', { n: two, total: s.stages.length }) : t('Listen to the story first.')
+  return s.roleplayDone ? t('The castle held today. Practice your tricky words and try again tomorrow.') : t('Do the role-play first.')
+}
+
+function Castle({ profile, built, why, onWhy, onClose, onExam, onLevelUp }) {
+  const t = useT()
+  const chest = chestProgress(profile)
+  const upcoming = nextLevel(profile.level)
+  const list = built.map((p) => ({ ...p, s: islandState(profile, p.topic, 0) }))
+  const canTry = (s) => s.conquered || (s.castleOpen && s.roleplayDone && !s.examBlocked)
+  const closed = list.find((p) => p.topic === why)
+  return (
+    <Card title={`🏰 ${t('Castle')}`} onClose={onClose}>
+      <p>{built.length ? t('Every building has its exam here. Pass with {pct}% and your flag flies on it.', { pct: Math.round(passMark(profile.level) * 100) }) : t('The exams are here. Put up a building first.')}</p>
+      <div className="pip-stages island-exams">
+        {list.map((p) => (
+          <button key={p.id} type="button" className={`plot-sign ${canTry(p.s) ? '' : 'is-locked'}`} onClick={() => (canTry(p.s) ? onExam(p.topic) : onWhy(p.topic))}>
+            <span aria-hidden="true">{p.s.conquered ? '🚩' : canTry(p.s) ? p.icon : '🔒'}</span> {p.name}
+          </button>
+        ))}
+      </div>
+      {closed && (
+        <p className="island-need" role="status">
+          🔒 {closed.name}: {castleNote(t, closed.s)}
+        </p>
+      )}
+      <div className="island-growth island-chest">
+        <span>
+          {chest.ready ? '💎' : '🗝️'} {t('Treasure chest')}: {t('{n} of your {total} topics conquered at {level} level', { n: chest.conquered, total: chest.total, level: t(levelName(profile.level)) })}
+        </span>
+        <Bar value={chest.total ? chest.conquered / chest.total : 0} />
+        {chest.ready && (
+          <>
+            <span>{upcoming ? t('Treasure found! You are ready for {next}. Your progress so far stays with you.', { next: t(upcoming.name) }) : t('You conquered every level!')}</span>
+            {upcoming && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  play('fanfare')
+                  onLevelUp(upcoming.id)
+                  onClose()
+                }}
+              >
+                {t('Go to {level}', { level: t(upcoming.name) })}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </Card>
+  )
+}

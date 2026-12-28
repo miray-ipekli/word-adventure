@@ -151,7 +151,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
           <h2 className="title-lg">{t('Nothing to do here right now')}</h2>
           <p className="muted">{t('Your words are resting. Come back when reviews are due, or practice speaking in the meantime.')}</p>
           <button type="button" className="btn btn-primary" onClick={onExit}>
-            {t('Back to the map')}
+            {t('Back to the island')}
           </button>
         </div>
       </div>
@@ -194,9 +194,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
           {exam && (
             <p className={passed ? 'success-note' : 'muted'}>
               {passed
-                ? world
-                  ? t('Your flag flies on the island now. You can always come back here.')
-                  : t('Your flag is on the island and the next island is open. You can always come back here.')
+                ? t('Your flag flies on the island now. You can always come back here.')
                 : t(
                     'You need {pct}% to win. The words you missed are now tricky words. Practice them and try the castle again tomorrow.',
                     { pct: Math.round(passMark(profile.level) * 100) },
@@ -221,7 +219,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
             <div className="stage-result">
               {won > 0 && <p className="stage-won">{t.plural(won, 'You won a star!', 'You won {n} stars!')}</p>}
               <StagePath stages={stages} current={current} before={startStars} />
-              {opened && <p className="success-note">{t('Every stage has a star. You can sail to the next island!')}</p>}
+              {opened && <p className="success-note">{t('Every stage has a star now!')}</p>}
               {current >= 0 && (
                 <p className="muted">
                   {t.plural(left, 'Stage {n}: answer 1 more word right to earn its star.', 'Stage {n}: answer {left} more words right to earn its star.', { n: current + 1, left })}
@@ -245,7 +243,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
             </div>
           )}
           <button type="button" className="btn btn-primary" onClick={onExit} autoFocus>
-            {exam || mode === 'island' ? t('Back to the island') : t('Back to the map')}
+            {t('Back to the island')}
           </button>
         </div>
       </div>

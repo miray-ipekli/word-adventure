@@ -45,19 +45,19 @@ export default function MyWords({ profile, actions, initialFilter = 'all', onAdd
     if (!en || !tr) return
     const exists = words.some((w) => w.en.toLowerCase() === en.toLowerCase())
     if (exists) {
-      setAdded(t('“{word}” is already on your map.', { word: en }))
+      setAdded(t('“{word}” is already on your island.', { word: en }))
       return
     }
     onAdd({ id: `custom.${Date.now().toString(36)}`, en, tr, ex: form.ex.trim() })
     play('discover')
-    setAdded(t('“{word}” was added to My Island. It will show up in your next adventure there.', { word: en }))
+    setAdded(t('“{word}” now lives in your home on the island. You can practice it there.', { word: en }))
     setForm({ en: '', tr: '', ex: '' })
   }
 
   return (
     <div className="screen page-screen">
       <header className="page-top">
-        <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Back to the map')}>
+        <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Back to the island')}>
           ←
         </button>
         <h1 className="title-lg">{t('My words')}</h1>
@@ -66,7 +66,7 @@ export default function MyWords({ profile, actions, initialFilter = 'all', onAdd
       <div className="page-grid">
         <section className="panel sticker">
           <h2 className="title-md">{t('Add a word you heard')}</h2>
-          <p className="muted">{t('From a series, a meeting or a song. It goes to My Island and follows the same review steps.')}</p>
+          <p className="muted">{t('From a series, a meeting or a song. It goes to your home on the island and follows the same review steps.')}</p>
           <form className="add-form" onSubmit={submit}>
             <label className="field">
               <span className="field-label">{t('English')}</span>
@@ -87,7 +87,7 @@ export default function MyWords({ profile, actions, initialFilter = 'all', onAdd
               />
             </label>
             <button type="submit" className="btn btn-primary" disabled={!form.en.trim() || !form.tr.trim()}>
-              {t('Add to My Island')}
+              {t('Add to my home')}
             </button>
             {added && (
               <p className="success-note" role="status">
@@ -128,7 +128,7 @@ export default function MyWords({ profile, actions, initialFilter = 'all', onAdd
                   </span>
                   <span className="word-row-text">
                     <strong>{hidden && w.topic !== CUSTOM_TOPIC.id ? '???' : w.en}</strong>
-                    <span className="muted">{hidden && w.topic !== CUSTOM_TOPIC.id ? t('Discover it on the island') : w.tr}</span>
+                    <span className="muted">{hidden && w.topic !== CUSTOM_TOPIC.id ? t('Discover it in a lesson') : w.tr}</span>
                   </span>
                   <span className={`pill pill-${s}`}>{t(STATUS_LABEL[s])}</span>
                   <span className="word-row-actions">

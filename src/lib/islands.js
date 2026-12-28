@@ -92,11 +92,6 @@ export function buildExam(profile, topicId, caps) {
   })
 }
 
-// Playing the stages of one island.
-export function islandSessionOptions(profile, topicId) {
-  return { mode: 'island', topicId }
-}
-
 export function chestProgress(profile) {
   const conquered = profile.topics.filter((t) => isConquered(profile, t)).length
   return { total: profile.topics.length, conquered, ready: conquered === profile.topics.length }

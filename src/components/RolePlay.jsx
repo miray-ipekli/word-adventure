@@ -213,7 +213,7 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit, wo
             </div>
             <h2 className="title-lg">{t('Scene complete!')}</h2>
             <p className="muted">
-              {t('{name}: the final exam is now open. You need {pct}% to conquer the island.', {
+              {t('{name}: the exam at the castle is open now. You need {pct}% to plant your flag.', {
                 name: t(topicById(topicId).name),
                 pct: profile.level === 'beginner' ? 70 : 85,
               })}

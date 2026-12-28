@@ -41,12 +41,22 @@ export function explorer(overrides = {}) {
     openIslands: { beginner: 1 },
     starred: {},
     createdAt: now,
+    // one building, so the island opens without the welcome
+    village: { at: now, from: 0, built: { animals: { at: now, price: 0, plot: 'p1' } } },
     ...overrides,
   }
 }
 
-// Opens the game already signed in as `data`.
-export async function signedIn(page, data = explorer()) {
+// Opens the game already signed in as `data`. Most tests use the plain island: the same game without
+// 3D, which every test computer draws at once. `world: true` opens the real 3D island.
+export async function signedIn(page, data = explorer(), { world = false } = {}) {
+  if (!world)
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+        return /webgl/.test(kind) ? null : get.call(this, kind, ...rest)
+      }
+    })
   await page.addInitScript((p) => {
     if (sessionStorage.getItem('e2e-seeded')) return
     sessionStorage.setItem('e2e-seeded', '1')
@@ -55,6 +65,17 @@ export async function signedIn(page, data = explorer()) {
     localStorage.setItem('word-adventure.cache.' + p.id, JSON.stringify({ key: 'e2e-key', data: p, pending: false, isNew: true }))
   }, data)
   await page.goto('/')
+}
+
+// A sign on the island (a building, the castle, a game).
+export const sign = (page, name) => page.locator('.plot-sign', { hasText: name }).first()
+export const menu = (page, name) => page.locator('.island-menu').getByRole('button', { name })
+export const card = (page) => page.locator('.island-card')
+
+// Starts a session from the quest card: 'Review 1 word', …
+export async function quest(page, name) {
+  await menu(page, 'Quests').click()
+  await card(page).getByRole('button', { name }).click()
 }
 
 export const shot = (page, name, testInfo) =>

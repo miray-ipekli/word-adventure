@@ -299,7 +299,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
                 {t('Play again')}
               </button>
               <button type="button" className="btn btn-ghost" onClick={onExit}>
-                {world ? t('Back to the island') : t('Back to the map')}
+                {world ? t('Back to the island') : t('Back to the island')}
               </button>
             </div>
           </div>

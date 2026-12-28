@@ -1,5 +1,5 @@
 import { ALL_ITEMS } from '../src/data/topics.js'
-import { expect, explorer, shot, signedIn, test } from './fixtures.js'
+import { expect, explorer, card, shot, sign, signedIn, test } from './fixtures.js'
 
 const words = ALL_ITEMS.filter((w) => w.level === 'beginner' && w.kind === 'word').slice(0, 20)
 const cards = Object.fromEntries(
@@ -20,8 +20,8 @@ async function answer(page, right) {
 test('a dive collects treasure, gives XP and a record, and leaves the boxes alone', async ({ page }, testInfo) => {
   await page.clock.install()
   await signedIn(page, explorer({ cards }))
-  await expect(page.locator('.quest-dive')).toContainText('3 more mini games give XP today.')
-  await page.locator('.quest-dive').getByRole('button').click()
+  await sign(page, 'Dive').click()
+  await expect(page.locator('.dive-card')).toContainText('3 more mini games give XP today.')
   await page.clock.runFor(500)
   await shot(page, 'dive-ready', testInfo)
   await page.getByRole('button', { name: 'Dive!' }).click()
@@ -47,14 +47,15 @@ test('a dive collects treasure, gives XP and a record, and leaves the boxes alon
   const after = await saved(page)
   expect(after.games.dive.best).toBe(1 + 1 + 2 + 2 + 2 + 3)
   expect(after.cards).toEqual(cards)
-  await page.getByRole('button', { name: 'Back to the map' }).click()
-  await expect(page.locator('.quest-dive')).toContainText('2 more mini games give XP today. Your record: 11')
+  await page.getByRole('button', { name: 'Back to the island' }).click()
+  await sign(page, 'Dive').click()
+  await expect(page.locator('.is-game')).toContainText('2 more mini games give XP today. Your record: 11')
 })
 
 test('running out of air on a wrong bubble ends the dive', async ({ page }) => {
   await page.clock.install()
   await signedIn(page, explorer({ cards }))
-  await page.locator('.quest-dive').getByRole('button').click()
+  await sign(page, 'Dive').click()
   await page.getByRole('button', { name: 'Dive!' }).click()
   await page.clock.runFor(58_000)
   await answer(page, false)
@@ -63,7 +64,9 @@ test('running out of air on a wrong bubble ends the dive', async ({ page }) => {
   expect((await saved(page)).xpLog).toEqual({})
 })
 
-test('the dive waits until a few words are discovered', async ({ page }) => {
+test('without enough words the sign says what is missing', async ({ page }) => {
   await signedIn(page, explorer())
-  await expect(page.locator('.quest-dive').getByRole('button')).toBeDisabled()
+  await sign(page, 'Dive').click()
+  await expect(card(page)).toContainText('Discover a few words in a lesson first.')
+  await expect(page.locator('.is-game .screen')).toHaveCount(0)
 })

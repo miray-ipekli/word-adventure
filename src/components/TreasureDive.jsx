@@ -266,7 +266,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
                 {t('Dive again')}
               </button>
               <button type="button" className="btn btn-ghost" onClick={onExit}>
-                {world ? t('Back to the island') : t('Back to the map')}
+                {world ? t('Back to the island') : t('Back to the island')}
               </button>
             </div>
           </div>

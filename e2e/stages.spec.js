@@ -1,5 +1,5 @@
 import { activeWords, stagesOf } from '../src/lib/srs.js'
-import { expect, explorer, shot, signedIn, test } from './fixtures.js'
+import { expect, explorer, card as cardOf, shot, sign, signedIn, test } from './fixtures.js'
 
 const later = Date.now() + 9e8
 const card = (box, due = later) => ({ box, best: box, due, lapses: 0, right: 1, wrong: 0, focus: false, at: 1 })
@@ -12,10 +12,9 @@ test('answering the last word of a stage wins its star', async ({ page }, testIn
   const last = stages[0].words[0]
   cards[last.id] = card(1, 1)
   await signedIn(page, { ...base, cards })
-  await expect(page.getByRole('button', { name: /^Food & Café, locked/ })).toBeVisible()
-  await page.getByRole('button', { name: /^Animals, \d+% explored/ }).click()
+  await sign(page, 'Farm').click()
   await expect(page.locator('.stage-stop')).toHaveCount(stages.length)
-  await expect(page.locator('.island-next')).toContainText('Stage 1: answer 1 more')
+  await expect(cardOf(page)).toContainText('Stage 1: answer 1 more')
   await page.waitForTimeout(500)
   await shot(page, 'stages', testInfo)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -29,10 +28,14 @@ test('answering the last word of a stage wins its star', async ({ page }, testIn
   await options.nth(right).click()
   await page.getByRole('button', { name: /Continue|Next|Finish/ }).click()
   await expect(page.locator('.stage-won')).toHaveText('You won a star!')
-  await expect(page.locator('.stage-result')).toContainText('sail to the next island')
+  await expect(page.locator('.stage-result')).toContainText('Every stage has a star now!')
   await page.waitForTimeout(1200)
   await shot(page, 'stage-won', testInfo)
   await page.getByRole('button', { name: 'Back to the island' }).click()
-  await page.getByRole('button', { name: 'Back to the map' }).click()
-  await expect(page.getByRole('button', { name: /^Food & Café, \d+% explored/ })).toBeVisible()
+  await expect(page.locator('.island-news')).toContainText('coins')
+  // The story of the building is open now, the role-play still needs two stars everywhere.
+  await sign(page, 'Farm').click()
+  await expect(cardOf(page).getByRole('button', { name: 'Listen to the story' })).toBeVisible()
+  await sign(cardOf(page), 'Role-play').click()
+  await expect(cardOf(page).getByRole('status')).toContainText('Opens when every stage has two stars')
 })

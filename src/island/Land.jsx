@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { isWinter } from '../winter/season.js'
 import { heightAt, MIDDLE, pathDistance, shore, SIZE } from './terrain.js'
 
 const smooth = (a, b, x) => {
@@ -12,7 +13,7 @@ const smooth = (a, b, x) => {
 function paintGround(px = 768) {
   const data = new Uint8Array(px * px * 4)
   const color = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]
-  const wet = color(0xe3c58c), sand = color(0xf8e2ae), cliff = color(0xd9a765), grass = color(0x8ed35c), light = color(0xa9e06c), dark = color(0x74bf50), dirt = color(0xf0d199), rim = color(0xcfb06f)
+  const wet = color(0xe3c58c), sand = color(0xf8e2ae), cliff = color(0xd9a765), [grass, light, dark] = (isWinter() ? [0xe6f1f7, 0xf7fbfe, 0xcfe3ef] : [0x8ed35c, 0xa9e06c, 0x74bf50]).map(color), dirt = color(0xf0d199), rim = color(0xcfb06f)
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
   for (let j = 0; j < px; j++)
     for (let i = 0; i < px; i++) {

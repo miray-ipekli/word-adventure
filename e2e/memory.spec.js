@@ -1,5 +1,5 @@
 import { ALL_ITEMS } from '../src/data/topics.js'
-import { expect, explorer, shot, signedIn, test } from './fixtures.js'
+import { expect, explorer, card as cardOf, shot, sign, signedIn, test } from './fixtures.js'
 
 const words = ALL_ITEMS.filter((w) => w.level === 'beginner' && w.kind === 'word' && ['animals', 'food'].includes(w.topic))
 const cards = Object.fromEntries(
@@ -46,7 +46,7 @@ async function solve(page, count) {
 
 test('three growing rounds give points, XP and a record, and leave the boxes alone', async ({ page }, testInfo) => {
   await signedIn(page, explorer({ cards }))
-  await page.locator('.map-shortcuts').getByRole('button', { name: 'Memory cards' }).click()
+  await sign(page, 'Cards').click()
   await shot(page, 'memory-ready', testInfo)
   await page.getByRole('button', { name: 'Start' }).click()
 
@@ -87,9 +87,9 @@ test('three growing rounds give points, XP and a record, and leave the boxes alo
   const after = await saved(page)
   expect(after.games.memory.best).toBe(180 + 5 * (7 + 12 + 16))
   expect(after.cards).toEqual(cards)
-  await page.getByRole('button', { name: 'Back to the map' }).click()
-  await expect(page.locator('.quest-memory')).toContainText('2 more mini games give XP today. Your record: 355')
-  await expect(page.locator('.quest-dive')).toContainText('2 more mini games give XP today.')
+  await page.getByRole('button', { name: 'Back to the island' }).click()
+  await sign(page, 'Cards').click()
+  await expect(page.locator('.is-game')).toContainText('2 more mini games give XP today. Your record: 355')
 })
 
 test('every picture is there as soon as its card is turned, also on a slow connection', async ({ page }) => {
@@ -99,7 +99,7 @@ test('every picture is there as soon as its card is turned, also on a slow conne
     await route.fulfill({ path: `public/words/${route.request().url().split('/').pop()}` })
   })
   await signedIn(page, explorer({ cards }))
-  await page.locator('.quest-memory').getByRole('button').click()
+  await sign(page, 'Cards').click()
   await page.getByRole('button', { name: 'Start' }).click()
   await expect(page.locator('.memory-card')).toHaveCount(8)
   const pictures = (await pairsOf(page)).map(([pic]) => pic)
@@ -111,7 +111,7 @@ test('every picture is there as soon as its card is turned, also on a slow conne
 test('without a connection the emoji takes the place of the picture', async ({ page }) => {
   await page.route('**/words/*.webp', (route) => route.abort())
   await signedIn(page, explorer({ cards }))
-  await page.locator('.quest-memory').getByRole('button').click()
+  await sign(page, 'Cards').click()
   await page.getByRole('button', { name: 'Start' }).click()
   await expect(page.locator('.memory-card')).toHaveCount(8)
   await expect(page.locator('.memory-face .word-emoji')).toHaveCount(4)
@@ -119,28 +119,28 @@ test('without a connection the emoji takes the place of the picture', async ({ p
 
 test('leaving keeps the finished round but not the open one', async ({ page }) => {
   await signedIn(page, explorer({ cards }))
-  await page.locator('.quest-memory').getByRole('button').click()
+  await sign(page, 'Cards').click()
   await page.getByRole('button', { name: 'Start' }).click()
   await solve(page, 4)
   await page.getByRole('button', { name: 'Next round: 6 pairs' }).click()
   await page.getByRole('button', { name: 'Leave the game' }).click()
-  await expect(page.locator('.quest-memory')).toContainText('Your record: 80')
+  await sign(page, 'Cards').click()
+  await expect(page.locator('.memory-screen')).toContainText('Your record: 80')
   expect(Object.values((await saved(page)).xpLog)).toHaveLength(1)
 })
 
-test('without enough words the button shows what is missing', async ({ page }) => {
+test('without enough words the sign says what is missing', async ({ page }) => {
   await signedIn(page, explorer())
-  await page.locator('.map-shortcuts').getByRole('button', { name: 'Memory cards' }).click()
-  await expect(page.locator('.quest-memory')).toBeInViewport({ ratio: 0.9 })
-  await expect(page.locator('.quest-memory').getByRole('button')).toBeDisabled()
-  await expect(page.locator('.memory-screen')).toHaveCount(0)
+  await sign(page, 'Cards').click()
+  await expect(cardOf(page)).toContainText('Discover a few words in a lesson first.')
+  await expect(page.locator('.is-game .screen')).toHaveCount(0)
 })
 
 test('the longest words fit on the cards', async ({ page }, testInfo) => {
   const long = [...ALL_ITEMS].filter((w) => w.kind === 'word').sort((a, b) => b.en.length - a.en.length).slice(0, 30)
   const met = Object.fromEntries(long.map((w) => [w.id, Object.values(cards)[0]]))
   await signedIn(page, explorer({ cards: met, level: 'advanced', openIslands: { advanced: 1 } }))
-  await page.locator('.quest-memory').getByRole('button').click()
+  await sign(page, 'Cards').click()
   await page.getByRole('button', { name: 'Start' }).click()
   await expect(page.locator('.memory-card')).toHaveCount(8)
   await page.evaluate(() => {

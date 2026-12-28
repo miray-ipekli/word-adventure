@@ -1,5 +1,5 @@
 import { ALL_ITEMS } from '../src/data/topics.js'
-import { expect, explorer, shot, signedIn, test } from './fixtures.js'
+import { expect, explorer, shot, sign, signedIn, test } from './fixtures.js'
 
 const cards = Object.fromEntries(
   ALL_ITEMS.filter((w) => w.topic === 'animals' && w.level === 'beginner').map((w) => [
@@ -11,8 +11,8 @@ const tip = (page) => page.locator('.gloss-tip')
 
 test('every word of a story shows its Turkish on hover or tap', async ({ page, isMobile }, testInfo) => {
   await signedIn(page, explorer({ cards }))
-  await page.getByRole('button', { name: /^Animals, \d+% explored/ }).click()
-  await page.getByRole('button', { name: 'Read the story' }).first().click()
+  await sign(page, 'Farm').click()
+  await page.getByRole('button', { name: 'Listen to the story' }).click()
   const words = page.locator('.story-lines .gloss')
   const n = await words.count()
   expect(n).toBeGreaterThan(20)
@@ -37,8 +37,8 @@ test('every word of a story shows its Turkish on hover or tap', async ({ page, i
 
 test('the example sentence of a new word shows meanings too', async ({ page, isMobile }, testInfo) => {
   await signedIn(page, explorer())
-  await page.getByRole('button', { name: /^Animals, \d+% explored/ }).click()
-  await page.getByRole('button', { name: 'Play now' }).click()
+  await sign(page, 'Farm').click()
+  await page.getByRole('button', { name: 'Start the lesson' }).click()
   const word = page.locator('.discover-ex .gloss').first()
   await (isMobile ? word.tap() : word.hover())
   await expect(tip(page)).toBeVisible()
