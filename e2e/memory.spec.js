@@ -95,7 +95,8 @@ test('three growing rounds give points, XP and a record, and leave the boxes alo
 test('every picture is there as soon as its card is turned, also on a slow connection', async ({ page }) => {
   await page.route('**/words/*.webp', async (route) => {
     await new Promise((r) => setTimeout(r, 1500))
-    await route.continue()
+    // From the disk: the dev server adds seconds of its own, more than the game waits for.
+    await route.fulfill({ path: `public/words/${route.request().url().split('/').pop()}` })
   })
   await signedIn(page, explorer({ cards }))
   await page.locator('.quest-memory').getByRole('button').click()

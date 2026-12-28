@@ -274,6 +274,49 @@ export function Walker({ name, route, speed = 0.5, start = 0 }) {
   )
 }
 
+// The person of a building during a lesson: stands at the door, nods along, and cheers for a right answer.
+export function Resident({ name, at, turn, moment }) {
+  const { scene, animations } = useLoader(GLTFLoader, PEOPLE)
+  const ref = useRef()
+  const state = useMemo(() => {
+    const model = cloneSkinned(scene.getObjectByName(name))
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true
+        o.frustumCulled = false
+      }
+    })
+    const mixer = new THREE.AnimationMixer(model)
+    const clip = (move) => mixer.clipAction(animations.find((a) => a.name === `${name}:${move}`))
+    return { model, mixer, idle: clip('Idle'), cheer: clip('Cheer') }
+  }, [scene, animations, name])
+  useEffect(() => {
+    state.idle.play()
+    return () => state.mixer.stopAllAction()
+  }, [state])
+  useEffect(() => {
+    if (!['happy', 'cheer', 'hello'].includes(moment.mood)) return
+    state.cheering = performance.now() + (moment.mood === 'cheer' ? 2200 : 1200)
+    state.cheer.reset().play()
+  }, [state, moment.n])
+  useFrame((_, dt) => {
+    const weight = THREE.MathUtils.damp(state.weight ?? 0, performance.now() < (state.cheering ?? 0) ? 1 : 0, 12, dt)
+    state.weight = weight
+    state.cheer.setEffectiveWeight(weight)
+    state.idle.setEffectiveWeight(1 - weight)
+    state.mixer.update(Math.min(dt, 0.1))
+    const sad = moment.mood === 'oops' && performance.now() - moment.at < 1500
+    ref.current.rotation.x = THREE.MathUtils.damp(ref.current.rotation.x, sad ? 0.16 : 0, 8, dt)
+  })
+  return (
+    <group position={[at.x, heightAt(at.x, at.z), at.z]} rotation-y={turn + 0.2}>
+      <group ref={ref} scale={0.4}>
+        <primitive object={state.model} />
+      </group>
+    </group>
+  )
+}
+
 const Ball = ({ color, at, size, ...props }) => (
   <mesh position={at} scale={size} castShadow {...props}>
     <sphereGeometry args={[1, 18, 14]} />
@@ -282,15 +325,19 @@ const Ball = ({ color, at, size, ...props }) => (
 )
 
 // Pip in 3D: the green parrot with the captain's hat. Hops, flaps, and jumps when tapped.
-export function Pip3D({ position, onTap, cheer }) {
+// `moment` is what just happened: { mood, at }.
+export function Pip3D({ position, turn = 0, onTap, moment, children }) {
   const ref = useRef()
   const left = useRef()
   const right = useRef()
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
-    const wild = performance.now() - cheer < 1600
+    const ago = performance.now() - moment.at
+    const wild = ago < { cheer: 1900, happy: 900, hello: 900 }[moment.mood]
+    const sad = moment.mood === 'oops' && ago < 1500
+    ref.current.rotation.x = THREE.MathUtils.damp(ref.current.rotation.x, sad ? 0.3 : 0, 9, 0.016)
     const hop = Math.abs(Math.sin(t * (wild ? 9 : 2.2)))
-    ref.current.position.y = position[1] + hop * (wild ? 0.3 : 0.035)
+    ref.current.position.y = position[1] + hop * (wild ? 0.3 : sad ? 0 : 0.035)
     ref.current.rotation.z = Math.sin(t * 1.5) * 0.05
     const flap = wild ? 0.9 + Math.sin(t * 30) * 0.7 : 0.12 + Math.sin(t * 2.2) * 0.06
     left.current.rotation.z = -flap
@@ -300,6 +347,7 @@ export function Pip3D({ position, onTap, cheer }) {
     <group
       ref={ref}
       position={position}
+      rotation-y={turn}
       scale={0.92}
       onClick={(e) => {
         e.stopPropagation()
@@ -333,6 +381,7 @@ export function Pip3D({ position, onTap, cheer }) {
         <Ball color="#1f2a44" at={[0, 0.045, 0]} size={[0.15, 0.1, 0.13]} />
         <Ball color="#ffc83c" at={[0, 0.055, 0.12]} size={[0.035, 0.035, 0.02]} />
       </group>
+      {children}
     </group>
   )
 }

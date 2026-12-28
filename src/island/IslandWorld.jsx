@@ -3,8 +3,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, MapControls, PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
-import { Bench, Building, Clouds, Model, ModelCopies, Pier, Pip3D, Plants, Walker } from './Things.jsx'
-import { heightAt, HOME, PLOTS, scatter } from './terrain.js'
+import { Bench, Building, Clouds, Model, ModelCopies, Pier, Pip3D, Plants, Resident, Walker } from './Things.jsx'
+import { heightAt, HOME, PLOTS, scatter, visitSpot } from './terrain.js'
 
 const SKY = '#a9e2f5'
 
@@ -50,22 +50,63 @@ function Lights() {
   )
 }
 
-// Comes closer to the island at the start, and shows all of its width on a narrow phone.
-function Camera({ controls }) {
+const OVERVIEW = 0.68 // how steeply the camera looks down on the whole island
+const mix = THREE.MathUtils.lerp
+
+// Moves the camera: a flight to the island at the start, down to a building for a lesson, and back up.
+// During a lesson the scene is shifted to the part of the screen the question leaves free.
+function Camera({ controls, visit }) {
   const { camera, size } = useThree()
-  const t = useRef(0)
   const tall = size.width < size.height
-  const far = tall ? 39 : 23
+  const move = useRef(null)
+  const home = useRef(null)
+  const shift = useRef([0, 0])
+  const first = useRef(true)
+
+  useEffect(() => {
+    const c = controls.current
+    const now = { eye: camera.position.clone(), look: c.target.clone(), shift: [...shift.current] }
+    let to
+    if (visit) {
+      home.current ??= { eye: now.eye, look: now.look }
+      const spot = visitSpot(visit, tall ? 10.5 : 8)
+      const ground = heightAt(visit.x, visit.z)
+      to = { eye: new THREE.Vector3(spot.camera.x, ground + (tall ? 3.1 : 2.5), spot.camera.z), look: new THREE.Vector3(spot.look.x, ground + 0.95, spot.look.z), shift: tall ? [0, 0.27] : [0.23, 0] }
+    } else if (first.current) {
+      const far = tall ? 39 : 23
+      const at = (turn, dist) => new THREE.Vector3(Math.sin(turn) * Math.cos(OVERVIEW) * dist, Math.sin(OVERVIEW) * dist, Math.cos(turn) * Math.cos(OVERVIEW) * dist)
+      now.eye = at(1.15, far * 1.7)
+      now.look = new THREE.Vector3(0, 0, tall ? 0.4 : 0.9)
+      to = { eye: at(0.25, far), look: now.look, shift: [0, 0] }
+    } else if (home.current) {
+      to = { ...home.current, shift: [0, 0] }
+      home.current = null
+    } else return
+    first.current = false
+    move.current = { from: now, to, t: 0 }
+    c.enabled = false
+  }, [visit, tall])
+
   useFrame((_, dt) => {
-    if (t.current >= 1) return
-    t.current = Math.min(1, t.current + Math.min(dt, 0.05) / 1.8)
-    const k = 1 - (1 - t.current) ** 3
-    const dist = far * (1.7 - 0.7 * k)
-    const turn = 0.25 + (1 - k) * 0.9
-    const up = 0.68
-    camera.position.set(Math.sin(turn) * Math.cos(up) * dist, Math.sin(up) * dist, Math.cos(turn) * Math.cos(up) * dist)
-    controls.current?.target.set(0, 0, tall ? 0.4 : 0.9)
-    controls.current?.update()
+    const m = move.current
+    if (!m) return
+    m.t = Math.min(1, m.t + Math.min(dt, 0.05) / 1.5)
+    const k = m.t < 0.5 ? 4 * m.t ** 3 : 1 - (-2 * m.t + 2) ** 3 / 2
+    camera.position.lerpVectors(m.from.eye, m.to.eye, k)
+    const c = controls.current
+    c.target.lerpVectors(m.from.look, m.to.look, k)
+    camera.lookAt(c.target)
+    shift.current = [mix(m.from.shift[0], m.to.shift[0], k), mix(m.from.shift[1], m.to.shift[1], k)]
+    if (m.t >= 1) {
+      move.current = null
+      c.enabled = !visit
+    }
+  })
+  // The shift follows the size of the window too.
+  useFrame(() => {
+    const [x, y] = shift.current
+    if (x || y) camera.setViewOffset(size.width, size.height, x * size.width, y * size.height, size.width, size.height)
+    else if (camera.view?.enabled) camera.clearViewOffset()
   })
   return null
 }
@@ -73,7 +114,7 @@ function Camera({ controls }) {
 // Keeps the middle of the view on the island.
 function keepNear(e) {
   const c = e?.target
-  if (!c) return
+  if (!c?.enabled) return
   const length = Math.hypot(c.target.x, c.target.z)
   if (length > 7) {
     const k = 7 / length
@@ -115,8 +156,14 @@ function Sign({ plot, model, step, icon, name, active, onTap }) {
   )
 }
 
-export default function IslandWorld({ plots, active, onPlot, onPip, cheer, onFps, ready, onReady }) {
+// `visit` is the id of the plot where a lesson is going on, or null for the view of the whole island.
+// `moment` is what Pip and the resident react to: { mood, say, at, n }.
+export default function IslandWorld({ plots, active, visit, moment, onPlot, onPip, onFps, ready, onReady }) {
   const controls = useRef()
+  const visited = visit ? PLOTS.find((p) => p.id === visit) : null
+  const spot = visited && visitSpot(visited)
+  const host = visit && plots.find((p) => p.id === visit).resident
+  const pip = spot ? spot.pip : { x: 1.05, z: -3.3 }
   const nature = useMemo(() => {
     const all = scatter()
     // clear of the hills and the things placed by hand
@@ -148,15 +195,24 @@ export default function IslandWorld({ plots, active, onPlot, onPip, cheer, onFps
         {plots.map(({ id, model, step }) => (
           <Building key={id} model={model} step={step} plot={PLOTS.find((p) => p.id === id)} onTap={() => onPlot(id)} />
         ))}
-        {ROUTES.map(([name, route, start]) => (
+        {ROUTES.filter(([name]) => name !== host).map(([name, route, start]) => (
           <Walker key={name} name={name} route={route} start={start} />
         ))}
-        <Pip3D position={[1.05, heightAt(1.05, -3.3), -3.3]} onTap={onPip} cheer={cheer} />
+        {host && <Resident key={visit} name={host} at={spot.resident} turn={spot.turn} moment={moment} />}
+        <Pip3D position={[pip.x, heightAt(pip.x, pip.z), pip.z]} turn={spot ? spot.turn - 0.15 : 0} onTap={onPip} moment={moment}>
+          {visit && moment.say && (
+            <Html position={[0.1, 1.12, 0]} center zIndexRange={[20, 0]}>
+              <p className="island-say" key={moment.n} role="status">
+                {moment.say}
+              </p>
+            </Html>
+          )}
+        </Pip3D>
         <Clouds />
       </Suspense>
-      {ready && plots.map((p) => <Sign key={p.id} {...p} plot={PLOTS.find((x) => x.id === p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
+      {ready && !visit && plots.map((p) => <Sign key={p.id} {...p} plot={PLOTS.find((x) => x.id === p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
       <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={6} maxDistance={46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
-      <Camera controls={controls} />
+      <Camera controls={controls} visit={visited} />
       <Meter onFps={onFps} />
     </Canvas>
   )

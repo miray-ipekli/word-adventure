@@ -14,3 +14,42 @@
 .island-close { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--ink); font-size: 1.05rem; cursor: pointer; }
 @keyframes island-card { from { transform: translateY(20px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .island-card { animation: none; } }
+
+/* ---------- A lesson on the island ---------- */
+/* The game's own question cards, without the dark outlines and in the warm colours of the island. */
+.in-world { --line: 2px solid #ead9b0; --lift: 0 5px 0 rgba(112, 78, 34, 0.24), 0 12px 28px rgba(20, 60, 90, 0.2); --lift-sm: 0 3px 0 rgba(112, 78, 34, 0.24); --paper: #fffdf6; }
+.is-lesson .in-world { position: absolute; inset: 0; z-index: 40; overflow-y: auto; touch-action: pan-y; animation: lesson-in 0.5s 0.9s ease-out backwards; }
+@keyframes lesson-in { from { opacity: 0; transform: translateY(30px); } }
+.in-world .btn-primary { border-color: #e0a31c; }
+.in-world :is(.speaker, .star-btn, .discover-tr, .retry-tag) { border-color: #ead9b0; }
+.in-world .speaker { box-shadow: 0 2px 0 rgba(112, 78, 34, 0.24); }
+.in-world .session-progress span { border-right: 0; border-radius: 999px; }
+.in-world .session-screen, .in-world .sea-screen { background: none; }
+.in-world .sea-screen::before { content: none; }
+.in-world .session-screen { min-height: 100%; padding-bottom: 20px; }
+.in-world .combo { padding: 4px 12px; border-radius: 999px; background: var(--paper); box-shadow: var(--lift-sm); }
+.in-world :is(.option-key, .stat, .meter) { border-color: #ead9b0; }
+.in-world .session-screen { gap: 0; }
+/* The result comes under the question, and the answers that were not picked make room for it. */
+.in-world .feedback { position: static; flex: none; width: min(820px, 100%); margin: 14px auto 0; padding: 14px 16px; border: var(--line); border-radius: 22px; box-shadow: var(--lift); }
+.in-world .session-screen:has(.feedback) .option.is-dim { display: none; }
+.in-world .feedback .btn { flex: 1 1 100%; background: #ffc83c; border-color: #e0a31c; }
+.island-say { width: max-content; max-width: 210px; margin: 0; padding: 7px 13px; border-radius: 16px; background: #fffdf6; color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 0.95rem; line-height: 1.25; text-align: center; box-shadow: 0 3px 0 rgba(20, 60, 90, 0.25); transform: translateY(-50%); }
+
+/* Tall screens: the building above, the question below. */
+@media (max-aspect-ratio: 1/1) {
+  .in-world .session-stage { flex: 1; justify-content: flex-end; }
+  .in-world .sea-screen { place-items: end center; }
+  .in-world .q-panel { padding: 16px; }
+  .in-world .q-card { gap: 11px; }
+  .in-world .word-picture.is-discover { width: 84px; height: 84px; padding: 8px; }
+  .in-world .word-xl { font-size: 2rem; }
+}
+/* Wide screens: the building on the left, the question on the right. */
+@media (min-aspect-ratio: 1/1) {
+  .in-world .session-stage { flex: 1; width: min(520px, 46vw); margin: 0 4vw 0 auto; justify-content: center; padding-top: 0; }
+  .in-world .sea-screen { place-items: center end; padding-right: 4vw; }
+  .in-world .session-screen:has(.feedback) .session-stage { justify-content: flex-end; }
+  .in-world .feedback { width: min(520px, 46vw); margin: 14px 4vw 6vh auto; }
+}
+@media (prefers-reduced-motion: reduce) { .is-lesson .in-world { animation: none; } }

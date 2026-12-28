@@ -23,7 +23,9 @@ const EASIER = { speak: 'gap', type: 'gap', build: 'gap', order: 'gap', gap: 're
 
 // mode 'exam' is the Castle's final exam: no second chances, a pass mark, and correct answers
 // do not move words forward (only misses are recorded, so they come back as tricky words).
-export default function Session({ profile, steps: initialSteps, mode, topicId, actions, onExamDone, onExit }) {
+// `world`: the session is played on the 3D island. Its Pip and resident react through world.react(mood, say),
+// so the drawn Pip stays away and the island shows behind the question.
+export default function Session({ profile, steps: initialSteps, mode, topicId, actions, onExamDone, onExit, world }) {
   const index = useMemo(() => wordIndex(profile), [profile])
   const [steps, setSteps] = useState(initialSteps)
   const [at, setAt] = useState(0)
@@ -36,7 +38,8 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
   const [startStage] = useState(() => mascotStage(strongCount(profile)).index)
   // The stars of the island's stages when the session started, to show the ones won during it.
   const [startStars] = useState(() => (mode === 'island' ? stagesOf(profile, topicId).map((s) => s.stars) : []))
-  const [pip, pipReact] = usePip(t("Ahoy! Let's collect some words."))
+  const [pip, drawnReact] = usePip(t("Ahoy! Let's collect some words."))
+  const pipReact = world?.react ?? drawnReact
   const [burst, setBurst] = useState(null)
   const xpRef = useRef(null)
   const panelRef = useRef(null)
@@ -52,7 +55,12 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
   const passed = exam && score >= passMark(profile.level)
 
   useEffect(() => {
+    world?.react('hello', t("Ahoy! Let's collect some words."))
+  }, [])
+
+  useEffect(() => {
     if (!finished || !steps.length) return
+    world?.react(exam && !passed ? 'oops' : 'cheer')
     if (exam && !passed) {
       play('wrong')
       playMusic(null)
@@ -285,7 +293,7 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
         )}
         {burst?.tier === 3 && <Confetti key={`c-${burst.n}`} />}
         <div className="stage-card" ref={panelRef}>
-        <Companion stage={stage.id} pip={pip} className="pip-perch" />
+        {!world && <Companion stage={stage.id} pip={pip} className="pip-perch" />}
         <div className="panel sticker q-panel" key={`${at}-${step.type}`}>
           {step.retry && <span className="retry-tag">{t('Second chance')}</span>}
           {step.practice && <span className="retry-tag">{step.starred ? t('★ Starred · practice') : t('Practice')}</span>}

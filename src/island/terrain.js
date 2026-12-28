@@ -60,6 +60,23 @@ export function pathDistance(x, z) {
   return best
 }
 
+// Where a lesson at a building takes place: the resident and Pip stand in front of the door, and the
+// camera looks at them from `far` away.
+export function visitSpot(plot, far = 7) {
+  const f = [Math.sin(plot.turn), Math.cos(plot.turn)]
+  const at = (ahead, side) => ({ x: plot.x + f[0] * ahead + f[1] * side, z: plot.z + f[1] * ahead - f[0] * side })
+  return { resident: at(1.75, -0.5), pip: at(1.8, 0.5), camera: at(far, 0.35), look: at(0.9, 0), turn: plot.turn }
+}
+
+// Trees would stand between the camera and a building.
+const inView = (x, z) =>
+  PLOTS.some((p) => {
+    const f = [Math.sin(p.turn), Math.cos(p.turn)]
+    const ahead = (x - p.x) * f[0] + (z - p.z) * f[1]
+    const side = (x - p.x) * f[1] - (z - p.z) * f[0]
+    return ahead > 0 && ahead < 8.5 && Math.abs(side) < 1.7 - ahead * 0.09
+  })
+
 // Room for something of radius `r`: on the grass, off the paths, clear of the buildings.
 export function isFree(x, z, r = 0.3) {
   if (shore(x, z) < 2.2 + r) return false
@@ -83,7 +100,7 @@ export function scatter(seed = 7) {
       out[kind].push(item)
     }
   }
-  const back = (x, z, r) => isFree(x, z, r) && z < 1.5 + Math.abs(x) * 0.25
+  const back = (x, z, r) => isFree(x, z, r) && !inView(x, z) && z < 1.5 + Math.abs(x) * 0.25
   const beach = (x, z) => shore(x, z) > 0.55 && shore(x, z) < 1.35 && Math.hypot(x - PIER.x, z - PIER.z) > 2.2
   put('palm', 0.75, 1, beach, 190)
   put('tree_single_A', 0.42, 1.15, back, 260)
