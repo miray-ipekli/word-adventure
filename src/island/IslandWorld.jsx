@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, MapControls, PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
-import { Bench, Building, Clouds, Model, ModelCopies, Pier, Plants, Resident, Walker } from './Things.jsx'
+import { Bench, Building, Clouds, Extras, GROWN, Model, ModelCopies, Pier, Plants, Resident, Walker } from './Things.jsx'
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
 import Pip3D from './Pip3D.jsx'
 import { beachSpot, CASTLE, clearOfGames, DEEP, heightAt, HOME, pierSpot, PLOTS, scatter, TABLE, tableView, visitSpot } from './terrain.js'
@@ -193,12 +193,13 @@ function Meter({ onFps }) {
 
 const LIFT = { market: 1.85, lumbermill: 1.95, windmill: 1.75, home_B: 2.3, blacksmith: 1.95, castle: 3.3 }
 
-function Sign({ plot, model, step, icon, name, active, onTap }) {
-  const lift = step === 0 ? 1 : step === 4 ? LIFT[model] : 1.7
+function Sign({ plot, model, step, level, icon, name, active, onTap }) {
+  const lift = step === 0 ? 1 : step === 4 ? LIFT[model] * (level ? GROWN[level] / 1.5 : 1) : 1.7
   return (
     <Html position={[plot.x, heightAt(plot.x, plot.z) + lift, plot.z]} center zIndexRange={[20, 0]}>
       <button type="button" className={`plot-sign ${step === 4 ? '' : 'is-empty'} ${active ? 'is-active' : ''}`} onClick={onTap}>
         <span aria-hidden="true">{step === 4 ? icon : '🔨'}</span> {name}
+        {step === 4 && level > 1 && <span className="sign-level">{level}</span>}
       </button>
     </Html>
   )
@@ -252,9 +253,15 @@ export default function IslandWorld({ plots, active, visit, flags, game, under, 
         ))}
         <Pier />
         <Building model="home_A" step={4} scale={1.75} plot={HOME} onTap={() => onPlot('home')} />
-        {plots.map(({ id, model, step }) => (
-          <Building key={id} model={model} step={step} plot={PLOTS.find((p) => p.id === id)} onTap={() => onPlot(id)} />
-        ))}
+        {plots.map(({ id, model, step, level }) => {
+          const plot = PLOTS.find((p) => p.id === id)
+          return (
+            <group key={id}>
+              <Building model={model} step={step} scale={step === 4 ? GROWN[level] : 1.5} plot={plot} onTap={() => onPlot(id)} />
+              {step === 4 && <Extras plot={plot} level={level} />}
+            </group>
+          )
+        })}
         <Building model="castle" step={4} scale={1.12} plot={CASTLE} onTap={() => onPlot('castle')} />
         {PLOTS.filter((p) => flags.includes(p.id)).map((p) => {
           const { x, z } = visitSpot(p).flag

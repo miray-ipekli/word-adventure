@@ -142,3 +142,20 @@
 }
 /* The note about the scene makes room for the faces once the answer is there. */
 @media (max-aspect-ratio: 1/1) { .is-roleplay .session-stage:has(.success-note, .error-note) .scene-note { display: none; } }
+
+/* ---------- Coins and buildings ---------- */
+.coins { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); font-weight: 700; white-space: nowrap; vertical-align: -0.22em; }
+.island-purse { pointer-events: auto; min-height: 44px; padding: 6px 16px 6px 11px; border: 0; border-radius: 999px; background: #fffdf6; color: var(--ink); font-size: 1.2rem; box-shadow: 0 3px 0 rgba(20, 60, 90, 0.25); cursor: pointer; }
+.island-purse .coin { width: 25px; height: 25px; }
+.island-purse:focus-visible { outline: 4px solid #1f2a44; outline-offset: 2px; }
+.island-purse.is-pop { animation: xp-pop 0.4s ease-out; }
+.island-news { position: absolute; z-index: 30; top: calc(70px + env(safe-area-inset-top)); left: 0; right: 0; width: max-content; max-width: calc(100% - 24px); margin: 0 auto; display: grid; gap: 4px; justify-items: center; padding: 11px 22px; border-radius: 20px; background: #fffdf6; font-family: var(--display); font-weight: 600; font-size: 1.1rem; box-shadow: 0 4px 0 rgba(20, 60, 90, 0.25); animation: island-card 0.4s 0.7s ease-out backwards; }
+.island-level { display: inline-block; margin-left: 4px; padding: 2px 11px; border-radius: 999px; background: #ffe9ae; font-size: 0.9rem; vertical-align: 0.2em; }
+.sign-level { min-width: 21px; margin-right: -5px; padding: 0 6px; border-radius: 999px; background: #ffc83c; text-align: center; }
+.island-growth { display: grid; gap: 5px; margin: 8px 0 13px; font-size: 0.95rem; }
+.island-bar { height: 13px; border-radius: 999px; background: #efe3c6; overflow: hidden; }
+.island-bar span { display: block; height: 100%; border-radius: 999px; background: #57b94c; }
+.island-card .btn-block .coins { margin-left: 3px; }
+.island-card .island-need { margin: 13px 0 0; }
+.pip-stages .is-wide { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: reduce) { .island-news, .island-purse.is-pop { animation: none; } }

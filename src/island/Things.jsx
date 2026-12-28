@@ -344,6 +344,41 @@ export function Clouds() {
   )
 }
 
+// What a grown building gets around it: supplies from level 2, a gate with little flags from level 3.
+export const GROWN = [0, 1.22, 1.42, 1.6]
+const BUNTING = ['#ff7a6b', '#ffc83c', '#4fb8e8', '#7ccf5f', '#ff8fb1', '#ffc83c', '#4fb8e8']
+export function Extras({ plot, level }) {
+  const pennant = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.085, 0), new THREE.Vector2(0.085, 0), new THREE.Vector2(0, -0.17)])), [])
+  useEffect(() => () => pennant.dispose(), [pennant])
+  const side = plot.x > 0 ? -1 : 1 // the flag of the exam stands on the other side
+  return (
+    <group position={[plot.x, heightAt(plot.x, plot.z), plot.z]} rotation-y={plot.turn}>
+      {level > 1 && (
+        <>
+          <Model name="barrel" position={[side * 1.32, 0, 0.62]} scale={1.5} />
+          <Model name="crate_A_big" position={[side * 1.4, 0, 0.2]} rotation-y={0.3} scale={1.4} />
+          <Model name="bush" position={[side * 1.05, 0, 1.12]} scale={1.3} />
+        </>
+      )}
+      {level > 2 && (
+        <group position={[0, 0, 1.3]}>
+          {[-1, 1].map((s) => (
+            <Box key={s} color="#a8713f" size={[0.07, 1.25, 0.07]} position={[s * 0.92, 0.62, 0]} />
+          ))}
+          {BUNTING.map((color, i) => {
+            const x = (i - 3) * 0.27
+            return (
+              <mesh key={i} geometry={pennant} position={[x, 1.02 + x * x * 0.26, 0.02]} rotation-z={x * 0.45} castShadow>
+                <meshStandardMaterial color={color} side={THREE.DoubleSide} roughness={0.9} />
+              </mesh>
+            )
+          })}
+        </group>
+      )}
+    </group>
+  )
+}
+
 const ease = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2
 
 // A building on its plot. `step` 0 is an empty plot, 1-3 the building site, 4 the finished building;
@@ -354,7 +389,7 @@ export function Building({ model, step, scale = 1.5, plot, onTap }) {
   useLayoutEffect(() => {
     // the first drawing stands still, later steps pop
     born.current = born.current === null ? -9 : performance.now() / 1000
-  }, [step])
+  }, [step, scale])
   useFrame(() => {
     const t = Math.min(1, (performance.now() / 1000 - born.current) / 0.5)
     const k = t < 0 || born.current === -9 ? 1 : ease(t)

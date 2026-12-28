@@ -10,22 +10,25 @@ import StoryTower from '../components/StoryTower.jsx'
 import TreasureDive from '../components/TreasureDive.jsx'
 import { finishGame } from '../lib/games.js'
 import { LangRoot } from '../lib/i18n.js'
-import { buildExam } from '../lib/islands.js'
+import { buildExam, islandKey } from '../lib/islands.js'
 import { mascotStage, strongCount } from '../lib/mascot.js'
 import { playMusic } from '../lib/music.js'
-import { awardXp, newProgress } from '../lib/progress.js'
+import { awardXp, newProgress, todayKey } from '../lib/progress.js'
 import { caps } from '../lib/speech.js'
 import { applyAnswer, buildSession, discoverCard, isStarred } from '../lib/srs.js'
+import { popElement } from '../lib/juice.js'
+import { play } from '../lib/sound.js'
+import { buildOn, coinsOf, giftOf, growth, hasFlag, isBuilt, nextPrice, startVillage, XP_PER_COIN } from '../lib/village.js'
 import { ALL_ITEMS } from '../data/topics.js'
 import IslandWorld from './IslandWorld.jsx'
 import './island.css'
 
 const START = [
-  { id: 'p1', topic: 'food', model: 'market', step: 4, resident: 'Rogue', icon: '☕', name: 'Kafe', about: 'Yemek ve içecek kelimeleri burada.' },
-  { id: 'p2', topic: 'tech', model: 'blacksmith', step: 4, resident: 'Barbarian', icon: '🛠️', name: 'Atölye', about: 'Teknoloji kelimeleri burada.' },
-  { id: 'p3', topic: 'nature', model: 'lumbermill', step: 4, resident: 'Mage', icon: '🌲', name: 'Orman evi', about: 'Doğa ve hava kelimeleri burada.' },
-  { id: 'p4', topic: 'animals', model: 'windmill', step: 0, resident: 'Barbarian', icon: '🐄', name: 'Çiftlik', about: 'Hayvan kelimeleri burada.' },
-  { id: 'p5', topic: 'school', model: 'home_B', step: 0, resident: 'Mage', icon: '🏫', name: 'Okul', about: 'Okul kelimeleri burada.' },
+  { id: 'p1', topic: 'food', model: 'market', resident: 'Rogue', icon: '☕', name: 'Kafe', about: 'Yemek ve içecek kelimeleri burada.' },
+  { id: 'p2', topic: 'tech', model: 'blacksmith', resident: 'Barbarian', icon: '🛠️', name: 'Atölye', about: 'Teknoloji kelimeleri burada.' },
+  { id: 'p3', topic: 'nature', model: 'lumbermill', resident: 'Mage', icon: '🌲', name: 'Orman evi', about: 'Doğa ve hava kelimeleri burada.' },
+  { id: 'p4', topic: 'animals', model: 'windmill', resident: 'Barbarian', icon: '🐄', name: 'Çiftlik', about: 'Hayvan kelimeleri burada.' },
+  { id: 'p5', topic: 'school', model: 'home_B', resident: 'Mage', icon: '🏫', name: 'Okul', about: 'Okul kelimeleri burada.' },
 ]
 const SAY_MS = 3200
 const GAMES = { dive: TreasureDive, falling: FallingWords, memory: MemoryGame }
@@ -41,18 +44,44 @@ const PIP_STAGES = [
   { id: 'captain', strong: 90, icon: '🏴‍☠️', name: 'Kaptan' },
 ]
 
-// The guest has met the easy words; the first `strong` of them well enough to make Pip grow.
-const known = (strong) => Object.fromEntries(ALL_ITEMS.filter((w) => w.level === 'beginner').slice(0, 90).map((w, i) => [w.id, { box: i < strong ? 6 : 1, due: Date.now() + 9e9, lapses: 0, right: 6, wrong: 0, focus: false, at: 1 }]))
-const guest = () => ({ ...newProgress({ id: 'deneme', name: 'Deneme', avatar: '🦊', color: '#4FA3F7', level: 'intermediate', topics: START.map((p) => p.topic), lang: 'tr' }), cards: known(90) })
+// Easy words of topics without a building here; the first `strong` of them well enough to make Pip grow.
+const known = (strong) => Object.fromEntries(ALL_ITEMS.filter((w) => w.level === 'beginner' && START.every((p) => p.topic !== w.topic)).slice(0, 90).map((w, i) => [w.id, { box: i < strong ? 6 : 1, due: Date.now() + 9e9, lapses: 0, right: 6, wrong: 0, focus: false, at: 1 }]))
+const cafeWords = () => ALL_ITEMS.filter((w) => w.topic === 'food' && w.level === 'intermediate' && !w.easy).slice(0, 14)
+const player = () => newProgress({ id: 'deneme', name: 'Deneme', avatar: '🦊', color: '#4FA3F7', level: 'intermediate', topics: START.map((p) => p.topic), lang: 'tr' })
+// Two explorers to try the island with: one who starts today, and one who played on the old map before.
+const GUESTS = {
+  new: () => startVillage(player()),
+  old: () =>
+    startVillage(
+      awardXp(
+        {
+          ...player(),
+          cards: { ...known(90), ...Object.fromEntries(cafeWords().map((w) => [w.id, { box: 3, due: Date.now() + 9e7, lapses: 0, right: 2, wrong: 0, focus: false, at: 1 }])) },
+          islands: { 'intermediate:food': { examPassedAt: 1 } },
+        },
+        620,
+        'deneme',
+      ),
+    ),
+}
+
+const Coins = ({ n }) => (
+  <span className="coins">
+    <span className="coin" aria-hidden="true" />
+    <span className="tabular">{n}</span>
+    <span>altın</span>
+  </span>
+)
 
 export default function TrialIsland() {
-  const [profile, setProfile] = useState(guest)
-  const [plots, setPlots] = useState(START)
-  const [active, setActive] = useState(null)
+  const [profile, setProfile] = useState(GUESTS.old)
+  const [site, setSite] = useState({}) // building sites: plot id -> 1, 2 or 3
+  const [active, setActive] = useState('welcome')
+  const [news, setNews] = useState(null) // what the last game brought: coins, grown buildings
+  const purse = useRef(null)
   const [run, setRun] = useState(null)
   const [moment, setMoment] = useState({ mood: 'idle', say: null, at: -9999, n: 0 })
   const [fps, setFps] = useState(0)
-  const [flags, setFlags] = useState([]) // plots whose exam was passed
   const [ready, setReady] = useState(false)
   const [under, setUnder] = useState(false)
   const [splash, setSplash] = useState(0)
@@ -68,6 +97,7 @@ export default function TrialIsland() {
     [],
   )
 
+  const later = (ms, fn) => timers.current.push(setTimeout(fn, ms))
   const react = (mood, say = null) => {
     setMoment((m) => ({ mood, say, at: performance.now(), n: m.n + 1 }))
     clearTimeout(sayTimer.current)
@@ -75,21 +105,57 @@ export default function TrialIsland() {
   }
 
   const stage = mascotStage(strongCount(profile)).id
+  const coins = coinsOf(profile)
+  const price = nextPrice(profile)
+  const now = START.map((p) => ({ ...p, step: site[p.id] ?? (isBuilt(profile, p.topic) ? 4 : 0), ...growth(profile, p.topic) }))
+  // Nothing on the island changes behind an open lesson: buildings grow when the explorer comes back.
+  const before = useRef(null)
+  if (!run || !before.current) before.current = now
+  const plots = run ? before.current : now
+  const flags = START.filter((p) => hasFlag(profile, p.topic)).map((p) => p.id)
   const plot = plots.find((p) => p.id === active)
+
+  // Back on the island: tell what was earned.
+  const start = useRef(null)
+  useEffect(() => {
+    if (run) {
+      start.current ??= { coins, levels: now.map((p) => p.level), flags }
+      setNews(null)
+      return
+    }
+    if (!start.current) return
+    const was = start.current
+    start.current = null
+    const grown = now.filter((p, i) => p.step === 4 && p.level > was.levels[i]).map((p) => p.name)
+    const won = now.filter((p) => flags.includes(p.id) && !was.flags.includes(p.id)).map((p) => p.name)
+    if (coins === was.coins && !grown.length && !won.length) return
+    setNews({ coins: coins - was.coins, grown, won })
+    later(900, () => {
+      play(grown.length ? 'fanfare' : 'coin')
+      popElement(purse.current)
+    })
+    later(7000, () => setNews(null))
+    if (grown.length || won.length) react('cheer')
+  }, [run])
+
   const build = (id) => {
-    const step = (n) => setPlots((all) => all.map((p) => (p.id === id ? { ...p, step: n } : p)))
+    if (site[id] || price > coins) return
+    const step = (n) => setSite((s) => ({ ...s, [id]: n }))
+    setProfile((p) => buildOn(p, START.find((x) => x.id === id).topic))
+    popElement(purse.current)
+    play('coin')
     step(1)
     timers.current.push(
       setTimeout(() => step(2), 900),
       setTimeout(() => step(3), 1800),
       setTimeout(() => {
-        step(4)
+        step(undefined)
+        play('fanfare')
         react('cheer')
       }, 2700),
     )
   }
 
-  const later = (ms, fn) => timers.current.push(setTimeout(fn, ms))
   const openGame = (game) => {
     if (run) return
     Object.assign(scene.current, { depth: 0, level: 0, at: 0, crate: null, caught: 0 })
@@ -183,7 +249,7 @@ export default function TrialIsland() {
           </div>
         ) : run ? (
           <div className="in-world">
-            <Session profile={profile} steps={run.steps} mode={run.kind} topicId={run.topicId} actions={actions} world={{ react }} onExamDone={(passed) => passed && setFlags((f) => [...new Set([...f, run.of])])} onExit={leave} />
+            <Session profile={profile} steps={run.steps} mode={run.kind} topicId={run.topicId} actions={actions} world={{ react }} onExamDone={(passed) => setProfile((p) => ({ ...p, islands: { ...p.islands, [islandKey(p.level, run.topicId)]: { ...p.islands[islandKey(p.level, run.topicId)], ...(passed ? { examPassedAt: Date.now() } : { examFailedOn: todayKey() }) } } }))} onExit={leave} />
           </div>
         ) : (
           <>
@@ -191,10 +257,79 @@ export default function TrialIsland() {
               <a className="island-back" href="./">
                 ← Oyuna dön
               </a>
-              <span className="island-note">
-                Deneme adası <span className="tabular">· saniyede {fps} kare</span>
-              </span>
+              <button type="button" className="island-purse" ref={purse} onClick={() => setActive('purse')}>
+                <Coins n={coins} />
+              </button>
             </header>
+            {news && (
+              <p className="island-news" role="status">
+                {news.coins > 0 && (
+                  <span>
+                    <Coins n={`+${news.coins}`} /> kazandın!
+                  </span>
+                )}
+                {news.won.map((name) => (
+                  <span key={name}>🚩 {name}: bayrağını diktin!</span>
+                ))}
+                {news.grown.map((name) => (
+                  <span key={name}>⭐ {name} büyüdü!</span>
+                ))}
+              </p>
+            )}
+            {active === 'welcome' && (
+              <section className="island-card in-world" aria-live="polite">
+                <h2>🏝️ Adana hoş geldin!</h2>
+                {giftOf(profile.village) > 0 ? (
+                  <>
+                    <p>
+                      Şimdiye kadarki emeğin için sana <Coins n={giftOf(profile.village)} /> hediye.{flags.length > 0 && ' Fethettiğin konuların binası da hazır, bayrağıyla birlikte.'}
+                    </p>
+                    <p>Kurduğun ilk bina bedava. Sarı tabelalardan birine dokun.</p>
+                  </>
+                ) : (
+                  <p>Burada bir hayat kuracaksın. İlk binan bizden: sarı tabelalardan birine dokun ve onu kur.</p>
+                )}
+                <button type="button" className="btn btn-primary btn-block" onClick={() => setActive(null)}>
+                  Başla
+                </button>
+              </section>
+            )}
+            {active === 'purse' && (
+              <section className="island-card in-world" aria-live="polite">
+                <button type="button" className="island-close" aria-label="Kapat" onClick={() => setActive(null)}>
+                  ✕
+                </button>
+                <h2>
+                  <Coins n={coins} />
+                </h2>
+                <p>Her {XP_PER_COIN} XP bir altın eder. Ders, hikâye, rol yapma, sınav ve günün ilk 3 mini oyunu kazandırır.</p>
+                <p className="muted">Deneme: istediğin oyuncuyla baştan başla. Şu an saniyede {fps} kare çiziliyor.</p>
+                <div className="pip-stages">
+                  {[
+                    ['new', '🌱 Yeni oyuncu'],
+                    ['old', '🧭 Eski oyuncu'],
+                  ].map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="plot-sign"
+                      onClick={() => {
+                        timers.current.forEach(clearTimeout)
+                        setSite({})
+                        setNews(null)
+                        setProfile(GUESTS[id]())
+                        setActive('welcome')
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <button type="button" className="plot-sign is-wide" onClick={() => setProfile((p) => awardXp(p, 50 * XP_PER_COIN, 'deneme'))}>
+                    Deneme için +50 altın
+                  </button>
+                </div>
+              </section>
+            )}
             {active === 'pip' && (
               <section className="island-card in-world" aria-live="polite">
                 <button type="button" className="island-close" aria-label="Kapat" onClick={() => setActive(null)}>
@@ -204,7 +339,7 @@ export default function TrialIsland() {
                 <p>Pip, sen kelimeleri iyice öğrendikçe büyür. Denemede evrelerini buradan görebilirsin.</p>
                 <div className="pip-stages">
                   {PIP_STAGES.map((s) => (
-                    <button key={s.id} type="button" className="plot-sign" aria-pressed={stage === s.id} onClick={() => setProfile((p) => ({ ...p, cards: known(s.strong) }))}>
+                    <button key={s.id} type="button" className="plot-sign" aria-pressed={stage === s.id} onClick={() => setProfile((p) => ({ ...p, cards: { ...p.cards, ...known(s.strong) } }))}>
                       <span aria-hidden="true">{s.icon}</span> {s.name}
                     </button>
                   ))}
@@ -217,7 +352,7 @@ export default function TrialIsland() {
                   ✕
                 </button>
                 <h2>🏰 Kale</h2>
-                <p>Her binanın sınavı burada. Geçersen o binaya bayrağın dikilir. Denemede hepsi açık.</p>
+                <p>Her binanın sınavı burada. Geçersen o binaya bayrağın dikilir. {plots.some((p) => p.step === 4) ? 'Denemede hepsi açık.' : 'Önce bir bina kur.'}</p>
                 <div className="pip-stages">
                   {plots
                     .filter((p) => p.step === 4)
@@ -229,20 +364,44 @@ export default function TrialIsland() {
                 </div>
               </section>
             )}
-            {active && !['pip', 'castle'].includes(active) && (
+            {(plot || active === 'home') && (
               <section className="island-card in-world" aria-live="polite">
                 <button type="button" className="island-close" aria-label="Kapat" onClick={() => setActive(null)}>
                   ✕
                 </button>
-                <h2>{active === 'home' ? '🏠 Senin evin' : `${plot.icon} ${plot.name}`}</h2>
+                <h2>
+                  {active === 'home' ? '🏠 Senin evin' : `${plot.icon} ${plot.name}`}
+                  {plot?.step === 4 && <span className="island-level"> Seviye {plot.level}</span>}
+                </h2>
                 <p>{active === 'home' ? 'Burası senin evin olacak. Altın kazandıkça büyütüp süsleyeceksin.' : plot.about}</p>
                 {plot && plot.step < 4 && (
-                  <button type="button" className="btn btn-primary btn-block" disabled={plot.step > 0} onClick={() => build(plot.id)}>
-                    {plot.step ? 'İnşaat sürüyor…' : 'Kur (deneme, bedava)'}
-                  </button>
+                  <>
+                    <button type="button" className="btn btn-primary btn-block" disabled={plot.step > 0 || price > coins} onClick={() => build(plot.id)}>
+                      {plot.step ? (
+                        'İnşaat sürüyor…'
+                      ) : price ? (
+                        <>
+                          Kur: <Coins n={price} />
+                        </>
+                      ) : (
+                        '🎁 Kur: ilk bina hediye'
+                      )}
+                    </button>
+                    {!plot.step && price > coins && (
+                      <p className="island-need">
+                        <Coins n={price - coins} /> daha lazım. Kurduğun binalarda ders yaparak ya da mini oyun oynayarak kazanabilirsin.
+                      </p>
+                    )}
+                  </>
                 )}
                 {plot?.step === 4 && (
                   <>
+                    <div className="island-growth">
+                      <span className="island-bar" aria-hidden="true">
+                        <span style={{ width: `${plot.next ? Math.min(100, (plot.known / plot.next) * 100) : 100}%` }} />
+                      </span>
+                      <span>{plot.next ? `${plot.next - plot.known} kelime daha bilirsen büyüyecek` : 'En büyük hâline ulaştı!'}</span>
+                    </div>
                     <button type="button" className="btn btn-primary btn-block" onClick={learn}>
                       Derse başla
                     </button>

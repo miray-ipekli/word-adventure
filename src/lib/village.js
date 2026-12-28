@@ -1,0 +1,81 @@
+// The life on the island: coins and buildings. No browser code here, so it can be tested on its own.
+//
+// profile.village = { at, from, built: { [topicId]: { at, price } } }
+//   at     when the explorer first came to the island
+//   from   the XP they had by then; it turns into the welcome gift
+//   built  the buildings they put up, with the price paid
+//
+// The coins themselves are not saved. They follow from the XP, which only grows and is counted per device,
+// and from the buildings, which are only added. So two devices can always be put together.
+import { LEVELS } from '../data/topics.js'
+import { totalXp } from './progress.js'
+import { bestBox, wordsFor } from './srs.js'
+
+export const XP_PER_COIN = 5 // two coins for a right answer, about 17 for a lesson
+export const PRICES = [0, 30, 45, 60, 75, 90] // the first building is a present; the last price stays
+export const GIFT_MAX = PRICES[1] + PRICES[2] + PRICES[3]
+
+export function startVillage(profile, now = Date.now()) {
+  return profile.village ? profile : { ...profile, village: { at: now, from: totalXp(profile), built: {} } }
+}
+
+const coinsFor = (xp) => Math.floor(xp / XP_PER_COIN)
+
+export const giftOf = (village) => Math.min(GIFT_MAX, coinsFor(village?.from ?? 0))
+
+// Two devices that build at the same moment can spend the same coins; the purse then stays empty until
+// the difference is earned, and nothing is taken away.
+export function coinsOf(profile) {
+  const { village } = profile
+  if (!village) return 0
+  const spent = Object.values(village.built).reduce((sum, b) => sum + b.price, 0)
+  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) - spent)
+}
+
+// An exam that was passed at any level, also in the time of the old map.
+export const hasFlag = (profile, topicId) => LEVELS.some((l) => !!profile.islands?.[`${l.id}:${topicId}`]?.examPassedAt)
+
+// A topic conquered earlier brings its building along for free, and does not make the next one dearer.
+export const isBuilt = (profile, topicId) => !!profile.village?.built[topicId] || hasFlag(profile, topicId)
+
+export function nextPrice(profile) {
+  const count = Object.keys(profile.village?.built ?? {}).length
+  return PRICES[Math.min(count, PRICES.length - 1)]
+}
+
+export function buildOn(profile, topicId, now = Date.now()) {
+  const price = nextPrice(profile)
+  if (!profile.village || isBuilt(profile, topicId) || price > coinsOf(profile)) return profile
+  return { ...profile, village: { ...profile.village, built: { ...profile.village.built, [topicId]: { at: now, price } } } }
+}
+
+// ---- Growing ----
+// A building grows from 1 to 3 with the words of its topic that were answered right at least once. A word
+// that was only marked "I know this" does not count yet. A wrong answer later never makes it smaller, and
+// neither does another level: the level where the explorer got furthest counts.
+export const GROW_AT = [0, 1 / 3, 5 / 6]
+const learned = (card) => bestBox(card) >= 2 && card.right > 0
+
+export function growth(profile, topicId) {
+  const items = wordsFor(profile).filter((w) => w.topic === topicId && !w.easy)
+  const all = LEVELS.map(({ id }) => {
+    const list = items.filter((w) => w.level === id)
+    const known = list.filter((w) => learned(profile.cards[w.id])).length
+    const needs = GROW_AT.map((share) => Math.ceil(share * list.length))
+    const level = list.length ? needs.filter((n) => known >= n).length : 1
+    return { id, level, known, next: needs[level] ?? null }
+  })
+  const top = Math.max(...all.map((g) => g.level))
+  const { level, known, next } = all.find((g) => g.id === profile.level && g.level === top) ?? all.find((g) => g.level === top)
+  return { level, known, next }
+}
+
+// ---- Two devices ----
+export function mergeVillage(a, b) {
+  if (!a || !b) return a ?? b
+  // The device that knew about more of the old work is right about the gift.
+  const first = b.from > a.from || (b.from === a.from && b.at < a.at) ? b : a
+  const built = { ...a.built }
+  for (const [id, mine] of Object.entries(b.built)) if (!built[id] || mine.price < built[id].price || (mine.price === built[id].price && mine.at < built[id].at)) built[id] = mine
+  return { at: first.at, from: first.from, built }
+}

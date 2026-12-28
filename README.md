@@ -111,6 +111,7 @@ Oyunun adresinin sonuna `#ada` ekleyince açılır (örneğin http://localhost:5
 Kod `src/island/` içinde: adanın şekli `terrain.js`, zemin ve deniz `Land.jsx`, binalar ve kişiler `Things.jsx`, sahne `IslandWorld.jsx`.
 Mini oyunlar da adada oynanır: dalış iskelenin altında, sandıklar kumsalda, kartlar piknik masasında. Sahneleri `GameScenes.jsx`, kuralları normal oyunun bileşenlerinde (`world` verilince 3D sahneyi kullanırlar). Pip'in dört evresi `Pip3D.jsx`.
 Hikâye ve rol yapma binanın önünde sakinle geçer, sınavlar kalededir (kapıdaki şövalye karşılar). Geçilen sınav binaya bayrak diker.
+Altın ve inşaat kuralları `src/lib/village.js` içinde: 5 XP 1 altın eder, ilk bina hediyedir, sonrakiler 30, 45, 60, 75 ve 90 altındır. Altın ayrıca saklanmaz; XP'den ve kurulan binalardan hesaplanır, böylece iki cihaz sorunsuz birleşir. Eski XP en çok 135 altın hediye olur, daha önce fethedilen konuların binası bedavadır. Bina, konusunun en az bir kez doğru bilinen kelimeleriyle 3 seviye büyür ve hiç küçülmez.
 Modeller KayKit setlerinden (Kay Lousberg, CC0). `scripts/island-models.mjs` kullanılanları `public/models/` içinde iki küçük dosyada toplar.
 
 ## Müzik

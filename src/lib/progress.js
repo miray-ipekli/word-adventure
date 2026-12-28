@@ -9,7 +9,10 @@
 // - island records (story read, exam passed...) only move forward, so the later time wins
 // - stars carry the time they were set or removed; the newer change wins
 // - won family weeks are only ever added
+// - the island keeps every building of both copies (see mergeVillage)
 // - mini games keep the best score, and today's rewarded games per device
+
+import { mergeVillage } from './village.js'
 
 export const SETTINGS = ['name', 'avatar', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang']
 
@@ -191,6 +194,7 @@ export function mergeProgress(a, b) {
   for (const k of SETTINGS) merged[k] = settingsFrom[k]
   if (a.wins || b.wins) merged.wins = { ...b.wins, ...a.wins }
   if (a.games || b.games) merged.games = mergeGames(a.games, b.games)
+  if (a.village || b.village) merged.village = mergeVillage(a.village, b.village)
   // Firestore refuses undefined values, so leave the field out until it is known.
   if (openIslands) merged.openIslands = openIslands
   else delete merged.openIslands
