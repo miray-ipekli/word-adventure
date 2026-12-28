@@ -5,6 +5,7 @@
 //   from   the XP they had by then; it turns into the welcome gift
 //   built  the buildings they put up, with the price paid and the place they chose
 //   decor  the decorations they bought (see decor.js); missing until the first one
+//   games  the places of mini games that were repaired (see places.js)
 //   wild   what grows wild on the island and was cleared (see island/wild.js)
 //
 // The coins themselves are not saved. They follow from the XP, which only grows and is counted per device,
@@ -33,9 +34,10 @@ export function coinsOf(profile) {
   const spent = [...Object.values(village.built), ...Object.values(village.decor ?? {})].reduce((sum, b) => sum + b.price, 0)
   const raised = Object.values(village.steps ?? {}).reduce((sum, steps) => sum + Object.keys(steps).length, 0) * STEP_COINS
   const worn = Object.values(village.wear ?? {}).reduce((sum, w) => sum + w.price, 0)
+  const repaired = Object.values(village.games ?? {}).reduce((sum, g) => sum + g.price, 0)
   const cleared = Object.values(village.wild?.cleared ?? {}).reduce((sum, n) => sum + n, 0)
   const thanks = Object.values(village.friends ?? {}).flatMap(Object.values).reduce((sum, n) => sum + n, 0)
-  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised - spent - worn - cleared)
+  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised - spent - worn - cleared - repaired)
 }
 
 // An exam that was passed at any level, also in the time of the old map.
@@ -195,6 +197,10 @@ export function mergeVillage(a, b) {
   if (a.wear || b.wear) {
     out.wear = { ...a.wear }
     for (const [part, w] of Object.entries(b.wear ?? {})) if (!out.wear[part] || w.at < out.wear[part].at) out.wear[part] = w
+  }
+  if (a.games || b.games) {
+    out.games = { ...a.games }
+    for (const [id, g] of Object.entries(b.games ?? {})) if (!out.games[id] || g.at < out.games[id].at) out.games[id] = g
   }
   if (a.wild || b.wild) out.wild = mergeWild(a.wild, b.wild)
   const wishes = laterWishes(a.wishes, b.wishes)

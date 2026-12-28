@@ -7,7 +7,7 @@
 //   cleared  what is gone, with the coins it took (less than nothing when more was found below it)
 //
 // What stands there from the beginning is not saved: every place has a fixed square of the island as its id.
-import { DECOR, standing } from '../lib/decor.js'
+import { DECOR, decorKind, standing } from '../lib/decor.js'
 import { coinsOf, openRegions } from '../lib/village.js'
 import { roomAt } from './placing.js'
 import { LANDS, random, shore, visitSpot, PLOTS, CASTLE, HOME } from './terrain.js'
@@ -77,7 +77,10 @@ export function wildOf(profile, open = openRegions(profile)) {
   const later = Object.entries(wild.grown)
     .filter(([, g]) => byId.has(g.kind))
     .map(([id, g]) => ({ id, ...g, turn: hash(id)() * 6.28, r: byId.get(g.kind).r }))
-  return [...firstWild(), ...later].filter((w) => !(w.id in wild.cleared)).filter(inOpen(open))
+  // Never through a decoration: a place can become free for wild plants after something was put next to it.
+  const decor = standing(profile)
+  const first = firstWild().filter((w) => decor.every((d) => !near(d, w.x, w.z, (w.r + decorKind(d.kind).r) * 0.8)))
+  return [...first, ...later].filter((w) => !(w.id in wild.cleared)).filter(inOpen(open))
 }
 
 // The first time it makes the island wild, except where decorations stand already. After that something new

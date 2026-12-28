@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
 import { Film, quality, SkyDome, SkyLight } from './Look.jsx'
 import { Butterflies, Motes } from './Particles.jsx'
-import { Bench, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Resident, Supplies, Walker } from './Things.jsx'
+import { Bench, BeachPile, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Resident, Supplies, Walker } from './Things.jsx'
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
 import { useT } from '../lib/i18n.js'
 import { isWinter } from '../winter/season.js'
@@ -291,6 +291,7 @@ const WISHING = { current: { talking: true } }
 // `open` lists the lands without mist, `look` ({ id, n }) sends the camera to one of them.
 // `visit` is the id of the plot (or 'castle') where a lesson, story or scene is going on, or null for the view
 // of the whole island. `flags` holds the ids of the plots whose exam was passed.
+// `broken` lists the mini games whose place is not repaired yet.
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
 // the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
 // `wild` is what grows wild (wild.js), `cleared` the places where something has just gone.
@@ -299,7 +300,7 @@ const WISHING = { current: { talking: true } }
 // function that gives the middle of the view.
 // `hero` is the look of the explorer's character (look.js); it stands at the plot `heroAt`, or strolls at home.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, broken, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -352,7 +353,8 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         {BENCHES.map((b) => (
           <Bench key={b.x} {...b} />
         ))}
-        <Pier />
+        <Pier broken={broken.includes('dive')} />
+        {game !== 'falling' && <BeachPile broken={broken.includes('falling')} />}
         <Model name="wreck" visible={game !== 'dive'} position={[WRECK.x, 0.02, WRECK.z]} rotation-y={WRECK.turn} scale={1.12} />
         <Model name="arch" position={[ARCH.x, -0.1, ARCH.z]} rotation-y={ARCH.turn} scale={1.05} />
         <Motes kind="spray" at={SPRAY} />
@@ -433,7 +435,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         GAME_SIGNS.map(({ id, at }) => (
           <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>
             <button type="button" className="plot-sign is-game" onClick={() => onGame(id)}>
-              <span aria-hidden="true">{GAME_ICONS[id]}</span> {t(GAME_NAMES[id])}
+              <span aria-hidden="true">{broken.includes(id) ? '🔧' : GAME_ICONS[id]}</span> {t(GAME_NAMES[id])}
             </button>
           </Html>
         ))}

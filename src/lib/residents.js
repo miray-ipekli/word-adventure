@@ -7,10 +7,11 @@
 // Whether a wish is fulfilled is read from the progress itself (a lesson finished after `at`, a bench that
 // stands on the island), so it does not matter on which device it happened. Hearts and coins follow from
 // `friends`, which only grows.
-import { decorKind, DECOR, standing } from './decor.js'
+import { decorKind, DECOR, onSale, standing } from './decor.js'
 import { canPlay, gameWords } from './games.js'
 import { islandState } from './islands.js'
 import { canPlayMemory } from './memory.js'
+import { isRepaired } from './places.js'
 import { todayKey } from './progress.js'
 import { layout } from './village.js'
 
@@ -78,7 +79,7 @@ const SAY = {
   ],
 }
 const LEVEL_AT = { beginner: 0, intermediate: 1, advanced: 2 }
-const PLURAL = { flowers: ['some flowers', 'Our island needs some flowers. Can you plant them?'] }
+const PLURAL = { flowers: ['some flowers', 'Our island needs some flowers. Can you plant them?'], mushrooms: ['some mushrooms', 'Our island needs some mushrooms. Can you plant them?'] }
 
 // The words of a wish: { en, tr }.
 export function wishText(wish, level) {
@@ -120,13 +121,13 @@ const ASKS = {
   },
   game(profile, topic, roll) {
     const words = gameWords(profile)
-    const games = [...(canPlay(words) ? ['dive', 'falling'] : []), ...(canPlayMemory(words) ? ['memory'] : [])]
+    const games = [...(canPlay(words) ? ['dive', 'falling'] : []), ...(canPlayMemory(words) ? ['memory'] : [])].filter((id) => isRepaired(profile, id))
     return games.length ? { ask: 'game', what: pick(games, roll) } : null
   },
   // Only what does not stand on the island yet, so putting it up is what fulfils the wish.
   decor(profile, topic, roll) {
     const there = new Set(standing(profile).map((d) => d.kind))
-    const kinds = DECOR.filter((d) => d.price <= DEAREST && !there.has(d.id))
+    const kinds = DECOR.filter((d) => d.price <= DEAREST && onSale(d) && !there.has(d.id))
     return kinds.length ? { ask: 'decor', what: pick(kinds, roll).id } : null
   },
 }

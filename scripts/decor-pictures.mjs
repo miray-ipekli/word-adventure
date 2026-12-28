@@ -17,7 +17,7 @@ for (let i = 0; i < 60; i++) {
 }
 const browser = await chromium.launch({ channel: 'chrome', args: ['--ignore-gpu-blocklist', '--use-angle=d3d11'] })
 try {
-  const page = await browser.newPage({ viewport: { width: 1152, height: 1344 } })
+  const page = await browser.newPage({ viewport: { width: 1152, height: 1920 } })
   page.on('pageerror', (e) => console.log('ERROR', e.message))
   await page.goto(url)
   await page.waitForFunction(() => window.done, null, { timeout: 40_000 })

@@ -22,6 +22,9 @@ export { expect }
 // The storm that made the island wild is over, and nothing new comes up during a test.
 export const SETTLED = { seen: 9e5, grown: {}, cleared: {} }
 
+// The places of the mini games are open.
+export const REPAIRED = { falling: { at: 1, price: 0 }, dive: { at: 1, price: 0 } }
+
 // An explorer that lives only in this browser. `overrides` changes any progress field.
 export function explorer(overrides = {}) {
   const now = Date.now()
@@ -45,7 +48,7 @@ export function explorer(overrides = {}) {
     starred: {},
     createdAt: now,
     // one building, so the island opens without the welcome
-    village: { at: now, from: 0, built: { animals: { at: now, price: 0, plot: 'p1' } }, wild: SETTLED },
+    village: { at: now, from: 0, built: { animals: { at: now, price: 0, plot: 'p1' } }, wild: SETTLED, games: REPAIRED },
     ...overrides,
   }
 }

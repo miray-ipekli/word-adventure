@@ -8,6 +8,7 @@ import { Copies, flowerGeometry, Model, ModelCopies, paint } from './Things.jsx'
 import { Motes } from './Particles.jsx'
 import { bump } from './bumps.js'
 import { decorKind } from '../lib/decor.js'
+import { BULBS, MORE } from './more-shapes.js'
 import { heightAt } from './terrain.js'
 
 export const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
@@ -271,7 +272,7 @@ const SHAPES = {
 }
 
 const made = {}
-const shape = (name) => (made[name] ??= SHAPES[name]())
+const shape = (name) => (made[name] ??= MORE[name] ? join(MORE[name]()) : SHAPES[name]())
 let painted
 export const material = () => (painted ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))
 const Painted = ({ name, ...props }) => <mesh geometry={shape(name)} material={material()} castShadow receiveShadow {...props} />
@@ -340,6 +341,57 @@ function Water() {
   )
 }
 
+// An animal breathes and looks around now and then. `head` and `tail` say where they are joined on.
+const PETS = {
+  rabbit: { head: [0, 0.27, 0.12] },
+  duck: { head: [0, 0.39, 0.15] },
+  cat: { head: [0, 0.4, 0.05], tail: [0, 0.05, -0.12] },
+  dog: { head: [0, 0.42, 0.18], tail: [0, 0.3, -0.22] },
+}
+const looks = (t) => Math.sin(t * 0.5) * Math.max(0, Math.sin(t * 0.23)) * 0.8
+function Pet({ kind }) {
+  const { head, tail } = PETS[kind]
+  return (
+    <>
+      <Moving move={(o, t) => o.scale.set(1, 1 + Math.sin(t * 2.4) * 0.018, 1)}>
+        <Painted name={kind} />
+      </Moving>
+      <Moving position={head} move={(o, t) => o.rotation.set(Math.sin(t * 1.1) * 0.08, looks(t), Math.sin(t * 0.7) * 0.08)}>
+        <Painted name={`${kind}Head`} />
+      </Moving>
+      {tail && (
+        <Moving position={tail} move={(o, t) => (kind === 'dog' ? (o.rotation.z = Math.sin(t * 11) * 0.45) : (o.rotation.y = Math.sin(t * 1.6) * 0.35))}>
+          <Painted name={`${kind}Tail`} />
+        </Moving>
+      )}
+    </>
+  )
+}
+
+// The wheel turns and the cabins stay upright.
+function Ferris() {
+  const cabins = useRef([])
+  return (
+    <>
+      <Painted name="ferris" />
+      <Moving
+        position-y={1.38}
+        move={(o, t) => {
+          o.rotation.z = t * 0.22
+          for (const c of cabins.current) c.rotation.z = -t * 0.22
+        }}
+      >
+        <Painted name="wheel" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <group key={i} ref={(c) => c && (cabins.current[i] = c)} position={[Math.sin((i * Math.PI) / 4) * 1.02, Math.cos((i * Math.PI) / 4) * 1.02, 0]}>
+            <Painted name={`cabin${i}`} />
+          </group>
+        ))}
+      </Moving>
+    </>
+  )
+}
+
 const PACK = {
   palm: ['palm', 1],
   plant: ['bush', 1.7],
@@ -382,9 +434,36 @@ export function Thing({ kind }) {
         <Painted name="boat" />
       </Moving>
     )
+  if (PETS[kind]) return <Pet kind={kind} />
+  if (kind === 'ferris') return <Ferris />
   return (
     <>
       <Painted name={kind} />
+      {kind === 'carousel' && (
+        <Moving move={(o, t) => (o.rotation.y = t * 0.45)}>
+          <Painted name="ride" />
+        </Moving>
+      )}
+      {kind === 'beehive' &&
+        [0, 1, 2].map((i) => (
+          <Moving key={i} position={[0.3, 0.5, 0]} move={(o, t) => o.position.set(Math.cos(t * 1.3 + i * 2.1) * 0.34, 0.5 + Math.sin(t * 2.7 + i) * 0.1, Math.sin(t * 1.3 + i * 2.1) * 0.34)}>
+            <Painted name="bee" />
+          </Moving>
+        ))}
+      {kind === 'xmastree' && (
+        <>
+          {BULBS.map((b, i) => (
+            <mesh key={i} position={b.at}>
+              <sphereGeometry args={[0.04, 8, 6]} />
+              <meshBasicMaterial color={b.color} />
+            </mesh>
+          ))}
+          <mesh position-y={1.47}>
+            <octahedronGeometry args={[0.11]} />
+            <meshBasicMaterial color="#ffd23f" />
+          </mesh>
+        </>
+      )}
       {kind === 'campfire' && (
         <>
           <Fire />
@@ -400,7 +479,7 @@ export function Thing({ kind }) {
 const groundAt = (x, z) => Math.max(0, heightAt(x, z))
 
 // Unseen, but it catches the taps: a finger would miss a thin lamp or go between the planks of a bench.
-const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9, icecream: 1.2, signpost: 1.1, clock: 1.4, globe: 1, robot: 1, easel: 1, birdhouse: 1.3, camera: 1.2 }
+const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9, icecream: 1.2, signpost: 1.1, clock: 1.4, globe: 1, robot: 1, easel: 1, birdhouse: 1.3, camera: 1.2, appletree: 1.3, beehive: 0.75, treehouse: 2.2, carousel: 1.6, ferris: 2.4, snowman: 1.2, xmastree: 1.5 }
 const area = new THREE.Object3D()
 export function TapAreas({ items, onTap }) {
   const ref = useRef()
@@ -433,7 +512,7 @@ export function TapAreas({ items, onTap }) {
 
 // What stands on the island; a tap opens its card. All things of a kind that does not move are drawn in
 // one step, so a full island stays quick.
-const MOVING = ['swing', 'balloon', 'boat', 'campfire', 'fountain']
+const MOVING = ['swing', 'balloon', 'boat', 'campfire', 'fountain', 'beehive', 'carousel', 'ferris', 'xmastree', ...Object.keys(PETS)]
 export function Decorations({ items, hidden, onTap }) {
   const shown = items.filter((d) => !hidden(d))
   const key = shown.map((d) => d.id).join()

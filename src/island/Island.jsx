@@ -37,7 +37,10 @@ import { canPlace, freeSpot } from './placing.js'
 import { plotById } from './terrain.js'
 import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
 import { clearWild, foundBelow, growWild, WILD_HOURS, wildKind, wildOf } from './wild.js'
-import { WildCard } from './Wild.jsx'
+import { Pay, WildCard } from './Wild.jsx'
+import { isRepaired, repair, REPAIRS } from '../lib/places.js'
+import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
+import { GAME_SPOTS } from './terrain.js'
 import { GiftCard, WishBox, WishRows } from './Wishes.jsx'
 import './island.css'
 
@@ -62,6 +65,12 @@ function saveTold(id, parts) {
 // `stage` is the step of the building (village.js), `level` how large the finished house is.
 const staged = (stage) => ({ stage, level: Math.max(1, stage - ROOF + 1) })
 const GAMES = { dive: TreasureDive, falling: FallingWords, memory: MemoryGame }
+const BROKEN = {
+  memory: 'The picnic table waits for company. Put up your first building, then you can play cards here.',
+  falling: 'The storm left a mess on the beach. Tidy it up, and you can catch the falling crates here.',
+  dive: 'The pier is broken. Repair it, and you can dive for treasure from here.',
+}
+
 const SCENES = { story: StoryTower, roleplay: RolePlay }
 const DIP = 1350 // the flight to the pier, before the camera goes under water
 const SPLASH = 260 // the splash covers the screen after this
@@ -353,6 +362,16 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     tell({ coins: 0, grown: [], won: [], gone: w, found })
   }
 
+  const fix = (game) => {
+    if (REPAIRS[game] > coins) return
+    update((p) => repair(p, game))
+    setCleared((list) => [...list.slice(-3), { id: `repair-${game}`, kind: 'repair', ...GAME_SPOTS[game], at: 0 }])
+    setActive(`fixed-${game}`)
+    popElement(purse.current)
+    play('fanfare')
+    react('cheer')
+  }
+
   // ---- Decorations ----
   const decor = useMemo(() => standing(profile), [profile.village?.decor])
   const others = useMemo(() => (placing ? decor.filter((d) => d.id !== placing.id) : decor), [decor, placing?.id])
@@ -386,6 +405,10 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const canGame = { dive: canPlay(words), falling: canPlay(words), memory: canPlayMemory(words) }
   const openGame = (game) => {
     if (run || placing) return
+    if (!isRepaired(profile, game)) {
+      if (GAME_SPOTS[game]) setLook({ at: GAME_SPOTS[game] })
+      return pick(`repair-${game}`)
+    }
     if (!canGame[game]) return setActive('few-words')
     Object.assign(scene.current, { depth: 0, level: 0, at: 0, crate: null, caught: 0 })
     setActive(null)
@@ -454,6 +477,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     onMist: (id) => pick(`mist-${id}`),
     active,
     onGame: openGame,
+    broken: Object.keys(GAMES).filter((id) => !isRepaired(profile, id)),
     onPlot: pick,
     onPip: () => {
       play('chirp')
@@ -619,6 +643,26 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           </button>
         </Card>
       )
+    if (active?.startsWith('repair-')) {
+      const game = active.slice(7)
+      return (
+        <Card title={`${GAME_ICONS[game]} ${t(GAME_NAMES[game])}`} onClose={close}>
+          <p>{t(BROKEN[game])}</p>
+          {REPAIRS[game] && <Pay label={t('Repair it:')} price={REPAIRS[game]} coins={coins} onPay={() => fix(game)} onEarn={() => pick('quests')} />}
+        </Card>
+      )
+    }
+    if (active?.startsWith('fixed-')) {
+      const game = active.slice(6)
+      return (
+        <Card title={`🎉 ${t('Good as new!')}`} onClose={close}>
+          <p>{t('This place is open now. Play here as often as you like.')}</p>
+          <button type="button" className="btn btn-primary btn-block" onClick={() => openGame(game)}>
+            <span aria-hidden="true">{GAME_ICONS[game]}</span> {t('Play now')}
+          </button>
+        </Card>
+      )
+    }
     if (active?.startsWith('wild-')) {
       const w = wild.find((x) => x.id === active.slice(5))
       return w ? <WildCard wild={w} coins={coins} onClose={close} onClear={() => clear(w)} onEarn={() => pick('quests')} onSay={(text) => sound.on && speak(text)} /> : null

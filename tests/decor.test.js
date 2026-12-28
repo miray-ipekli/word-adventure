@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buyDecor, DECOR, DECOR_GROUPS, DECOR_MAX, decorOf, moveDecor, standing, storeDecor, stored } from '../src/lib/decor.js'
+import { buyDecor, DECOR, DECOR_GROUPS, DECOR_MAX, decorOf, moveDecor, onSale, standing, storeDecor, stored } from '../src/lib/decor.js'
 import { coinsOf, mergeVillage, startVillage } from '../src/lib/village.js'
+import { WINTER_LAST_DAY } from '../src/winter/season.js'
 import { canPlace, freeSpot, inTheWay } from '../src/island/placing.js'
 import { CASTLE, HOME, LANDS, PLOTS, plotById, visitSpot } from '../src/island/terrain.js'
 
@@ -9,13 +10,23 @@ const rich = (coins) => ({ ...startVillage({ xpLog: {}, islands: {}, cards: {}, 
 const spot = { x: 1.234, z: 5.678, turn: 0 }
 const ALL = LANDS.map((l) => l.id)
 
-test('every decoration has a group, a price between 5 and 120, and both names', () => {
+test('every decoration has a group, a price between 5 and 250, and both names', () => {
   assert.equal(new Set(DECOR.map((d) => d.id)).size, DECOR.length)
   for (const d of DECOR) {
     assert.ok(DECOR_GROUPS.some((g) => g.id === d.group), d.id)
-    assert.ok(d.price >= 5 && d.price <= 120, d.id)
+    assert.ok(d.price >= 5 && d.price <= 250, d.id)
     assert.ok(d.en && d.tr && d.r > 0, d.id)
   }
+})
+
+test('winter things are only sold in winter, and stay when they were bought', () => {
+  const { year, month, day } = WINTER_LAST_DAY
+  const [winter, spring] = [Date.UTC(year, month - 1, day - 1), Date.UTC(year, month, day + 5)]
+  const p = buyDecor(rich(100), 'a', 'snowman', spot, winter)
+  assert.equal(standing(p).length, 1)
+  assert.equal(buyDecor(p, 'b', 'igloo', spot, spring), p)
+  assert.equal(standing(moveDecor(p, 'a', { x: 3, z: 4, turn: 0 }, spring)).length, 1)
+  assert.deepEqual([...new Set(DECOR.filter((d) => !onSale(d, spring)).map((d) => d.group))], ['winter'])
 })
 
 test('buying costs coins once; moving and storing are free and lose nothing', () => {
@@ -76,7 +87,7 @@ test('nothing stands on a path, at a building, in the sea or in the mist', () =>
 
 test('even the biggest things find room on the first land, and keep apart', () => {
   const others = []
-  for (const kind of ['fountain', 'gazebo', 'swing', 'taxi', 'balloon', 'boat', 'umbrella', 'bench', 'tree', 'lamp']) {
+  for (const kind of ['ferris', 'carousel', 'treehouse', 'fountain', 'gazebo', 'swing', 'taxi', 'balloon', 'boat', 'umbrella', 'bench', 'tree', 'lamp']) {
     const at = freeSpot(kind, 0, 3, { open: ['first'], others })
     assert.ok(at, kind)
     assert.equal(canPlace(kind, at.x, at.z, { open: ['first'], others }), true)

@@ -1,8 +1,8 @@
-// The New Year look of the island: snow on the ground and in the air, a snowman and a decorated tree. It is temporary and switches itself off after WINTER_LAST_DAY.
+// The New Year look of the island: snow on the ground and in the air, and winter things in the shop. It is temporary and switches itself off after WINTER_LAST_DAY.
 //
 // To turn it off early: set WINTER_ON to false.
 // To remove it for good: delete src/winter, src/island/Winter.jsx and tests/winter.test.js, then the
-// isWinter lines in src/island.
+// isWinter lines in src/island and src/lib/decor.js (what explorers bought stays).
 export const WINTER_ON = true
 export const WINTER_LAST_DAY = { year: 2027, month: 1, day: 15 }
 

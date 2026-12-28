@@ -9,7 +9,7 @@ import { uniforms as light } from './daylight.js'
 import { Burst } from './Particles.jsx'
 import { ROOF } from '../lib/village.js'
 import { now } from './daylight.js'
-import { heightAt, PIER, plotById, random } from './terrain.js'
+import { beachSpot, heightAt, PIER, plotById, random } from './terrain.js'
 
 const ISLAND = `${import.meta.env.BASE_URL}models/island.glb`
 const OWN = `${import.meta.env.BASE_URL}models/own.glb` // made for this island, see scripts/blender-models.py
@@ -191,9 +191,37 @@ export function Bench({ x, z, turn }) {
   )
 }
 
-export function Pier() {
+// Where the crates come down: a mess after the storm, a neat stack when it was tidied up.
+const { pile: PILE, turn: PILE_TURN } = beachSpot()
+export function BeachPile({ broken }) {
+  const y = heightAt(PILE.x, PILE.z)
+  return (
+    <group position={[PILE.x, y, PILE.z]} rotation-y={PILE_TURN}>
+      {broken ? (
+        <>
+          <Model name="crate_A_big" position={[-0.25, -0.05, 0.05]} rotation={[0.35, 0.5, 0.5]} scale={1.7} />
+          <Model name="barrel" position={[0.42, 0.1, 0.1]} rotation={[1.5, 0, 0.7]} scale={1.6} />
+          {[[-0.05, 0.42, 0.4], [0.35, 0.5, -0.7], [-0.6, 0.35, 1.3], [0.1, -0.3, 0.1], [0.65, -0.2, 0.9]].map(([x, z, turn], i) => (
+            <Box key={i} color={i % 2 ? '#94623a' : '#b98a55'} size={[0.62, 0.05, 0.13]} position={[x, 0.03 + i * 0.012, z]} rotation={[0, turn, i % 2 ? 0.12 : -0.06]} />
+          ))}
+        </>
+      ) : (
+        <>
+          <Model name="crate_A_big" position={[-0.22, 0, 0]} rotation-y={0.1} scale={1.6} />
+          <Model name="crate_A_big" position={[0.24, 0, 0.02]} rotation-y={-0.08} scale={1.6} />
+          <Model name="crate_A_big" position={[0.02, 0.36, 0]} rotation-y={0.3} scale={1.5} />
+          <Model name="barrel" position={[0.62, 0, 0.1]} scale={1.5} />
+        </>
+      )}
+    </group>
+  )
+}
+
+const PLANKS = Array.from({ length: 9 }, (_, i) => i)
+export function Pier({ broken = false }) {
   const boat = useRef()
   useFrame(({ clock }) => {
+    if (!boat.current) return
     const t = clock.elapsedTime
     boat.current.position.y = 0.02 + Math.sin(t * 1.3) * 0.035
     boat.current.rotation.z = Math.sin(t * 1.1) * 0.05
@@ -217,11 +245,19 @@ export function Pier() {
   }, [])
   return (
     <group position={[PIER.x, 0, PIER.z]} rotation-y={PIER.turn}>
-      {Array.from({ length: 9 }, (_, i) => (
+      {broken && (
+        <>
+          <Box color="#94623a" size={[0.8, 0.06, 0.2]} position={[0.75, 0.05, 1.3]} rotation={[0.1, 0.9, 0.15]} />
+          <Box color="#c98f55" size={[0.7, 0.06, 0.2]} position={[-0.8, 0.04, 1.7]} rotation={[-0.08, -0.5, -0.1]} />
+          <Box color="#d79e63" size={[0.92, 0.07, 0.25]} position={[0.12, 0.17, 1.12]} rotation={[0.3, 0.2, 0.55]} />
+          <Box color="#c98f55" size={[0.92, 0.07, 0.25]} position={[-0.1, 0.27, 1.92]} rotation={[-0.2, -0.1, -0.35]} />
+        </>
+      )}
+      {PLANKS.filter((i) => !broken || i < 4 || i === 6).map((i) => (
         <Box key={i} color={i % 2 ? '#c98f55' : '#d79e63'} size={[0.92, 0.07, 0.25]} position={[0, 0.36, i * 0.28 - 0.3]} rotation-y={i % 3 ? 0.012 : -0.03} />
       ))}
       {[0.5, 1.9].flatMap((z) => [-0.42, 0.42].map((x) => <Box key={`${x}${z}`} color="#94623a" size={[0.1, 1.2, 0.1]} position={[x, 0, z]} />))}
-      <group ref={boat} position={[1.25, 0, 1.5]} rotation-y={-1.3}>
+      {!broken && <group ref={boat} position={[1.25, 0, 1.5]} rotation-y={-1.3}>
         <mesh geometry={hull} castShadow receiveShadow>
           <meshStandardMaterial color="#e8604c" roughness={0.7} />
         </mesh>
@@ -230,7 +266,7 @@ export function Pier() {
         <mesh geometry={sail} position={[0.15, 0.4, 0]} castShadow>
           <meshStandardMaterial color="#fffaf0" side={THREE.DoubleSide} />
         </mesh>
-      </group>
+      </group>}
     </group>
   )
 }

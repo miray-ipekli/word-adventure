@@ -248,6 +248,9 @@ export function pierSpot(tall = false) {
   return { camera: at(tall ? 7.5 : 6.5), look: at(1.9), sign: at(1) }
 }
 
+// Where the mini games are that have to be repaired first.
+export const GAME_SPOTS = { falling: beachSpot().pile, dive: { ...pierSpot().sign, y: 0.45 } }
+
 // Plants and rocks keep clear of the beach of the crates and of the picnic table.
 export function clearOfGames(x, z) {
   const b = beachSpot()

@@ -1,7 +1,7 @@
 // The shop of decorations, the bar while one is being placed, and the card of one that stands on the island.
 // Their English names are words to learn too: a tap reads them aloud.
 import { useState } from 'react'
-import { ALL_DECOR, DECOR, DECOR_GROUPS, DECOR_MAX, decorKind, standing, stored } from '../lib/decor.js'
+import { ALL_DECOR, DECOR, DECOR_GROUPS, DECOR_MAX, decorKind, onSale, standing, stored } from '../lib/decor.js'
 import { useT } from '../lib/i18n.js'
 import { play } from '../lib/sound.js'
 import { Card, Coins } from './Island.jsx'
@@ -23,6 +23,7 @@ export function Shop({ profile, coins, onClose, onBuy, onTake, onSay }) {
   const [tab, setTab] = useState(DECOR_GROUPS[0].id)
   const [note, setNote] = useState(null)
   const kept = stored(profile)
+  const groups = DECOR_GROUPS.filter((g) => DECOR.some((d) => d.group === g.id && onSale(d)))
   const full = standing(profile).length >= DECOR_MAX
   const open = tab === 'stored' && !kept.length ? DECOR_GROUPS[0].id : tab
   const show = (id) => {
@@ -40,7 +41,7 @@ export function Shop({ profile, coins, onClose, onBuy, onTake, onSay }) {
   return (
     <Card title={<>🛒 {t('Decorate')} <Coins n={coins} /></>} onClose={onClose} className="is-shop">
       <div className="shop-tabs">
-        {DECOR_GROUPS.map((g) => (
+        {groups.map((g) => (
           <button key={g.id} type="button" aria-pressed={open === g.id} onClick={() => show(g.id)}>
             {t(g.name)}
           </button>

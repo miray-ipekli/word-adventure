@@ -143,9 +143,10 @@ export function WildThings({ items, hidden, onTap, cleared, chosen }) {
       {kinds.map(([kind, list]) => list.length > 0 && <Copies key={`${kind}${list.length}`} geometry={shape(kind)} material={material()} items={list} />)}
       {shown.length > 0 && <TapAreas key={shown.length} items={shown} onTap={onTap} />}
       {cleared.map((c) => (
-        <group key={c.id} position={[c.x, heightAt(c.x, c.z), c.z]}>
+        <group key={c.id} position={[c.x, c.y ?? heightAt(c.x, c.z), c.z]}>
           <Motes kind="puff" at={HERE} once />
-          <Motes kind={c.kind === 'crate' || c.kind === 'barrel' || c.kind === 'log' ? 'chips' : c.kind === 'boulder' ? 'stones' : 'leaves'} at={HERE} once />
+          {c.kind === 'repair' && <Motes kind="confetti" at={HERE} once />}
+          <Motes kind={c.kind === 'repair' || c.kind === 'crate' || c.kind === 'barrel' || c.kind === 'log' ? 'chips' : c.kind === 'boulder' ? 'stones' : 'leaves'} at={HERE} once />
         </group>
       ))}
     </>
@@ -153,10 +154,32 @@ export function WildThings({ items, hidden, onTap, cleared, chosen }) {
 }
 const HERE = [[0, 0.15, 0]]
 
+// A button that costs coins, and the way to earn them when there are too few.
+export function Pay({ label, price, coins, onPay, onEarn }) {
+  const t = useT()
+  const missing = price - coins
+  return (
+    <>
+      <button type="button" className="btn btn-primary btn-block" disabled={missing > 0} onClick={onPay}>
+        {label} <Coins n={price} />
+      </button>
+      {missing > 0 && (
+        <>
+          <p className="island-need">
+            {t('Still missing:')} <Coins n={missing} />. {t('Take a lesson or play a mini game to earn them.')}
+          </p>
+          <button type="button" className="btn btn-block" onClick={onEarn}>
+            <span aria-hidden="true">📋</span> {t('Earn coins')}
+          </button>
+        </>
+      )}
+    </>
+  )
+}
+
 export function WildCard({ wild, coins, onClear, onEarn, onClose, onSay }) {
   const t = useT()
   const k = wildKind(wild.kind)
-  const missing = k.price - coins
   return (
     <Card title="" onClose={onClose}>
       <div className="decor-head">
@@ -174,19 +197,7 @@ export function WildCard({ wild, coins, onClear, onEarn, onClose, onSay }) {
         </div>
       </div>
       <p>{t('It takes up room. Clear it and something nice can stand here. Who knows what lies below…')}</p>
-      <button type="button" className="btn btn-primary btn-block" disabled={missing > 0} onClick={onClear}>
-        {t('Clear it:')} <Coins n={k.price} />
-      </button>
-      {missing > 0 && (
-        <>
-          <p className="island-need">
-            {t('Still missing:')} <Coins n={missing} />. {t('Take a lesson or play a mini game to earn them.')}
-          </p>
-          <button type="button" className="btn btn-block" onClick={onEarn}>
-            <span aria-hidden="true">📋</span> {t('Earn coins')}
-          </button>
-        </>
-      )}
+      <Pay label={t('Clear it:')} price={k.price} coins={coins} onPay={onClear} onEarn={onEarn} />
     </Card>
   )
 }

@@ -217,9 +217,9 @@
 @media (prefers-reduced-motion: reduce) { .island-over { animation: none; } }
 
 /* ---------- The shop ---------- */
-.decor-pic { display: block; width: 72px; aspect-ratio: 1; margin: 0 auto; background: url('../assets/decor.webp') calc(var(--col) * 20%) calc(var(--row) * 16.667%) / 600% 700%; }
+.decor-pic { display: block; width: 72px; aspect-ratio: 1; margin: 0 auto; background: url('../assets/decor.webp') calc(var(--col) * 20%) calc(var(--row) * 11.111%) / 600% 1000%; }
 .is-shop h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.shop-tabs { display: flex; gap: 6px; margin: 10px 0; }
+.shop-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .shop-tabs button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; border: 2px solid #ead9b0; border-radius: 999px; background: #fffdf6; color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 0.95rem; cursor: pointer; }
 .shop-tabs button[aria-pressed='true'] { background: #ffc83c; border-color: #e0a31c; }
 .shop-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 0; padding: 0 0 4px; list-style: none; max-height: min(46vh, 380px); overflow-y: auto; }

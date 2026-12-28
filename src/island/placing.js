@@ -1,11 +1,9 @@
 // Where a decoration may stand. No Three.js here, so it can be tested on its own.
 import { decorKind } from '../lib/decor.js'
-import { isWinter } from '../winter/season.js'
 import { ARCH, beachSpot, BENCHES, BIG, CASTLE, HOME, LANDS, nature, pathDistance, PIER, PLOTS, PROPS, shore, TABLE, WRECK } from './terrain.js'
 
 const near = (p, x, z, r) => Math.hypot(p.x - x, p.z - z) < r
 const SOLID = ['tree_single_A', 'tree_single_B', 'palm', 'rock_single_C']
-export const WINTER_SPOTS = [{ x: -1.75, z: 3 }, { x: 2.35, z: 3.5 }] // the snowman and the decorated tree
 const pierMiddle = { x: PIER.x + Math.sin(PIER.turn) * 1.4, z: PIER.z + Math.cos(PIER.turn) * 1.4 }
 
 // `open` lists the lands without mist, `others` what already stands there: decorations and wild plants (wild.js).
@@ -29,7 +27,6 @@ export function roomAt({ r, sea }, x, z, { open, others = [] }) {
     BIG.every(([, bx, bz, , s]) => !near({ x: bx, z: bz }, x, z, s * 0.95 + r * 0.6)) &&
     PROPS.every(([, px, pz]) => !near({ x: px, z: pz }, x, z, 0.22 + r)) &&
     BENCHES.every((b) => !near(b, x, z, 0.35 + r * 0.8)) &&
-    (!isWinter() || WINTER_SPOTS.every((p) => !near(p, x, z, 0.4 + r * 0.8))) &&
     SOLID.every((k) => nature()[k].every((it) => !near(it, x, z, 0.2 + r * 0.8)))
   )
 }
