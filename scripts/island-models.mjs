@@ -11,12 +11,14 @@ const TILES = ['windmill', 'market', 'blacksmith', 'lumbermill', 'home_A', 'home
 const COLORS = { market: 'yellow', home_A: 'red', windmill: 'red', lumbermill: 'green', home_B: 'blue', well: 'red', blacksmith: 'yellow', archeryrange: 'green', watermill: 'blue', tower_A: 'red' }
 const STATIC = [
   ...TILES.map((name) => [`building_${name}_${COLORS[name]}`, name]),
+  ['building_castle_yellow', 'castle'],
+  ['flag_red', 'flag'],
   ...['building_stage_A', 'building_stage_B', 'building_stage_C', 'building_scaffolding', 'building_grain', 'building_dirt'].map((n) => [n, n.replace('building_', '')]),
   ...['tree_single_A', 'tree_single_B', 'rock_single_A', 'rock_single_C', 'rock_single_E', 'mountain_A_grass_trees', 'mountain_B_grass', 'hills_A_trees', 'hills_B', 'cloud_big', 'cloud_small'].map((n) => [n, n]),
   ...['fence_wood_straight', 'barrel', 'crate_A_big', 'crate_long_A', 'sack', 'resource_lumber', 'resource_stone', 'wheelbarrow', 'tent', 'streetlight', 'bush'].map((n) => [n, n]),
 ]
-const PEOPLE = ['Mage', 'Rogue', 'Barbarian']
-const MOVES = ['Idle', 'Walking_A', 'Cheer']
+const PEOPLE = ['Mage', 'Rogue', 'Barbarian', 'Knight']
+const MOVES = ['Idle', 'Walking_A', 'Cheer', 'Interact']
 const COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }
 const TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }
 
@@ -171,6 +173,6 @@ island.save('public/models/island.glb')
 
 const people = new Pack()
 // The bodies only: no swords, wands or shields on this island.
-const body = (n) => /_(Body|Head|ArmLeft|ArmRight|LegLeft|LegRight|Hat|Cape)$/.test(n)
+const body = (n) => /_(Body|Head|ArmLeft|ArmRight|LegLeft|LegRight|Hat|Helmet|Cape)$/.test(n)
 for (const name of PEOPLE) people.add(find(name), name, { only: body, moves: MOVES })
 people.save('public/models/people.glb')

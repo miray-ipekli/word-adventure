@@ -4,10 +4,13 @@
 import { useEffect, useRef, useState } from 'react'
 import FallingWords from '../components/FallingWords.jsx'
 import MemoryGame from '../components/MemoryGame.jsx'
+import RolePlay from '../components/RolePlay.jsx'
 import Session from '../components/Session.jsx'
+import StoryTower from '../components/StoryTower.jsx'
 import TreasureDive from '../components/TreasureDive.jsx'
 import { finishGame } from '../lib/games.js'
 import { LangRoot } from '../lib/i18n.js'
+import { buildExam } from '../lib/islands.js'
 import { mascotStage, strongCount } from '../lib/mascot.js'
 import { playMusic } from '../lib/music.js'
 import { awardXp, newProgress } from '../lib/progress.js'
@@ -26,6 +29,7 @@ const START = [
 ]
 const SAY_MS = 3200
 const GAMES = { dive: TreasureDive, falling: FallingWords, memory: MemoryGame }
+const SCENES = { story: StoryTower, roleplay: RolePlay }
 const DIP = 1350 // the flight to the pier, before the camera goes under water
 const SPLASH = 260 // the splash covers the screen after this
 
@@ -48,6 +52,7 @@ export default function TrialIsland() {
   const [run, setRun] = useState(null)
   const [moment, setMoment] = useState({ mood: 'idle', say: null, at: -9999, n: 0 })
   const [fps, setFps] = useState(0)
+  const [flags, setFlags] = useState([]) // plots whose exam was passed
   const [ready, setReady] = useState(false)
   const [under, setUnder] = useState(false)
   const [splash, setSplash] = useState(0)
@@ -106,8 +111,20 @@ export default function TrialIsland() {
   }
 
   const learn = () => {
-    setRun({ plot: plot.id, topicId: plot.topic, steps: buildSession(profile, { mode: 'island', topicId: plot.topic, caps }) })
+    setRun({ kind: 'island', plot: plot.id, topicId: plot.topic, steps: buildSession(profile, { mode: 'island', topicId: plot.topic, caps }) })
     setActive(null)
+  }
+  const openScene = (kind) => {
+    setRun({ kind, plot: plot.id, topicId: plot.topic })
+    setActive(null)
+  }
+  const openExam = (p) => {
+    setRun({ kind: 'exam', plot: 'castle', of: p.id, topicId: p.topic, steps: buildExam(profile, p.topic, caps) })
+    setActive(null)
+  }
+  const leave = () => {
+    setMoment((m) => ({ ...m, say: null }))
+    setRun(null)
   }
 
   const setCard = (id, change) => setProfile((p) => ({ ...p, cards: { ...p.cards, [id]: change(p.cards[id]) } }))
@@ -119,14 +136,16 @@ export default function TrialIsland() {
   }
 
   const Game = GAMES[run?.game]
+  const Scene = SCENES[run?.kind]
 
   return (
     <LangRoot lang="tr">
-      <div className={`island-trial ${run ? 'is-lesson' : ''} ${run?.game ? `is-game is-${run.game}` : ''}`}>
+      <div className={`island-trial ${run ? 'is-lesson' : ''} ${run?.game ? `is-game is-${run.game}` : ''} ${run?.kind === 'roleplay' ? 'is-roleplay' : ''}`}>
         <IslandWorld
           plots={plots}
           active={active}
           visit={run?.plot ?? null}
+          flags={flags}
           game={run?.game ?? null}
           under={under}
           scene={scene}
@@ -158,9 +177,13 @@ export default function TrialIsland() {
               onExit={closeGame}
             />
           </div>
+        ) : Scene ? (
+          <div className="in-world">
+            <Scene profile={profile} topicId={run.topicId} actions={actions} world={{ react, scene, slot }} onDone={() => {}} onExit={leave} />
+          </div>
         ) : run ? (
           <div className="in-world">
-            <Session profile={profile} steps={run.steps} mode="island" topicId={run.topicId} actions={actions} world={{ react }} onExit={() => setRun(null)} />
+            <Session profile={profile} steps={run.steps} mode={run.kind} topicId={run.topicId} actions={actions} world={{ react }} onExamDone={(passed) => passed && setFlags((f) => [...new Set([...f, run.of])])} onExit={leave} />
           </div>
         ) : (
           <>
@@ -188,7 +211,25 @@ export default function TrialIsland() {
                 </div>
               </section>
             )}
-            {active && active !== 'pip' && (
+            {active === 'castle' && (
+              <section className="island-card in-world" aria-live="polite">
+                <button type="button" className="island-close" aria-label="Kapat" onClick={() => setActive(null)}>
+                  ✕
+                </button>
+                <h2>🏰 Kale</h2>
+                <p>Her binanın sınavı burada. Geçersen o binaya bayrağın dikilir. Denemede hepsi açık.</p>
+                <div className="pip-stages">
+                  {plots
+                    .filter((p) => p.step === 4)
+                    .map((p) => (
+                      <button key={p.id} type="button" className="plot-sign" onClick={() => openExam(p)}>
+                        <span aria-hidden="true">{flags.includes(p.id) ? '🚩' : p.icon}</span> {p.name}
+                      </button>
+                    ))}
+                </div>
+              </section>
+            )}
+            {active && !['pip', 'castle'].includes(active) && (
               <section className="island-card in-world" aria-live="polite">
                 <button type="button" className="island-close" aria-label="Kapat" onClick={() => setActive(null)}>
                   ✕
@@ -201,9 +242,19 @@ export default function TrialIsland() {
                   </button>
                 )}
                 {plot?.step === 4 && (
-                  <button type="button" className="btn btn-primary btn-block" onClick={learn}>
-                    Derse başla
-                  </button>
+                  <>
+                    <button type="button" className="btn btn-primary btn-block" onClick={learn}>
+                      Derse başla
+                    </button>
+                    <div className="pip-stages">
+                      <button type="button" className="plot-sign" onClick={() => openScene('story')}>
+                        <span aria-hidden="true">📖</span> Hikâye
+                      </button>
+                      <button type="button" className="plot-sign" onClick={() => openScene('roleplay')}>
+                        <span aria-hidden="true">🎭</span> Rol yap
+                      </button>
+                    </div>
+                  </>
                 )}
               </section>
             )}

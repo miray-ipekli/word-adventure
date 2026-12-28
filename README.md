@@ -110,6 +110,7 @@ saklanır ve cihazlar arasında birleşir.
 Oyunun adresinin sonuna `#ada` ekleyince açılır (örneğin http://localhost:5173/#ada). Hiçbir şey kaydetmez; normal oyun bu dosyaları indirmez.
 Kod `src/island/` içinde: adanın şekli `terrain.js`, zemin ve deniz `Land.jsx`, binalar ve kişiler `Things.jsx`, sahne `IslandWorld.jsx`.
 Mini oyunlar da adada oynanır: dalış iskelenin altında, sandıklar kumsalda, kartlar piknik masasında. Sahneleri `GameScenes.jsx`, kuralları normal oyunun bileşenlerinde (`world` verilince 3D sahneyi kullanırlar). Pip'in dört evresi `Pip3D.jsx`.
+Hikâye ve rol yapma binanın önünde sakinle geçer, sınavlar kalededir (kapıdaki şövalye karşılar). Geçilen sınav binaya bayrak diker.
 Modeller KayKit setlerinden (Kay Lousberg, CC0). `scripts/island-models.mjs` kullanılanları `public/models/` içinde iki küçük dosyada toplar.
 
 ## Müzik

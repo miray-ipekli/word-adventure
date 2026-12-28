@@ -43,8 +43,11 @@ export const PLOTS = [
   { id: 'p4', x: 4.6, z: 1.9, turn: -0.75 },
   { id: 'p5', x: 0.1, z: 4.4, turn: 0.15 },
 ]
+// The castle of the exams, on the high ground behind the houses. It is bigger than the other buildings,
+// so people stand further in front of it and the camera stays further away.
+export const CASTLE = { id: 'castle', x: 2.3, z: -5.7, turn: 0.05, front: 0.3, far: 2.2 }
 export const PIER = { x: 3.35, z: 7.5, turn: 0.42 }
-const PATHS = [...[HOME, ...PLOTS].map((p) => [0, 0, p.x, p.z]), [0.1, 4.4, 3.1, 6.9]]
+const PATHS = [...[HOME, ...PLOTS, CASTLE].map((p) => [0, 0, p.x, p.z]), [0.1, 4.4, 3.1, 6.9]]
 
 export function pathDistance(x, z) {
   let best = Math.hypot(x, z) - 0.75 // the round square at the well
@@ -65,12 +68,13 @@ export function pathDistance(x, z) {
 export function visitSpot(plot, far = 7) {
   const f = [Math.sin(plot.turn), Math.cos(plot.turn)]
   const at = (ahead, side) => ({ x: plot.x + f[0] * ahead + f[1] * side, z: plot.z + f[1] * ahead - f[0] * side })
-  return { resident: at(1.75, -0.5), pip: at(1.8, 0.5), camera: at(far, 0.35), look: at(0.9, 0), turn: plot.turn }
+  const near = plot.front ?? 0
+  return { resident: at(1.75 + near, -0.5), pip: at(1.8 + near, 0.5), camera: at(far + (plot.far ?? 0), 0.35), look: at(0.9 + near, 0), flag: at(1.15 + near, plot.x > 0 ? 1.25 : -1.25), turn: plot.turn }
 }
 
 // Trees would stand between the camera and a building.
 const inView = (x, z) =>
-  PLOTS.some((p) => {
+  [...PLOTS, CASTLE].some((p) => {
     const f = [Math.sin(p.turn), Math.cos(p.turn)]
     const ahead = (x - p.x) * f[0] + (z - p.z) * f[1]
     const side = (x - p.x) * f[1] - (z - p.z) * f[0]
@@ -82,7 +86,7 @@ export function isFree(x, z, r = 0.3) {
   if (shore(x, z) < 2.2 + r) return false
   if (pathDistance(x, z) < 0.42 + r) return false
   if (Math.hypot(x - 1.05, z + 2.6) < 1.1 + r) return false // Pip stands here, in sight
-  return [HOME, ...PLOTS].every((p) => Math.hypot(x - p.x, z - p.z) > 1.55 + r)
+  return [HOME, ...PLOTS, CASTLE].every((p) => Math.hypot(x - p.x, z - p.z) > 1.55 + r)
 }
 
 // Trees, bushes, rocks and palms. The same seed always gives the same island.
@@ -103,8 +107,8 @@ export function scatter(seed = 7) {
   const back = (x, z, r) => isFree(x, z, r) && !inView(x, z) && z < 1.5 + Math.abs(x) * 0.25
   const beach = (x, z) => shore(x, z) > 0.55 && shore(x, z) < 1.35 && Math.hypot(x - PIER.x, z - PIER.z) > 2.2
   put('palm', 0.75, 1, beach, 190)
-  put('tree_single_A', 0.42, 1.15, back, 260)
-  put('tree_single_B', 0.42, 1.15, back, 170)
+  put('tree_single_A', 0.42, 1.15, back, 420)
+  put('tree_single_B', 0.42, 1.15, back, 700)
   put('bush', 0.2, 1.1, isFree, 160)
   put('rock_single_C', 0.3, 1.6, (x, z) => shore(x, z) > -0.5 && shore(x, z) < 0.7 && Math.hypot(x - PIER.x, z - PIER.z) > 2, 110)
   put('rock_single_A', 0.2, 1.4, isFree, 25)

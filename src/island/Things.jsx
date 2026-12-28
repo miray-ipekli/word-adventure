@@ -275,12 +275,13 @@ export function Walker({ name, route, speed = 0.5, start = 0 }) {
   )
 }
 
-// The person of a building during a lesson: stands at the door, nods along, and cheers for a right answer.
-export function Resident({ name, at, turn, moment }) {
-  const { scene, animations } = useLoader(GLTFLoader, PEOPLE)
+// The person of a building during a lesson: stands at the door, cheers for a right answer, and moves the
+// hands while `scene.current.talking`.
+export function Resident({ name, at, turn, moment, scene }) {
+  const { scene: people, animations } = useLoader(GLTFLoader, PEOPLE)
   const ref = useRef()
   const state = useMemo(() => {
-    const model = cloneSkinned(scene.getObjectByName(name))
+    const model = cloneSkinned(people.getObjectByName(name))
     model.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true
@@ -289,10 +290,11 @@ export function Resident({ name, at, turn, moment }) {
     })
     const mixer = new THREE.AnimationMixer(model)
     const clip = (move) => mixer.clipAction(animations.find((a) => a.name === `${name}:${move}`))
-    return { model, mixer, idle: clip('Idle'), cheer: clip('Cheer') }
-  }, [scene, animations, name])
+    return { model, mixer, idle: clip('Idle'), cheer: clip('Cheer'), talk: clip('Interact').setEffectiveTimeScale(0.7) }
+  }, [people, animations, name])
   useEffect(() => {
     state.idle.play()
+    state.talk.play().setEffectiveWeight(0)
     return () => state.mixer.stopAllAction()
   }, [state])
   useEffect(() => {
@@ -304,7 +306,9 @@ export function Resident({ name, at, turn, moment }) {
     const weight = THREE.MathUtils.damp(state.weight ?? 0, performance.now() < (state.cheering ?? 0) ? 1 : 0, 12, dt)
     state.weight = weight
     state.cheer.setEffectiveWeight(weight)
-    state.idle.setEffectiveWeight(1 - weight)
+    state.said = THREE.MathUtils.damp(state.said ?? 0, scene.current.talking ? 1 : 0, 7, dt)
+    state.talk.setEffectiveWeight(state.said * (1 - weight))
+    state.idle.setEffectiveWeight((1 - state.said) * (1 - weight))
     state.mixer.update(Math.min(dt, 0.1))
     const sad = moment.mood === 'oops' && performance.now() - moment.at < 1500
     ref.current.rotation.x = THREE.MathUtils.damp(ref.current.rotation.x, sad ? 0.16 : 0, 8, dt)

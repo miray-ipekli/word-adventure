@@ -109,3 +109,36 @@
 .table-slot :is(.memory-back, .memory-face) { transition: visibility 0s 0.13s; }
 .table-slot .memory-card:not(.is-open) .memory-face, .table-slot .memory-card.is-open .memory-back { visibility: hidden; }
 @media (min-aspect-ratio: 1/1) { .in-world .memory-say { justify-content: flex-start; } }
+
+/* ---------- Stories, scenes and exams on the island ---------- */
+.island-card .btn-block + .pip-stages { margin-top: 12px; }
+.talk-slot { width: max-content; max-width: min(300px, 62vw); transform: translateY(-50%); }
+.island-talk { position: relative; margin: 0; padding: 10px 15px; border-radius: 18px; background: #fffdf6; color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 1.08rem; line-height: 1.3; box-shadow: 0 4px 0 rgba(20, 60, 90, 0.25); animation: pop 0.25s ease-out; }
+.island-talk::after { content: ''; position: absolute; top: calc(100% - 1px); left: 34%; border: 9px solid transparent; border-top-color: #fffdf6; border-bottom: 0; }
+.is-roleplay .in-world { pointer-events: none; }
+.is-roleplay .in-world :is(button, .panel, .scene-note, .session-title) { pointer-events: auto; }
+.in-world .session-title { padding: 6px 14px; border-radius: 999px; background: rgba(255, 253, 246, 0.94); box-shadow: 0 3px 0 rgba(20, 60, 90, 0.18); font-size: 1rem; }
+.in-world .scene-note { margin: 0 0 10px; padding: 7px 13px; border: 0; background: rgba(255, 253, 246, 0.94); font-size: 0.95rem; }
+.in-world .order-answer { border-bottom: 3px solid #ead9b0; }
+.in-world .line-play { border-color: #ead9b0; }
+.in-world .story { padding: 16px; gap: 10px; }
+.in-world .story-lines { overflow-y: auto; gap: 2px; }
+.in-world .story-line { font-size: 1.05rem; line-height: 1.4; margin: 0; }
+/* The real Pip stands in the scene, so the drawn one stays away. */
+.in-world :is(.pip-mini, .pip-hero) { display: none; }
+@media (max-aspect-ratio: 1/1) {
+  .in-world .story-lines { max-height: 30vh; }
+  .in-world .end-card { padding: 16px; gap: 10px; }
+  .in-world .end-card > .big-icon { display: none; }
+}
+@media (min-aspect-ratio: 1/1) { .in-world .story-lines { max-height: 44vh; } }
+.in-world .session-title { flex: 0 1 auto; }
+.in-world .btn:not(.btn-ghost) { box-shadow: var(--lift-sm); }
+@media (max-aspect-ratio: 1/1) {
+  .in-world .story { padding: 12px 14px; gap: 7px; }
+  .in-world .story .title-lg { font-size: 1.25rem; }
+  .in-world .story .gloss-hint { font-size: 0.8rem; line-height: 1.25; }
+  .in-world .story-lines { max-height: 25vh; }
+}
+/* The note about the scene makes room for the faces once the answer is there. */
+@media (max-aspect-ratio: 1/1) { .is-roleplay .session-stage:has(.success-note, .error-note) .scene-note { display: none; } }

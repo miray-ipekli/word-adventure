@@ -309,6 +309,7 @@ export default {
   Questions: 'Sorular',
   Sentences: 'Cümleler',
   'Back to the island': 'Adaya dön',
+  'Your flag flies on the island now. You can always come back here.': 'Bayrağın artık adada dalgalanıyor. Buraya istediğin zaman dönebilirsin.',
 
   // ---- Role-play ----
   'Your turn: say this line': 'Sıra sende: bu cümleyi söyle',

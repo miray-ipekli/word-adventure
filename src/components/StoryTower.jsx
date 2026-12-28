@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { islandContent, topicById } from '../data/topics.js'
 import { activeWords } from '../lib/srs.js'
 import { caps, speak, speakLines } from '../lib/speech.js'
@@ -10,7 +11,9 @@ import { SentenceBuilder, SpeakerButton } from './Questions.jsx'
 // "Waiter: Hello!" is shown with the speaker's name, but only the words are read aloud.
 const spoken = (line) => line.replace(/^[A-Z][\w ]{0,20}:\s*/, '')
 
-export default function StoryTower({ profile, topicId, actions, onDone, onExit }) {
+// `world`: on the 3D island the resident of the building tells the story. The line being read is drawn
+// into world.slot, above the resident.
+export default function StoryTower({ profile, topicId, actions, onDone, onExit, world }) {
   const t = useT()
   const { story } = islandContent(topicId, profile.level)
   const terms = useMemo(() => activeWords(profile, topicId).map((w) => w.en), [profile, topicId])
@@ -25,6 +28,16 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
 
   useEffect(() => () => stopRef.current?.(), [])
 
+  const lines = useRef(null)
+  useEffect(() => {
+    if (!world) return
+    world.scene.current.talking = reading >= 0
+    if (reading >= 0) lines.current?.children[reading]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    return () => {
+      world.scene.current.talking = false
+    }
+  }, [reading])
+
   const listenAll = () => {
     if (reading >= 0) return stopRef.current?.()
     stopRef.current = speakLines(story.lines.map(spoken), { onLine: setReading, onEnd: () => setReading(-1) })
@@ -34,6 +47,7 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
     if (picked !== null) return
     const ok = i === story.questions[q][2]
     play(ok ? 'correct' : 'wrong')
+    world?.react(ok ? 'happy' : 'oops')
     setPicked(i)
     if (ok) setScore((s) => ({ ...s, quiz: s.quiz + 1 }))
   }
@@ -50,6 +64,7 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
     const xp = 20 + score.quiz * 5 + score.build * 5
     actions.xp(xp)
     play('fanfare')
+    world?.react('cheer')
     onDone()
     setPhase('done')
   }
@@ -65,6 +80,15 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
         </h1>
       </header>
 
+      {world?.slot &&
+        reading >= 0 &&
+        createPortal(
+          <p className="island-talk" key={reading} aria-hidden="true">
+            {story.lines[reading]}
+          </p>,
+          world.slot,
+        )}
+
       <main className="session-stage">
         {phase === 'read' && (
           <div className="panel sticker story">
@@ -78,7 +102,7 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
                 {reading >= 0 ? `⏹ ${t('Stop')}` : `▶ ${t('Listen to the story')}`}
               </button>
             )}
-            <div className="story-lines">
+            <div className="story-lines" ref={lines}>
               {story.lines.map((line, i) => (
                 <p key={i} className={`story-line ${reading === i ? 'is-reading' : ''}`}>
                   <button type="button" className="line-play" onClick={() => speak(spoken(line))} aria-label={t('Listen to this line')}>
@@ -139,6 +163,7 @@ export default function StoryTower({ profile, topicId, actions, onDone, onExit }
                 locked={built !== null}
                 onResult={(ok) => {
                   play(ok ? 'correct' : 'wrong')
+                  world?.react(ok ? 'happy' : 'oops')
                   setBuilt(ok)
                   if (ok) setScore((s) => ({ ...s, build: s.build + 1 }))
                 }}

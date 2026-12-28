@@ -6,7 +6,7 @@ import { Ground, Sea } from './Land.jsx'
 import { Bench, Building, Clouds, Model, ModelCopies, Pier, Plants, Resident, Walker } from './Things.jsx'
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
 import Pip3D from './Pip3D.jsx'
-import { beachSpot, clearOfGames, DEEP, heightAt, HOME, pierSpot, PLOTS, scatter, TABLE, tableView, visitSpot } from './terrain.js'
+import { beachSpot, CASTLE, clearOfGames, DEEP, heightAt, HOME, pierSpot, PLOTS, scatter, TABLE, tableView, visitSpot } from './terrain.js'
 
 const SKY = '#a9e2f5'
 
@@ -27,7 +27,6 @@ const BENCHES = [
 ]
 const BIG = [
   ['mountain_A_grass_trees', -2.6, -6.1, 0.4, 1.55],
-  ['mountain_B_grass', 1.6, -6.7, 2.2, 1.45],
   ['hills_A_trees', -6.4, -3.6, 1, 1.15],
   ['hills_B', 5.9, -4.6, 0.3, 1.25],
 ]
@@ -63,7 +62,8 @@ function goal(visit, game, { width, height }) {
   if (visit) {
     const spot = visitSpot(visit, tall ? 10.5 : 8)
     const ground = heightAt(visit.x, visit.z)
-    return { eye: v(spot.camera, ground + (tall ? 3.1 : 2.5)), look: v(spot.look, ground + 0.95), shift: tall ? [0, 0.27] : [0.23, 0] }
+    const up = (visit.far ?? 0) * 0.2
+    return { eye: v(spot.camera, ground + (tall ? 3.1 : 2.5) + up), look: v(spot.look, ground + 0.95 + up), shift: tall ? [0, 0.27] : [0.23, 0] }
   }
   if (game === 'falling') {
     const spot = beachSpot(tall)
@@ -191,7 +191,7 @@ function Meter({ onFps }) {
   return null
 }
 
-const LIFT = { market: 1.85, lumbermill: 1.95, windmill: 1.75, home_B: 2.3, blacksmith: 1.95 }
+const LIFT = { market: 1.85, lumbermill: 1.95, windmill: 1.75, home_B: 2.3, blacksmith: 1.95, castle: 3.3 }
 
 function Sign({ plot, model, step, icon, name, active, onTap }) {
   const lift = step === 0 ? 1 : step === 4 ? LIFT[model] : 1.7
@@ -211,15 +211,16 @@ const GAME_SIGNS = [
   { id: 'memory', icon: '🃏', name: 'Kartlar', at: { x: TABLE.x + 0.5, z: TABLE.z, y: 2 } },
 ]
 
-// `visit` is the id of the plot where a lesson is going on, or null for the view of the whole island.
+// `visit` is the id of the plot (or 'castle') where a lesson, story or scene is going on, or null for the view
+// of the whole island. `flags` holds the ids of the plots whose exam was passed.
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
 // the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, active, visit, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, onFps, ready, onReady }) {
+export default function IslandWorld({ plots, active, visit, flags, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, onFps, ready, onReady }) {
   const controls = useRef()
-  const visited = visit ? PLOTS.find((p) => p.id === visit) : null
+  const visited = visit ? [...PLOTS, CASTLE].find((p) => p.id === visit) : null
   const spot = visited && visitSpot(visited)
-  const host = visit && plots.find((p) => p.id === visit).resident
+  const host = visit && (plots.find((p) => p.id === visit)?.resident ?? 'Knight')
   const calm = !visit && !game
   const nature = useMemo(() => {
     const all = scatter()
@@ -254,10 +255,16 @@ export default function IslandWorld({ plots, active, visit, game, under, scene, 
         {plots.map(({ id, model, step }) => (
           <Building key={id} model={model} step={step} plot={PLOTS.find((p) => p.id === id)} onTap={() => onPlot(id)} />
         ))}
+        <Building model="castle" step={4} scale={1.12} plot={CASTLE} onTap={() => onPlot('castle')} />
+        {PLOTS.filter((p) => flags.includes(p.id)).map((p) => {
+          const { x, z } = visitSpot(p).flag
+          return <Model key={p.id} name="flag" position={[x, heightAt(x, z), z]} rotation-y={p.turn + 1.4} scale={4.2} />
+        })}
         {ROUTES.filter(([name]) => name !== host).map(([name, route, start]) => (
           <Walker key={name} name={name} route={route} start={start} />
         ))}
-        {host && <Resident key={visit} name={host} at={spot.resident} turn={spot.turn} moment={moment} />}
+        {host && <Resident key={visit} name={host} at={spot.resident} turn={spot.turn} moment={moment} scene={scene} />}
+        {host && <Talk key={`talk-${visit}`} spot={spot} onSlot={onSlot} />}
         <Games game={game} scene={scene} onSlot={onSlot} onGame={(id) => calm && onGame(id)} />
         <IslandPip spot={spot} game={game} stage={stage} onTap={onPip} moment={moment}>
           {!calm && !under && moment.say && (
@@ -272,6 +279,7 @@ export default function IslandWorld({ plots, active, visit, game, under, scene, 
         </group>
       </Suspense>
       {ready && calm && plots.map((p) => <Sign key={p.id} {...p} plot={PLOTS.find((x) => x.id === p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
+      {ready && calm && <Sign plot={CASTLE} model="castle" step={4} icon="🏰" name="Kale" active={active === 'castle'} onTap={() => onPlot('castle')} />}
       {ready &&
         calm &&
         GAME_SIGNS.map(({ id, icon, name, at }) => (
@@ -285,6 +293,16 @@ export default function IslandWorld({ plots, active, visit, game, under, scene, 
       <Camera controls={controls} visit={visited} game={game} under={under} scene={scene} />
       <Meter onFps={onFps} />
     </Canvas>
+  )
+}
+
+// Room for the words of the resident, above the head. A story or a scene draws its line into it.
+function Talk({ spot, onSlot }) {
+  const at = { x: spot.resident.x * 0.75 + spot.pip.x * 0.25, z: spot.resident.z * 0.75 + spot.pip.z * 0.25 }
+  return (
+    <Html position={[at.x, heightAt(at.x, at.z) + 1.12, at.z]} center zIndexRange={[20, 0]}>
+      <div className="talk-slot" ref={onSlot} />
+    </Html>
   )
 }
 

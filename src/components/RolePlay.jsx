@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { islandContent, topicById } from '../data/topics.js'
 import { caps, listen, matchSentence, MIC_ERRORS, speakThen } from '../lib/speech.js'
 import { play } from '../lib/sound.js'
@@ -11,7 +12,9 @@ const MAX_TRIES = 3
 
 // The Castle scene: the other character speaks, you answer each line out loud.
 // Without a microphone, your lines are built from word tiles instead.
-export default function RolePlay({ profile, topicId, actions, onDone, onExit }) {
+// `world`: on the 3D island the resident of the building plays the other character, and the words appear
+// above the resident (world.slot) instead of in a chat.
+export default function RolePlay({ profile, topicId, actions, onDone, onExit, world }) {
   const t = useT()
   const { roleplay } = islandContent(topicId, profile.level)
   // Switches the rest of the scene to word tiles when speaking is not possible right now.
@@ -28,6 +31,15 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit }) 
   const line = roleplay.lines[at]
   const finished = at >= roleplay.lines.length
   const yourTurn = line?.[0] === 'you'
+  const heard = line && !yourTurn ? line : log.findLast((l) => l[0] === 'npc')
+
+  useEffect(() => {
+    if (!world) return
+    world.scene.current.talking = !!line && !yourTurn
+    return () => {
+      world.scene.current.talking = false
+    }
+  }, [at])
 
   // The other character's lines are read aloud, then the scene moves on.
   useEffect(() => {
@@ -49,6 +61,7 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit }) 
     if (!finished) return
     actions.xp(15 * roleplay.lines.filter((l) => l[0] === 'you').length)
     play('fanfare')
+    world?.react('cheer')
     onDone()
     // Runs once, when the scene ends.
   }, [finished])
@@ -72,6 +85,7 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit }) 
       setTries((n) => n + 1)
       setState('result')
       play(r.score >= PASS ? 'correct' : 'wrong')
+      world?.react(r.score >= PASS ? 'happy' : 'oops')
     } catch (e) {
       setState('idle')
       setError(t(MIC_ERRORS[e.message] ?? 'Something went wrong with the microphone.'))
@@ -90,18 +104,30 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit }) 
       </header>
 
       <main className="session-stage">
-        <p className="scene-note">
-          <Glossed text={roleplay.scene} />
-        </p>
+        {/* On the island the scene speaks for itself after the first answer. */}
+        {!(world && log.some((l) => l[0] === 'you')) && (
+          <p className="scene-note">
+            <Glossed text={roleplay.scene} />
+          </p>
+        )}
 
-        <div className="chat">
+        {world?.slot &&
+          heard &&
+          !finished &&
+          createPortal(
+            <p className="island-talk" key={heard[1]} role="status">
+              <Glossed text={heard[1]} />
+            </p>,
+            world.slot,
+          )}
+        {!world && <div className="chat">
           {log.map((l, i) => (
             <p key={i} className={`bubble bubble-${l[0]}`}>
               <Glossed text={l[1]} />
             </p>
           ))}
           {line && !yourTurn && <p className="bubble bubble-npc is-speaking"><Glossed text={line[1]} /></p>}
-        </div>
+        </div>}
 
         {line && yourTurn && (
           <div className="panel sticker q-panel">
@@ -163,7 +189,7 @@ export default function RolePlay({ profile, topicId, actions, onDone, onExit }) 
                     </p>
                   )}
                   <p className="muted">{line[2]}</p>
-                  <SentenceBuilder key={at} sentence={line[1]} locked={built !== null} onResult={(ok) => (play(ok ? 'correct' : 'wrong'), setBuilt(ok))} />
+                  <SentenceBuilder key={at} sentence={line[1]} locked={built !== null} onResult={(ok) => (play(ok ? 'correct' : 'wrong'), world?.react(ok ? 'happy' : 'oops'), setBuilt(ok))} />
                   {built !== null && (
                     <>
                       <p className={built ? 'success-note' : 'error-note'}>

@@ -194,7 +194,9 @@ export default function Session({ profile, steps: initialSteps, mode, topicId, a
           {exam && (
             <p className={passed ? 'success-note' : 'muted'}>
               {passed
-                ? t('Your flag is on the island and the next island is open. You can always come back here.')
+                ? world
+                  ? t('Your flag flies on the island now. You can always come back here.')
+                  : t('Your flag is on the island and the next island is open. You can always come back here.')
                 : t(
                     'You need {pct}% to win. The words you missed are now tricky words. Practice them and try the castle again tomorrow.',
                     { pct: Math.round(passMark(profile.level) * 100) },
