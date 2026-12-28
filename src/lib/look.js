@@ -14,17 +14,17 @@ export const DYES = ['#e5533d', '#f28c28', '#f6c02c', '#5fb548', '#1f9e8f', '#2f
 export const LOOK = [
   { id: 'skin', tab: 'face', name: 'Skin', colors: SKINS },
   { id: 'eyes', tab: 'face', name: 'Eyes', colors: EYES },
-  { id: 'face', tab: 'face', name: 'On the face', parts: [null, 'face_freckles', 'face_glasses', 'face_shades'], names: ['Nothing', 'Freckles', 'Glasses', 'Sunglasses'] },
+  { id: 'face', tab: 'face', name: 'On the face', parts: [null, 'face_freckles', 'face_glasses', 'face_shades', 'face_hearts'], names: ['Nothing', 'Freckles', 'Glasses', 'Sunglasses', 'Heart glasses'] },
   { id: 'hair', tab: 'hair', name: 'Hair', parts: [null, 'hair_short', 'hair_messy', 'hair_bob', 'hair_long', 'hair_ponytail', 'hair_buns', 'hair_curly', 'hair_braids'], names: ['No hair', 'Short', 'Messy', 'Bob', 'Long', 'Ponytail', 'Buns', 'Curly', 'Braids'] },
   { id: 'hairColor', tab: 'hair', name: 'Hair colour', colors: HAIRS },
-  { id: 'top', tab: 'clothes', name: 'Top', parts: ['top_tee', 'top_stripes', 'top_hoodie', 'top_jacket', 'top_dress'], names: ['T-shirt', 'Striped shirt', 'Hoodie', 'Jacket', 'Dress'] },
+  { id: 'top', tab: 'clothes', name: 'Top', parts: ['top_tee', 'top_stripes', 'top_hoodie', 'top_jacket', 'top_dress', 'top_raincoat'], names: ['T-shirt', 'Striped shirt', 'Hoodie', 'Jacket', 'Dress', 'Raincoat'] },
   { id: 'topColor', tab: 'clothes', name: 'Colour of the top', colors: DYES },
   { id: 'bottom', tab: 'clothes', name: 'Bottom', parts: ['bottom_trousers', 'bottom_shorts', 'bottom_skirt', 'bottom_dungarees'], names: ['Trousers', 'Shorts', 'Skirt', 'Dungarees'] },
   { id: 'bottomColor', tab: 'clothes', name: 'Colour of the bottom', colors: DYES },
   { id: 'shoesColor', tab: 'clothes', name: 'Shoes', colors: DYES },
-  { id: 'hat', tab: 'extras', name: 'On the head', parts: [null, 'hat_cap', 'hat_beanie', 'hat_scarf', 'hat_bow'], names: ['Nothing', 'Cap', 'Woolly hat', 'Headscarf', 'Bow'] },
+  { id: 'hat', tab: 'extras', name: 'On the head', parts: [null, 'hat_cap', 'hat_beanie', 'hat_scarf', 'hat_bow', 'hat_straw', 'hat_crown', 'hat_pirate', 'hat_headphones', 'hat_flowers', 'hat_cat'], names: ['Nothing', 'Cap', 'Woolly hat', 'Headscarf', 'Bow', 'Straw hat', 'Crown', 'Pirate hat', 'Headphones', 'Flower crown', 'Cat ears'] },
   { id: 'hatColor', tab: 'extras', name: 'Colour of the extras', colors: DYES },
-  { id: 'back', tab: 'extras', name: 'On the back', parts: [null, 'back_backpack'], names: ['Nothing', 'Backpack'] },
+  { id: 'back', tab: 'extras', name: 'On the back', parts: [null, 'back_backpack', 'back_cape', 'back_wings', 'back_guitar', 'back_balloon'], names: ['Nothing', 'Backpack', 'Cape', 'Butterfly wings', 'Guitar', 'Balloon'] },
 ]
 export const LOOK_TABS = [
   { id: 'face', name: 'Face', icon: '🙂' },
@@ -51,9 +51,19 @@ export const writeLook = (look) => SIGN + LOOK.map((line) => (look[line.id] ?? 0
 
 export const changeLook = (text, id, n) => writeLook({ ...readLook(text), [id]: n })
 
-export function randomLook(rnd = Math.random) {
+// The same look with one more part on, and the tab where that part is found.
+const lineOf = (part) => LOOK.find((l) => l.parts?.includes(part))
+export const wearing = (text, part) => changeLook(text, lineOf(part).id, lineOf(part).parts.indexOf(part))
+export const tabOf = (part) => lineOf(part).tab
+
+// `has` tells which parts may be used.
+export function randomLook(rnd = Math.random, has = () => true) {
   const pick = (n) => Math.floor(rnd() * n)
-  const look = Object.fromEntries(LOOK.map((line) => [line.id, pick(choices(line))]))
+  const some = (line) => {
+    const list = [...Array(choices(line)).keys()].filter((n) => !line.parts?.[n] || has(line.parts[n]))
+    return list[pick(list.length)]
+  }
+  const look = Object.fromEntries(LOOK.map((line) => [line.id, some(line)]))
   // Mostly natural hair colours, always some hair, and not everything at once.
   look.hair = 1 + pick(8)
   look.hairColor = pick(rnd() < 0.85 ? 9 : 12)

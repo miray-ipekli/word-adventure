@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useState } from 'react'
 import { changeLook, LOOK, LOOK_TABS, randomLook, readLook } from '../lib/look.js'
+import { goalOf, owns, PRICED } from '../lib/wardrobe.js'
 import { play } from '../lib/sound.js'
 import { useT } from '../lib/i18n.js'
 import HeroPicture from './HeroPicture.jsx'
@@ -17,9 +18,10 @@ class Mirror extends Component {
 }
 
 // Dresses the explorer's own character. Every piece shows its English word, so the clothes teach too.
-export default function Wardrobe({ look, onChange }) {
+// Special pieces only show when `profile` owns them; with `shop` the others can be tried on too.
+export default function Wardrobe({ look, onChange, profile, shop = false, start = 'hair' }) {
   const t = useT()
-  const [tab, setTab] = useState('hair')
+  const [tab, setTab] = useState(start)
   const now = readLook(look)
   const set = (text) => {
     play('tap')
@@ -30,10 +32,10 @@ export default function Wardrobe({ look, onChange }) {
       <div className="wardrobe-mirror">
         <Mirror>
           <Suspense fallback={<div className="hero-stage" />}>
-            <HeroStage look={look} />
+            <HeroStage look={look} back={now.back} />
           </Suspense>
         </Mirror>
-        <button type="button" className="btn btn-small wardrobe-dice" onClick={() => set(randomLook())}>
+        <button type="button" className="btn btn-small wardrobe-dice" onClick={() => set(randomLook(Math.random, (part) => owns(profile, part)))}>
           <span aria-hidden="true">🎲</span> {t('Surprise me')}
         </button>
       </div>
@@ -52,16 +54,21 @@ export default function Wardrobe({ look, onChange }) {
               <div className={line.colors ? 'wardrobe-colors' : 'wardrobe-parts'}>
                 {(line.colors ?? line.names).map((item, n) => {
                   const on = now[line.id] === n
+                  const part = line.parts?.[n]
+                  const locked = !!part && !owns(profile, part)
+                  if (locked && !shop) return null
+                  const goal = locked && goalOf(profile, part)
                   // a new hairstyle has to be seen: the headscarf comes off, and the pictures are without hats
                   const bare = line.id === 'hair' && LOOK_HATS[now.hat] === 'hat_scarf' ? changeLook(look, 'hat', 0) : look
                   const next = changeLook(bare, line.id, n)
                   return line.colors ? (
                     <button key={item} type="button" role="radio" aria-checked={on} aria-label={`${t(line.name)} ${n + 1}`} className={`color-dot ${on ? 'is-on' : ''}`} style={{ background: item }} onClick={() => set(next)} />
                   ) : (
-                    <button key={item} type="button" role="radio" aria-checked={on} aria-label={t(item)} className={`wardrobe-part ${on ? 'is-on' : ''}`} onClick={() => set(next)}>
-                      <HeroPicture look={line.id === 'hair' ? changeLook(next, 'hat', 0) : next} kind={['hair', 'face', 'hat'].includes(line.id) ? 'face' : 'body'} />
+                    <button key={item} type="button" role="radio" aria-checked={on} aria-label={t(item)} className={`wardrobe-part ${on ? 'is-on' : ''} ${locked ? 'is-locked' : ''}`} onClick={() => set(next)}>
+                      <HeroPicture look={line.id === 'hair' ? changeLook(next, 'hat', 0) : next} kind={line.id === 'back' ? 'back' : ['hair', 'face', 'hat'].includes(line.id) ? 'face' : 'body'} />
                       <b lang="en">{item}</b>
                       {t(item) !== item && <small>{t(item)}</small>}
+                      {locked && <span className="wardrobe-lock">{goal ? `🎯 ${goal.have}/${goal.need}` : `🪙 ${PRICED[part]}`}</span>}
                     </button>
                   )
                 })}

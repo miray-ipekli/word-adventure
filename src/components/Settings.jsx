@@ -99,7 +99,7 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
             <span className="field-label">{t('Name')}</span>
             <input id="settings-name" className="input" maxLength={20} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </label>
-          <AvatarPicker avatar={form.avatar} look={form.look} color={form.color} onChange={(v) => setForm({ ...form, ...v })} />
+          <AvatarPicker profile={profile} avatar={form.avatar} look={form.look} color={form.color} onChange={(v) => setForm({ ...form, ...v })} />
         </section>
 
         <section className="panel sticker">

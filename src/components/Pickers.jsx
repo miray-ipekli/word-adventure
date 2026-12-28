@@ -7,6 +7,7 @@ import { LANGS, useT } from '../lib/i18n.js'
 import ManifestPhoto from './ManifestPhoto.jsx'
 import HeroPicture from './HeroPicture.jsx'
 import Wardrobe from './Wardrobe.jsx'
+import { owns } from '../lib/wardrobe.js'
 import { isLook, randomLook } from '../lib/look.js'
 import CanaryArt from './CanaryArt.jsx'
 import manifestLogo from '../assets/manifest/logo.webp'
@@ -49,9 +50,9 @@ function GroupArt({ id, look }) {
 
 // `look` is the explorer's character, also while another avatar is the picture; `onChange` gets
 // { avatar, color, look }.
-export function AvatarPicker({ avatar, look, color, onChange }) {
+export function AvatarPicker({ avatar, look, color, onChange, profile }) {
   const t = useT()
-  const [idea] = useState(() => randomLook())
+  const [idea] = useState(() => randomLook(Math.random, (part) => owns(profile, part)))
   const mine = isLook(avatar) ? avatar : (look ?? idea)
   const kept = isLook(avatar) ? avatar : look
   // The group of the current avatar starts open; tapping an open group closes it again.
@@ -91,7 +92,7 @@ export function AvatarPicker({ avatar, look, color, onChange }) {
       </div>
       {open === 'me' && (
         <div id="avatar-group-panel">
-          <Wardrobe look={mine} onChange={(next) => onChange({ avatar: next, color, look: next })} />
+          <Wardrobe profile={profile} look={mine} onChange={(next) => onChange({ avatar: next, color, look: next })} />
         </div>
       )}
       {group && open !== 'me' && (

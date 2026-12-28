@@ -39,7 +39,7 @@ test('in 3D: the character lives on the island, changes clothes and comes along 
   await picture('hair')
   await card(page).getByRole('tab', { name: 'Clothes' }).click()
   await card(page).getByRole('radio', { name: 'Dungarees' }).click()
-  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(9, { timeout: 20_000 })
+  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(10, { timeout: 20_000 })
   await page.waitForTimeout(1200)
   await picture('clothes')
   await card(page).getByRole('button', { name: 'Save' }).click()

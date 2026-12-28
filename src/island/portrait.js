@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { HERO, statue } from './hero.js'
 
-const FRAMES = { face: { w: 160, h: 160, y: 1.68, half: 0.69 }, body: { w: 120, h: 156, y: 1.15, half: 1.2 } }
+const FRAMES = { face: { w: 160, h: 160, y: 1.68, half: 0.69 }, body: { w: 120, h: 156, y: 1.15, half: 1.2 }, back: { w: 120, h: 156, y: 1.33, half: 1.4, turn: 2.65 } }
 const IDLE = 4000
 
 let stage = null
@@ -40,7 +40,7 @@ async function draw(text, kind) {
   const { gl, scene, camera } = open()
   const f = FRAMES[kind]
   const mesh = statue(model, text)
-  mesh.rotation.y = 0.22
+  mesh.rotation.y = f.turn ?? 0.22
   scene.add(mesh)
   Object.assign(camera, { left: (-f.half * f.w) / f.h, right: (f.half * f.w) / f.h, top: f.half, bottom: -f.half })
   camera.position.set(0, f.y + 1.2, 12)

@@ -31,7 +31,8 @@ import { BUILDINGS, LAND_NAMES } from './buildings.js'
 import FlatIsland from './FlatIsland.jsx'
 import IslandWorld from './IslandWorld.jsx'
 import Wardrobe from '../components/Wardrobe.jsx'
-import { isLook, lookOf, randomLook } from '../lib/look.js'
+import { buyPiece, earned, earnPieces, goalOf, missingParts, nameOf, newPieces, nextGoal, owns, PRICED } from '../lib/wardrobe.js'
+import { isLook, lookOf, randomLook, tabOf, wearing } from '../lib/look.js'
 import { canPlace, freeSpot } from './placing.js'
 import { plotById } from './terrain.js'
 import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
@@ -39,6 +40,23 @@ import { GiftCard, WishBox, WishRows } from './Wishes.jsx'
 import './island.css'
 
 const SAY_MS = 3200
+
+// Which earned clothes this browser has already told about.
+const toldKey = (id) => `word-adventure.told.${id}`
+function readTold(id) {
+  try {
+    return JSON.parse(localStorage.getItem(toldKey(id)) ?? '[]')
+  } catch {
+    return []
+  }
+}
+function saveTold(id, parts) {
+  try {
+    localStorage.setItem(toldKey(id), JSON.stringify(parts))
+  } catch {
+    // told again next time
+  }
+}
 // `stage` is the step of the building (village.js), `level` how large the finished house is.
 const staged = (stage) => ({ stage, level: Math.max(1, stage - ROOF + 1) })
 const GAMES = { dive: TreasureDive, falling: FallingWords, memory: MemoryGame }
@@ -120,6 +138,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const [choice, setChoice] = useState(null) // the topic picked for an empty plot
   const [why, setWhy] = useState(null) // the topic whose exam is still closed
   const [look, setLook] = useState(null) // the land the camera flies to
+  const [trying, setTrying] = useState(null) // the piece the wardrobe opens with
   const [heroAt, setHeroAt] = useState(null) // the building where the explorer worked last
   const [news, setNews] = useState(null) // what the last game brought: coins, grown buildings
   const [run, setRun] = useState(null)
@@ -254,6 +273,38 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       cheerFor(extra, happy)
     }
   }, [waiting, !placing])
+
+  // ---- New clothes that were earned ----
+  // The piece is saved at once; the news about it comes back until it was on the screen for a while.
+  const quiet = (ready || flat) && !run && !placing
+  const fresh = earned(profile)
+  useEffect(() => {
+    if (quiet && fresh.length) update((p) => earnPieces(p))
+  }, [fresh.join(), quiet])
+  const [told, setTold] = useState(() => readTold(profile.id))
+  const wear = newPieces(profile, told)
+  const tellAll = () => {
+    const all = [...new Set([...told, ...wear])]
+    setTold(all)
+    saveTold(profile.id, all)
+  }
+  useEffect(() => {
+    if (!quiet || !wear.length) return
+    const hail = setTimeout(() => {
+      play('fanfare')
+      react('cheer')
+    }, 700)
+    const seen = setTimeout(tellAll, 15000)
+    return () => {
+      clearTimeout(hail)
+      clearTimeout(seen)
+    }
+  }, [wear.join(), quiet])
+  const tryOn = (part) => {
+    setTrying(part)
+    tellAll()
+    pick('wardrobe')
+  }
 
   const build = (id, topic) => {
     if (!topic || price > coins) return
@@ -443,21 +494,29 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
               <Coins n={coins} />
             </button>
           </header>
-          {news && (
+          {(news || (quiet && !active && wear.length > 0)) && (
             <p className="island-news" role="status">
-              {news.coins > 0 && (
+              {news?.coins > 0 && (
                 <span>
                   <Coins n={`+${news.coins}`} />
                 </span>
               )}
-              {news.land && <span>🌤️ {t('The mist is gone: {land}', { land: t(LAND_NAMES[news.land]) })}</span>}
-              {news.happy?.map((name) => (
+              {news?.land && <span>🌤️ {t('The mist is gone: {land}', { land: t(LAND_NAMES[news.land]) })}</span>}
+              {news?.happy?.map((name) => (
                 <span key={name}>💛 {t('{name} says: Thank you!', { name })}</span>
               ))}
-              {news.won.map((name) => (
+              {!active && wear.map((part) => (
+                <span key={part}>
+                  🎁 {t('New for you: {name}', { name: t(nameOf(part)) })}{' '}
+                  <button type="button" className="btn btn-small" onClick={() => tryOn(part)}>
+                    {t('Try it on')}
+                  </button>
+                </span>
+              ))}
+              {news?.won.map((name) => (
                 <span key={name}>🚩 {t('Your flag flies here: {name}', { name })}</span>
               ))}
-              {news.grown.map(({ name, part }) => (
+              {news?.grown.map(({ name, part }) => (
                 <span key={name}>🏗️ {t('{name}: {part} is ready!', { name, part })}</span>
               ))}
             </p>
@@ -544,7 +603,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       const kept = keptOf(RESIDENTS[topic].gift)
       return <GiftCard topic={topic} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
     }
-    if (active === 'quests') return <Quests profile={profile} wishes={wishes} onVisit={(topic) => pick(now.find((p) => p.topic === topic).id)} onClose={close} onSession={(kind) => startSession(kind, 'home')} onWords={() => openScreen('words', 'starred')} />
+    if (active === 'quests') return <Quests profile={profile} wishes={wishes} onVisit={(topic) => pick(now.find((p) => p.topic === topic).id)} onClose={close} onSession={(kind) => startSession(kind, 'home')} onWords={() => openScreen('words', 'starred')} onTry={tryOn} />
     if (active === 'family')
       return (
         <Card title="" onClose={close} className="is-family">
@@ -567,9 +626,18 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       return (
         <WardrobeCard
           profile={profile}
-          onClose={close}
+          coins={coins}
+          trying={trying}
+          onBuy={(part) => {
+            update((p) => buyPiece(p, part))
+            popElement(purse.current)
+            play('coin')
+            react('cheer')
+          }}
+          onClose={() => (setTrying(null), close())}
           onSave={(change) => {
             update((p) => ({ ...p, ...change, settingsAt: Date.now() }))
+            setTrying(null)
             close()
             play('fanfare')
             react('cheer')
@@ -687,22 +755,42 @@ function Dock({ profile, wishes, family, flat, ready, open, onLand, onCard, onOp
 }
 
 // The mirror at home: the explorer's own character.
-function WardrobeCard({ profile, onClose, onSave }) {
+function WardrobeCard({ profile, coins, trying, onBuy, onClose, onSave }) {
   const t = useT()
-  const [look, setLook] = useState(() => lookOf(profile) ?? randomLook())
+  const [look, setLook] = useState(() => {
+    const now = lookOf(profile) ?? randomLook(Math.random, (part) => owns(profile, part))
+    return trying ? wearing(now, trying) : now
+  })
+  const missing = missingParts(profile, look)[0]
+  const goal = missing && goalOf(profile, missing)
+  const price = missing && PRICED[missing]
   const [asPicture, setAsPicture] = useState(true)
   const other = !isLook(profile.avatar)
   return (
     <Card title={`👕 ${t('My character')}`} onClose={onClose} className="is-wardrobe">
-      <Wardrobe look={look} onChange={setLook} />
+      <Wardrobe look={look} onChange={setLook} profile={profile} shop start={trying ? tabOf(trying) : undefined} />
       {other && (
         <label className="wardrobe-check">
           <input type="checkbox" checked={asPicture} onChange={(e) => setAsPicture(e.target.checked)} /> {t('Also use it as my profile picture')}
         </label>
       )}
-      <button type="button" className="btn btn-primary btn-block" onClick={() => onSave({ look, ...(!other || asPicture ? { avatar: look } : {}) })}>
+      {goal && (
+        <div className="island-growth">
+          <span>
+            <strong>🎯 {t(nameOf(missing))}:</strong> {t(goal.text)} ({goal.have}/{goal.need})
+          </span>
+          <Bar value={goal.have / goal.need} />
+        </div>
+      )}
+      {price && (
+        <button type="button" className="btn btn-primary btn-block" disabled={price > coins} onClick={() => onBuy(missing)}>
+          {t('Buy: {name}', { name: t(nameOf(missing)) })} <Coins n={price} />
+        </button>
+      )}
+      {price > coins && <p className="muted">{t.plural(price - coins, '{n} more coin and it is yours.', '{n} more coins and it is yours.')}</p>}
+      {!missing && <button type="button" className="btn btn-primary btn-block" onClick={() => onSave({ look, ...(!other || asPicture ? { avatar: look } : {}) })}>
         {t('Save')}
-      </button>
+      </button>}
     </Card>
   )
 }
@@ -749,13 +837,14 @@ function Me({ profile, sound, music, sync, onClose, onLang, onSwitch, onSettings
 }
 
 // Everything that is not tied to a topic: the daily review, tricky and starred words.
-function Quests({ profile, wishes, onVisit, onClose, onSession, onWords }) {
+function Quests({ profile, wishes, onVisit, onClose, onSession, onWords, onTry }) {
   const t = useT()
   const due = dueCount(profile)
   const tricky = trickyWords(profile)
   const starred = starredWords(profile)
   const nextDue = nextDueAt(profile)
   const games = rewardsLeft(profile)
+  const goal = nextGoal(profile)
   const row = (icon, title, text, n, label, kind) => (
     <li>
       <span aria-hidden="true">{icon}</span>
@@ -802,6 +891,20 @@ function Quests({ profile, wishes, onVisit, onClose, onSession, onWords }) {
           starred.length,
           t('Practice {n} starred', { n: starred.length }),
           'starred',
+        )}
+        {goal && (
+          <li>
+            <span aria-hidden="true">🎯</span>
+            <div>
+              <strong>{t('New clothes: {name}', { name: t(nameOf(goal.part)) })}</strong>
+              <span className="muted">
+                {t(goal.text)} ({goal.have}/{goal.need})
+              </span>
+            </div>
+            <button type="button" className="btn btn-small" onClick={() => onTry(goal.part)}>
+              {t('Try it on')}
+            </button>
+          </li>
         )}
       </ul>
       {starred.length > 0 && (

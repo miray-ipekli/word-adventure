@@ -25,8 +25,14 @@ function Figure({ look, turn }) {
 }
 
 // The character in the mirror of the wardrobe: drag to turn it round.
-export default function HeroStage({ look }) {
+export default function HeroStage({ look, back = 0 }) {
   const turn = useRef(0.25)
+  // turns round to show what was put on the back, and to the front again after other changes
+  const before = useRef(back)
+  useEffect(() => {
+    turn.current = before.current !== back && back ? 2.65 : 0.25
+    before.current = back
+  }, [look])
   const drag = useRef(null)
   return (
     <div
@@ -41,7 +47,7 @@ export default function HeroStage({ look }) {
       onPointerUp={() => (drag.current = null)}
       onPointerCancel={() => (drag.current = null)}
     >
-      <Canvas flat shadows="percentage" dpr={[1, 2]} camera={{ fov: 24, position: [0, 1.75, 6.6] }} onCreated={({ camera }) => camera.lookAt(0, 1.12, 0)}>
+      <Canvas flat shadows="percentage" dpr={[1, 2]} camera={{ fov: 24, position: [0, 1.85, 7.1] }} onCreated={({ camera }) => camera.lookAt(0, 1.2, 0)}>
         <hemisphereLight args={['#e8f8ff', '#c9b98a', 1.9]} />
         <directionalLight args={['#fff0d2', 2.3]} position={[3, 5, 6]} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-1.5} shadow-camera-right={1.5} shadow-camera-top={2.5} shadow-camera-bottom={-1} shadow-bias={-0.0004} shadow-normalBias={0.02} />
         <Suspense fallback={null}>

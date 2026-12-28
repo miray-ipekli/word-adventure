@@ -10,6 +10,7 @@ import { BUILDINGS, LAND_NAMES } from '../src/island/buildings.js'
 import { PARTS } from '../src/lib/village.js'
 import { DECOR_GROUPS } from '../src/lib/decor.js'
 import { LOOK, LOOK_TABS } from '../src/lib/look.js'
+import { GOALS } from '../src/lib/wardrobe.js'
 import { AVATAR_GROUPS } from '../src/lib/storage.js'
 
 const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]))
@@ -50,6 +51,7 @@ export function dataKeys() {
     CUSTOM_TOPIC.name,
     ...Object.values(QUESTION_LABEL),
     ...Object.values(MIC_ERRORS),
+    ...Object.values(GOALS).map((g) => g.text),
     ...LOOK.flatMap((l) => [l.name, ...(l.names ?? [])]),
     ...LOOK_TABS.map((x) => x.name),
     ...AVATAR_GROUPS.map((g) => g.name),

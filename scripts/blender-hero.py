@@ -614,9 +614,209 @@ def backpack():
     return p.object()
 
 
+# ---- Pieces that are earned or bought (src/lib/wardrobe.js) ----
+def hat_straw():
+    p = Part('hat_straw')
+    dome(p, 1.13, 'straw', 0.36)
+    p.up([(1.775, 0.47, 0.43), (1.765, 0.6, 0.56), (1.745, 0.74, 0.7), (1.765, 0.75, 0.71), (1.785, 0.6, 0.56), (1.8, 0.5, 0.46)], 'straw', 30, 2.1, z=-0.012)
+    p.up([(1.79, 0.49, 0.45), (1.795, 0.545, 0.5), (1.86, 0.54, 0.494), (1.865, 0.48, 0.44)], 'hat', 30, ROUND, z=-0.012)
+    return p.object()
+
+
+def hat_crown():
+    p = Part('hat_crown')
+    n = 30
+    rings = []
+    for r, side in ((1, 0), (0.88, 1)):
+        low = [(math.cos(k / n * TAU) * 0.33 * r, 1.99, math.sin(k / n * TAU) * 0.31 * r - 0.01) for k in range(n)]
+        high = [(math.cos(k / n * TAU) * 0.37 * r, 2.16 + 0.12 * abs(math.cos(k / n * math.pi * 6)) ** 1.5, math.sin(k / n * TAU) * 0.35 * r - 0.01) for k in range(n)]
+        rings += [low, high] if not side else [high, low]
+    p.faces(rings + [rings[0]], 'gold', caps=False)
+    for k in range(6):
+        a = k / 6 * TAU
+        p.ball((math.cos(a) * 0.37, 2.3, math.sin(a) * 0.35 - 0.01), 0.034, 'gold', seg=(10, 6))
+        b = a + TAU / 12
+        p.ball((math.cos(b) * 0.352, 2.085, math.sin(b) * 0.332 - 0.01), 0.036, 'hat', seg=(10, 6))
+    p.tube([(math.cos(k / 24 * TAU) * 0.338, 2.0, math.sin(k / 24 * TAU) * 0.318 - 0.01) for k in range(24)], 0.026, 'gold', 7, loop=True)
+    return p.object()
+
+
+def hat_pirate():
+    p = Part('hat_pirate')
+    dome(p, 1.13, 'ink', 0.36)
+    # the brim is turned up in front and at the back
+    n = 40
+    rows = []
+    for out, up in ((0.98, 0.0), (1.12, 0.05), (1.2, 0.2), (1.17, 0.33), (1.12, 0.32), (1.12, 0.16), (1.02, 0.07)):
+        ring = []
+        for k in range(n):
+            a = k / n * TAU
+            side = abs(math.cos(a)) ** 3
+            ring.append((math.cos(a) * 0.5 * (out + side * 0.24 * (out - 0.98) / 0.2), 1.81 + up * (1 - side * 0.72) * (1.15 if math.sin(a) > 0 else 1), math.sin(a) * 0.46 * out - 0.012))
+        rows.append(ring)
+    p.faces(rows + [rows[0]], 'ink', caps=False)
+    for at in range(3, 4):
+        p.tube([(x * 1.0, y, z) for x, y, z in rows[at]], 0.017, 'gold', 6, loop=True)
+    z = 0.553
+    p.ball((0, 2.03, z), (0.066, 0.06, 0.02), 'white', seg=(14, 8))
+    p.box((0, 1.972, z), (0.062, 0.04, 0.026), 'white', 0.008)
+    for s in (1, -1):
+        p.ball((s * 0.025, 2.025, z + 0.018), (0.017, 0.02, 0.008), 'ink', seg=(8, 5))
+        p.tube([(s * 0.085, 1.925, z - 0.006), (-s * 0.085, 1.965, z - 0.006)], 0.0125, 'white', 6)
+    return p.object()
+
+
+def hat_headphones():
+    p = Part('hat_headphones')
+    p.tube([(math.cos(a) * 0.56, 1.62 + math.sin(a) * 0.56, -0.02) for a in [math.pi * i / 20 for i in range(21)]], 0.034, 'hat', 8)
+    for s in (1, -1):
+        q = Matrix.Rotation(s * math.pi / 2, 3, 'Y').to_quaternion()
+        p.ball((s * 0.54, 1.6, -0.01), (0.14, 0.155, 0.075), 'hat', 2.6, (18, 10), q)
+        p.ball((s * 0.492, 1.6, -0.01), (0.12, 0.135, 0.05), 'ink', 2.6, (16, 8), q)
+        p.ball((s * 0.605, 1.6, -0.01), (0.07, 0.08, 0.022), 'hatTrim', 2.2, (14, 6), q)
+    return p.object()
+
+
+def hat_flowers():
+    p = Part('hat_flowers')
+    ring = []
+    n = 26
+    for k in range(n):
+        q = power((math.cos(k / n * TAU), 0, math.sin(k / n * TAU)), ROUND)
+        ring.append((q.x * 0.5, 1.87 + 0.04 * q.z, q.z * 0.455 - 0.012))
+    p.tube(ring, 0.022, 'leaf', 6, loop=True)
+    for i in range(11):
+        a = math.pi / 2 + (i - 5) / 11 * TAU
+        q = power((math.cos(a), 0, math.sin(a)), ROUND)
+        way = Vector((q.x, 0.45, q.z)).normalized()
+        at = Vector((q.x * 0.515, 1.88 + 0.04 * q.z, q.z * 0.47 - 0.012))
+        t = Vector((0, 0, 1)).rotation_difference(way)
+        big = 1.25 if i % 2 else 0.95
+        for j in range(5):
+            b = j / 5 * TAU
+            p.ball(at + t @ Vector((math.cos(b) * 0.05 * big, math.sin(b) * 0.05 * big, 0.012)), (0.036 * big, 0.036 * big, 0.018), 'hat' if i % 2 else 'white', turn=t, seg=(6, 4))
+        p.ball(at + t @ Vector((0, 0, 0.028)), 0.026 * big, 'gold', seg=(6, 4))
+        p.ball(at + t @ Vector((0.085, -0.04, 0)), (0.045, 0.022, 0.01), 'leaf', turn=t, seg=(8, 4))
+    return p.object()
+
+
+def hat_cat():
+    p = Part('hat_cat')
+    p.tube([(math.cos(a) * 0.525, 1.63 + math.sin(a) * 0.5, 0.03) for a in [math.pi * (0.06 + 0.88 * i / 20) for i in range(21)]], 0.024, 'ink', 8)
+    for s in (1, -1):
+        q = Matrix.Rotation(-s * 0.42, 3, 'Z').to_quaternion()
+        at = Vector((s * 0.27, 2.03, 0.03))
+        for k, (w, d, z, slot) in enumerate(((0.15, 0.06, 0, 'hat'), (0.095, 0.03, 0.045, 'hatTrim'))):
+            rings = []
+            for y, r in ((0, 1), (0.1, 0.8), (0.2, 0.45), (0.27, 0.12)):
+                y = y * (1 if not k else 0.78) + 0.02 * k
+                rings.append([tuple(at + q @ Vector((math.cos(b / 12 * TAU) * w * r, y, z + math.sin(b / 12 * TAU) * d * r))) for b in range(12)])
+            p.faces(rings, slot)
+    return p.object()
+
+
+def face_hearts():
+    p = Part('face_hearts')
+    for s in (1, -1):
+        at, q = on_head(s * 0.17, -0.04, 1.0) + Vector((0, 0, 0.05)), Matrix.Rotation(s * 0.22, 3, 'Y').to_quaternion()
+        def heart(k, z):
+            out = []
+            for i in range(24):
+                a = i / 24 * TAU
+                out.append(tuple(at + q @ Vector((0.0083 * k * 16 * math.sin(a) ** 3, 0.0083 * k * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)) + 0.012, z))))
+            return out
+        p.faces([heart(1.02, -0.014), heart(1.12, -0.004), heart(1.12, 0.01), heart(0.94, 0.018)], 'hat')
+        p.faces([heart(0.86, 0.012), heart(0.84, 0.024), heart(0.6, 0.027)], 'lens')
+        p.tube([tuple(at + q @ Vector((s * 0.12, 0.05, 0))), (s * 0.45, 1.64, 0.25), (s * 0.485, 1.62, 0.02)], 0.012, 'hat', 6)
+    p.tube([(-0.05, 1.635, 0.484), (0, 1.645, 0.492), (0.05, 1.635, 0.484)], 0.013, 'hat', 6)
+    return p.object()
+
+
+def raincoat():
+    p = Part('top_raincoat')
+    p.up([(0.3, 0.33, 0.27), (0.305, 0.352, 0.292), (0.34, 0.35, 0.29), (0.5, 0.325, 0.262), (0.7, 0.302, 0.242), (0.9, 0.285, 0.224), (1.05, 0.268, 0.2), (1.13, 0.235, 0.172), (1.19, 0.17, 0.135), (1.205, 0.13, 0.108)], 'top', 24, 2.3)
+    p.up([(0.292, 0.33, 0.27), (0.296, 0.36, 0.3), (0.322, 0.36, 0.3), (0.326, 0.33, 0.27)], 'trim', 24, 2.3)
+    sleeves(p, 'top', 0.66, 0.024)
+    p.arms([(0.645, 0.07, 0.07), (0.65, 0.094, 0.092), (0.685, 0.094, 0.092), (0.69, 0.06, 0.06)], 'trim')
+    p.tube([(0, 0.32, 0.292), (0, 0.5, 0.266), (0, 0.7, 0.247), (0, 0.9, 0.229), (0, 1.05, 0.205), (0, 1.14, 0.17)], 0.017, 'trim', 6)
+    for y, z in ((0.5, 0.268), (0.68, 0.25), (0.86, 0.234), (1.02, 0.212)):
+        p.ball((0.055, y, z), (0.024, 0.024, 0.013), 'metal', seg=(10, 5))
+    for s in (1, -1):
+        p.box((s * 0.18, 0.56, 0.226), (0.13, 0.045, 0.035), 'trim', 0.012, Matrix.Rotation(s * 0.4, 3, 'Y').to_quaternion())
+    p.tube([(math.cos(a) * 0.19, 1.205 - 0.03 * math.sin(a), math.sin(a) * 0.17 - 0.03) for a in [i / 20 * TAU for i in range(20)]], [0.045 if math.sin(i / 20 * TAU) > 0 else 0.068 for i in range(20)], 'top', 10, loop=True)
+    p.ball((0, 1.1, -0.235), (0.17, 0.15, 0.085), 'top')
+    return p.object()
+
+
+def back_cape():
+    p = Part('back_cape')
+    rings = []
+    for y, w, z, wave in ((1.2, 0.19, -0.1, 0), (1.12, 0.25, -0.2, 0.004), (0.95, 0.31, -0.265, 0.012), (0.75, 0.36, -0.31, 0.02), (0.52, 0.41, -0.36, 0.03), (0.32, 0.45, -0.41, 0.036)):
+        front, behind = [], []
+        for k in range(25):
+            u = k / 12 - 1
+            zz = z + 0.16 * abs(u) ** 2.4 + wave * math.cos(u * 13)
+            front.append((u * w, y, zz + 0.012))
+            behind.append((u * w, y, zz - 0.012))
+        rings.append(behind + front[::-1])
+    p.faces(rings, lambda i: 'hatTrim' if i == 4 else 'hat')
+    p.tube([(math.cos(a) * 0.185, 1.19, math.sin(a) * 0.155) for a in [i / 20 * TAU for i in range(20)]], 0.036, 'hat', 8, loop=True)
+    p.ball((0, 1.18, 0.19), (0.042, 0.042, 0.02), 'gold', seg=(12, 6))
+    return p.object()
+
+
+def back_wings():
+    p = Part('back_wings')
+    for s in (1, -1):
+        for at, r, tilt in (((0.34, 1.12), (0.3, 0.19), 0.62), ((0.27, 0.74), (0.21, 0.145), -0.6)):
+            q = Matrix.Rotation(s * -0.42, 3, 'Y').to_quaternion() @ Matrix.Rotation(s * tilt, 3, 'Z').to_quaternion()
+            c = Vector((s * at[0], at[1], -0.34))
+            p.ball(c, (r[0], r[1], 0.017), 'hat', 2.3, (18, 5), q)
+            for side in (1, -1):
+                p.ball(c + q @ Vector((s * 0.03, 0, side * 0.012)), (r[0] * 0.66, r[1] * 0.62, 0.012), 'hatTrim', 2.3, (14, 4), q)
+                p.ball(c + q @ Vector((s * r[0] * 0.38, 0, side * 0.02)), (r[1] * 0.27, r[1] * 0.27, 0.01), 'white', 2, (8, 4), q)
+    p.ball((0, 0.93, -0.25), (0.04, 0.2, 0.045), 'ink', seg=(10, 8))
+    return p.object()
+
+
+def back_guitar():
+    p = Part('back_guitar')
+    q = Matrix.Rotation(-0.55, 3, 'Z').to_quaternion()
+    c = Vector((0.02, 0.82, -0.31))
+    def at(x, y, z=0):
+        return c + q @ Vector((x, y, z))
+    for y, r in ((-0.16, 0.185), (0.07, 0.14)):
+        p.ball(at(0, y), (r, r * 0.95, 0.062), 'wood', 2.8, (22, 8), q)
+        p.ball(at(0, y, -0.006), (r * 1.05, r, 0.04), 'hat', 2.8, (22, 6), q)
+    p.ball(at(0, -0.02, -0.062), (0.052, 0.052, 0.01), 'ink', seg=(14, 5), turn=q)
+    p.box(at(0, 0.38, -0.03), (0.055, 0.5, 0.04), 'brown', 0.01, q)
+    p.box(at(0, 0.67, -0.03), (0.095, 0.13, 0.04), 'ink', 0.014, q)
+    p.box(at(0, -0.23, -0.064), (0.12, 0.03, 0.02), 'brown', 0.006, q)
+    for s in (1, -1):
+        for y in (0.63, 0.7):
+            p.ball(at(s * 0.062, y, -0.03), 0.018, 'metal', seg=(8, 5))
+    # the strap goes over the left shoulder and below the right arm
+    p.tube([(0.2, 1.02, -0.22), (0.17, 1.2, -0.06), (0.14, 1.19, 0.1), (0.06, 1.02, 0.215), (-0.08, 0.82, 0.235), (-0.22, 0.66, 0.16), (-0.29, 0.6, -0.02), (-0.2, 0.62, -0.22)], 0.025, 'brown', 8)
+    return p.object()
+
+
+def back_balloon():
+    p = Part('back_balloon')
+    c = Vector((0.42, 2.38, -0.42))
+    p.ball(c, (0.23, 0.27, 0.23), 'hat', 2, (22, 16))
+    p.ball(c + Vector((-0.09, 0.1, 0.178)), (0.035, 0.055, 0.02), 'white', seg=(10, 6))
+    p.up([(2.07, 0.035, 0.035), (2.1, 0.02, 0.02), (2.13, 0.03, 0.03)], 'hat', 10, 2, 0.42, -0.42)
+    p.tube([(0.42, 2.08, -0.42), (0.4, 1.8, -0.45), (0.33, 1.5, -0.42), (0.2, 1.2, -0.33), (0.05, 0.95, -0.24)], 0.009, 'white', 5)
+    p.ball((0.04, 0.93, -0.235), (0.05, 0.05, 0.03), 'hatTrim', seg=(12, 6))
+    return p.object()
+
+
+NEW = [f() for f in (hat_straw, hat_crown, hat_pirate, hat_headphones, hat_flowers, hat_cat, face_hearts, raincoat, back_cape, back_wings, back_guitar, back_balloon)]
+
+
 PERSON = [head(), hands(), bare_arms(), bare_legs(), shoes()]
 REST = [f() for f in (tee, stripes, hoodie, jacket, dress, trousers, shorts, skirt, dungarees, hair_short, hair_messy, hair_bob, hair_long, hair_ponytail, hair_buns, hair_curly, hair_braids, hat_cap, hat_beanie, hat_scarf, hat_bow, freckles, backpack)]
-REST += [glasses('face_glasses', 'frame'), glasses('face_shades', 'frame', 'lens')]
+REST += [glasses('face_glasses', 'frame'), glasses('face_shades', 'frame', 'lens')] + NEW
 
 
 # ---- Soft shadows: how much of the sky each corner sees ----

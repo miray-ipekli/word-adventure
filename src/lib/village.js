@@ -31,8 +31,9 @@ export function coinsOf(profile) {
   if (!village) return 0
   const spent = [...Object.values(village.built), ...Object.values(village.decor ?? {})].reduce((sum, b) => sum + b.price, 0)
   const raised = Object.values(village.steps ?? {}).reduce((sum, steps) => sum + Object.keys(steps).length, 0) * STEP_COINS
+  const worn = Object.values(village.wear ?? {}).reduce((sum, w) => sum + w.price, 0)
   const thanks = Object.values(village.friends ?? {}).flatMap(Object.values).reduce((sum, n) => sum + n, 0)
-  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised - spent)
+  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised - spent - worn)
 }
 
 // An exam that was passed at any level, also in the time of the old map.
@@ -177,6 +178,10 @@ export function mergeVillage(a, b) {
       out.steps[topic] = { ...out.steps[topic] }
       for (const [n, at] of Object.entries(steps)) out.steps[topic][n] = Math.min(out.steps[topic][n] ?? at, at)
     }
+  }
+  if (a.wear || b.wear) {
+    out.wear = { ...a.wear }
+    for (const [part, w] of Object.entries(b.wear ?? {})) if (!out.wear[part] || w.at < out.wear[part].at) out.wear[part] = w
   }
   const wishes = laterWishes(a.wishes, b.wishes)
   if (wishes) out.wishes = wishes

@@ -55,7 +55,7 @@ function holds(part, x, y) {
     const foot = part === 'shoes' ? 1 - step(0.15, 0.2, y) : 0
     return [['hips', hip], [`upperleg${s}`, (1 - hip) * (1 - knee)], [`lowerleg${s}`, (1 - hip) * knee * (1 - foot)], [`foot${s}`, (1 - hip) * knee * foot]]
   }
-  if (part === 'bottom_skirt' || (part === 'top_dress' && y < 0.56 && ax < 0.45)) {
+  if (part === 'bottom_skirt' || ((part === 'top_dress' || part === 'top_raincoat') && y < 0.56 && ax < 0.45)) {
     const leg = (1 - step(0.26, 0.54, y)) * 0.55
     const left = step(-0.16, 0.16, x)
     return [['hips', 1 - leg], ['upperleg.l', leg * left], ['upperleg.r', leg * (1 - left)]]
@@ -84,24 +84,27 @@ function paints(look) {
     skin, hair, top, bottom, hat, eye: EYES[look.eyes], shoes: DYES[look.shoesColor],
     brow: mix(hair, '#2b1a14', 0.35), blush: mix(skin, '#ff5a4a', 0.32), mouth: mix(skin, '#6e1a1a', 0.78), freckle: mix(skin, '#7a3a1a', 0.5),
     trim: other(top), hem: other(bottom), hatTrim: other(hat), pack: hat, packTrim: other(hat),
-    white: '#fffaf2', ink: '#241a1c', metal: '#f2c14e', frame: '#2c2a33', lens: '#3a4a66',
+    white: '#fffaf2', ink: '#241a1c', metal: '#f2c14e', frame: '#2c2a33', lens: '#3a4a66', straw: '#ecc46a', gold: '#ffc53a', leaf: '#4f9e3c', wood: '#d99a4e', brown: '#7a4a2a',
   }
 }
 
 // The names of the models for a look.
 export function partsOf(look) {
   const name = Object.fromEntries(LOOK.filter((l) => l.parts).map((l) => [l.id, l.parts[look[l.id]]]))
-  const dress = name.top === 'top_dress'
+  const dress = name.top === 'top_dress' || name.top === 'top_raincoat'
   // under a dress: bare legs, or trousers
   const bottom = dress && name.bottom === 'bottom_dungarees' ? 'bottom_trousers' : dress && name.bottom === 'bottom_skirt' ? null : name.bottom
   const scarf = name.hat === 'hat_scarf'
   return ['head', 'hands', 'shoes', 'legs', 'arms', name.top, bottom, scarf ? null : name.hair, name.hat, name.face, name.back].filter(Boolean)
 }
 
+// How low these hats sit.
+const FLAT = { hat_cap: 1.8, hat_beanie: 1.74, hat_straw: 1.8, hat_pirate: 1.8, hat_headphones: 0, hat_cat: 0, hat_flowers: 0 }
 // Below a cap or a woolly hat the hair lies flat on the head.
 function flatten(p, hat) {
-  const low = hat === 'hat_cap' ? 1.8 : 1.74
-  const k = step(low - 0.06, low + 0.02, p.y)
+  const low = FLAT[hat]
+  // a band or a wreath only presses the hair where it lies
+  const k = low ? step(low - 0.06, low + 0.02, p.y) : hat === 'hat_flowers' ? 1 - step(0.06, 0.2, Math.abs(p.y - 1.88)) : 1 - step(0.13, 0.3, Math.abs(p.z))
   if (!k) return
   const { size, round } = HEAD
   const d = [p.x / size[0], (p.y - HEAD.y - 0.012) / size[1], (p.z - HEAD.z) / size[2]]
@@ -127,8 +130,9 @@ export function heroGeometry(scene, text, bones) {
   const look = readLook(text)
   const color = paints(look)
   const names = partsOf(look)
-  const hat = names.find((n) => n === 'hat_cap' || n === 'hat_beanie')
+  const hat = names.find((n) => n in FLAT)
   const scarf = names.includes('hat_scarf')
+  const pack = names.some((n) => n.startsWith('back'))
   const waist = names.find((n) => n === 'bottom_dungarees' || n === 'bottom_skirt')
   // the file holds four skeletons, so three.js adds _1, _2 … to the names of the later ones
   const own = bones.map((b) => b.replace(/_\d+$/, ''))
@@ -157,6 +161,8 @@ export function heroGeometry(scene, text, bones) {
         p.fromBufferAttribute(from.attributes.position, i)
         if (hat && name.startsWith('hair')) flatten(p, hat)
         if (scarf && name === 'head') p.x = THREE.MathUtils.clamp(p.x, -0.44, 0.44) // the ears
+        // a hood makes room for what is on the back
+        if (pack && name.startsWith('top') && p.y > 0.93 && Math.abs(p.x) < 0.26) p.z = Math.max(p.z, -0.18)
         if (waist && name.startsWith('top')) tuck(p, waist)
         p.toArray(position, i * 3)
         const shade = from.attributes.color?.getX(i) ?? 1

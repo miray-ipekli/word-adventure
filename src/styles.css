@@ -3707,3 +3707,8 @@ button.stage-node {
   .wardrobe-dice { left: auto; right: 8px; bottom: 8px; transform: none; }
 }
 .wardrobe-part .hero-picture { margin-bottom: 4px; border-radius: 12px; }
+.wardrobe-part { position: relative; }
+.wardrobe-part.is-locked .hero-picture { opacity: 0.72; }
+.wardrobe-lock { margin-top: 3px; padding: 1px 8px; border-radius: 10px; background: #fffdf6; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.island-news .btn { pointer-events: auto; }
+.wardrobe-part .is-back { height: 78px; }

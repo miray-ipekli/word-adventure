@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AVATAR_COLORS } from '../lib/storage.js'
 import { randomLook } from '../lib/look.js'
+import { isSpecial } from '../lib/wardrobe.js'
 import { PICK_COUNT } from '../data/topics.js'
 import { play } from '../lib/sound.js'
 import { defaultLangForLevel, LangRoot, useT } from '../lib/i18n.js'
@@ -15,7 +16,7 @@ export default function Onboarding({ canCancel, lang, busy, error, onCancel, onD
   const [step, setStep] = useState(0)
   const [form, setForm] = useState({
     name: '',
-    avatar: randomLook(),
+    avatar: randomLook(Math.random, (part) => !isSpecial(part)),
     color: AVATAR_COLORS[0],
     level: null,
     lang: null,
