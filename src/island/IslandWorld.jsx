@@ -3,7 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, MapControls, PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
-import { Bench, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Plants, Resident, Walker } from './Things.jsx'
+import { Film, quality, SkyDome, SkyLight } from './Look.jsx'
+import { Butterflies, Motes } from './Particles.jsx'
+import { Bench, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Plants, Resident, Supplies, Walker } from './Things.jsx'
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
 import { useT } from '../lib/i18n.js'
 import { isWinter } from '../winter/season.js'
@@ -13,8 +15,9 @@ import Winter from './Winter.jsx'
 import { Decorations, Ghost } from './Decor.jsx'
 import { decorKind } from '../lib/decor.js'
 import { inTheWay, without } from './placing.js'
+import { SUN } from './sky.js'
 import Pip3D from './Pip3D.jsx'
-import { beachSpot, BENCHES, BIG, CASTLE, DEEP, heightAt, hides, HOME, LANDS, nature as plants, pierSpot, plotById, PLOTS, PROPS, TABLE, tableView, visitSpot } from './terrain.js'
+import { ARCH, beachSpot, BENCHES, BIG, CASTLE, DEEP, heightAt, hides, HOME, LANDS, nature as plants, pierSpot, plotById, PLOTS, PROPS, TABLE, shore, tableView, visitSpot, WRECK } from './terrain.js'
 
 const SKY = '#a9e2f5'
 
@@ -24,22 +27,38 @@ const ROUTES = [
   ['Barbarian', [[2.95, 6.7], [0.6, 4.95], [2.95, 6.7], [3.55, 8]], 1],
 ]
 
-// The shadows cover the lands that are open; while only the first one is, they are sharper.
-function Lights({ wide }) {
+// The shadow map follows the view: close to a building it covers little ground and is sharp there. It moves
+// in whole pixels of its own, so the edges of the shadows do not shimmer.
+const SHARP = 2048
+const across = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize()
+const along = new THREE.Vector3().crossVectors(SUN, across)
+function Lights() {
   const sun = useRef()
-  useEffect(() => {
-    const c = sun.current.shadow.camera
-    const r = wide ? 25 : 12
-    Object.assign(c, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 75 })
-    c.updateProjectionMatrix()
-    sun.current.position.set(18, 32, wide ? 11 : 16)
-    sun.current.target.position.set(0, 0, wide ? -5 : 0)
+  const at = useMemo(() => new THREE.Vector3(), [])
+  useFrame(({ camera, controls, size }) => {
+    if (!controls?.target) return
+    const { target } = controls
+    const dist = camera.position.distanceTo(target)
+    const need = Math.max(11, dist * (size.width < size.height ? 0.62 : 0.8) + 2)
+    const r = [11, 15, 20, 27, 34].find((n) => n >= need) ?? 34
+    const { shadow } = sun.current
+    if (shadow.camera.right !== r) {
+      Object.assign(shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 110 })
+      shadow.camera.updateProjectionMatrix()
+      shadow.normalBias = 0.02 + r * 0.0013
+    }
+    const px = (2 * r) / SHARP
+    const a = Math.round(target.dot(across) / px) * px
+    const b = Math.round(target.dot(along) / px) * px
+    at.copy(across).multiplyScalar(a).addScaledVector(along, b)
+    sun.current.target.position.copy(at)
     sun.current.target.updateMatrixWorld()
-  }, [wide])
+    sun.current.position.copy(at).addScaledVector(SUN, 55)
+  })
   return (
     <>
-      <hemisphereLight args={['#e8f8ff', '#c9b98a', 1.75]} />
-      <directionalLight ref={sun} intensity={2.3} color="#fff0d2" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={wide ? 0.05 : 0.03} shadow-radius={3} />
+      <hemisphereLight args={['#e8f8ff', '#c9b98a', 1.1]} />
+      <directionalLight ref={sun} intensity={2.5} color="#fff0d2" castShadow shadow-mapSize={[SHARP, SHARP]} shadow-bias={-0.0004} shadow-radius={2.5} />
     </>
   )
 }
@@ -157,6 +176,15 @@ function Camera({ controls, visit, game, under, scene, look, wide }) {
   return null
 }
 
+// Where the sea breaks: at the bow of the wreck, the rock arch and the posts of the pier.
+const SPRAY = [[-2.4, 0.4], [2.5, -0.9]].map(([a, b]) => [ARCH.x + a * Math.cos(ARCH.turn) + b * Math.sin(ARCH.turn), 0.05, ARCH.z - a * Math.sin(ARCH.turn) + b * Math.cos(ARCH.turn)])
+for (let a = 0; a < 6.283; a += 0.42) {
+  let r = 7
+  while (shore(Math.cos(a) * r, Math.sin(a) * r) > -0.35) r += 0.05
+  SPRAY.push([Math.cos(a) * r, 0, Math.sin(a) * r])
+}
+const CHIMNEY = [[HOME.x + 0.42, heightAt(HOME.x, HOME.z) + 1.55, HOME.z - 0.1]]
+
 // Keeps the middle of the view on the island.
 const keepNear = (open) => (e) => {
   const c = e?.target
@@ -190,7 +218,8 @@ function Meter() {
     s.n += 1
     const now = performance.now()
     if (now - s.from > 1000) {
-      window.__island = { fps: Math.round((s.n * 1000) / (now - s.from)), calls: gl.info.render.calls, triangles: gl.info.render.triangles }
+      window.__island = { fps: Math.round((s.n * 1000) / (now - s.from)), calls: gl.info.render.calls, triangles: gl.info.render.triangles, level: quality.level, dpr: gl.getPixelRatio() }
+      window.__quality = quality
       seen.current = { n: 0, from: now }
     }
   })
@@ -245,13 +274,16 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
     <Canvas frameloop={paused ? 'never' : 'always'} flat shadows="percentage" dpr={[1, 1.75]} camera={{ fov: 38, near: 0.5, far: 120, position: [8, 20, 26] }} gl={{ antialias: true, powerPreference: 'high-performance' }}>
       <color attach="background" args={[SKY]} />
       <PerformanceAdapter />
-      <Lights wide={open.length > 1} />
+      <Lights />
       <Suspense fallback={null}>
+        <SkyLight under={under} />
+        <Film under={under} />
         <Ready onReady={onReady} />
         {game === 'dive' && <Undersea scene={scene} stage={stage} moment={moment} shown={under} />}
         <group visible={!under}>
+        <SkyDome />
         <Ground onTap={placing && onSpot} />
-        <Sea sky={SKY} onTap={placing && onSpot} />
+        <Sea onTap={placing && onSpot} />
         <Decorations items={decor} hidden={(d) => inTheWay(d, visited, game)} onTap={calm && !placing ? onDecor : null} />
         {placing && <Ghost key={placing.kind} {...placing} r={decorKind(placing.kind).r} />}
         {['tree_single_A', 'tree_single_B', 'bush', 'rock_single_A', 'rock_single_C'].map((k) => (
@@ -267,6 +299,12 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
           <Bench key={b.x} {...b} />
         ))}
         <Pier />
+        <Model name="wreck" visible={game !== 'dive'} position={[WRECK.x, 0.02, WRECK.z]} rotation-y={WRECK.turn} scale={1.12} />
+        <Model name="arch" position={[ARCH.x, -0.1, ARCH.z]} rotation-y={ARCH.turn} scale={1.05} />
+        <Motes kind="spray" at={SPRAY} />
+        <Motes kind="smoke" at={CHIMNEY} />
+        {!isWinter() && <Butterflies around={nature.flower} />}
+        <Supplies plots={plots.filter((p) => shown(plotById(p.id)))} />
         <group visible={shown(HOME)}>
           <Building model="home_A" step={4} scale={1.75} plot={HOME} onTap={() => onPlot('home')} />
         </group>
@@ -370,11 +408,15 @@ function IslandPip({ spot, game, ...props }) {
   return <Pip3D key={spot ? 'door' : beach ? 'beach' : 'home'} {...props} position={[at.x, heightAt(at.x, at.z), at.z]} turn={spot ? spot.turn - 0.15 : beach ? beach.turn + 0.2 : 0} />
 }
 
-// Draws with fewer pixels when the device cannot keep up.
+// Draws with fewer pixels when the device cannot keep up, and leaves out the costly parts of the look.
 function PerformanceAdapter() {
   const setDpr = useThree((s) => s.setDpr)
   const top = Math.min(window.devicePixelRatio, 1.75)
-  return <PerformanceMonitor bounds={() => [40, 58]} onChange={({ factor }) => setDpr(Math.max(0.8, Math.round((0.8 + (top - 0.8) * factor) * 10) / 10))} factor={1} />
+  const change = ({ factor }) => {
+    setDpr(Math.max(0.8, Math.round((0.8 + (top - 0.8) * factor) * 10) / 10))
+    quality.level = Math.min(quality.level, factor > 0.75 ? 2 : factor > 0.35 ? 1 : 0)
+  }
+  return <PerformanceMonitor bounds={() => [40, 58]} onChange={change} factor={1} />
 }
 
 function Ready({ onReady }) {

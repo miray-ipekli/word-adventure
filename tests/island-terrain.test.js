@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import { REGIONS } from '../src/lib/village.js'
-import { heightAt, HOME, isFree, LANDS, PLATEAU, PLOTS, scatter, shore } from '../src/island/terrain.js'
+import { ARCH, heightAt, HOME, isFree, LANDS, PLATEAU, PLOTS, nature, scatter, shore, WRECK } from '../src/island/terrain.js'
 
 test('every building plot is flat, on the grass, and apart from the others', () => {
   const all = [HOME, ...PLOTS]
@@ -37,7 +37,13 @@ test('plants stay off the paths and buildings, and the island is the same every 
   assert.ok(plants.palm.length >= 6)
 })
 
+test('the wreck lies at the water, the arch in the sea, and nothing grows through the ship', () => {
+  assert.ok(Math.abs(shore(WRECK.x, WRECK.z)) < 1.6)
+  assert.ok(shore(ARCH.x, ARCH.z) < -3)
+  for (const list of Object.values(nature())) for (const it of list) assert.ok(Math.hypot(it.x - WRECK.x, it.z - WRECK.z) > 1.5)
+})
+
 test('the model files stay small enough for a phone', () => {
-  const size = ['island', 'people'].reduce((n, f) => n + fs.statSync(`public/models/${f}.glb`).size, 0)
-  assert.ok(size < 3_800_000, `${size} bytes`)
+  const size = ['island.glb', 'people.glb', 'own.glb', 'sky.hdr'].reduce((n, f) => n + fs.statSync(`public/models/${f}`).size, 0)
+  assert.ok(size < 4_200_000, `${size} bytes`)
 })

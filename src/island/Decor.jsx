@@ -4,7 +4,9 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { flowerGeometry, Model, paint, palmGeometry } from './Things.jsx'
+import { Copies, flowerGeometry, Model, ModelCopies, paint } from './Things.jsx'
+import { Motes } from './Particles.jsx'
+import { bump } from './bumps.js'
 import { decorKind } from '../lib/decor.js'
 import { heightAt } from './terrain.js'
 
@@ -44,7 +46,6 @@ const SHAPES = {
     parts.push([new THREE.SphereGeometry(0.12, 10, 8).scale(1, 1, 0.45).rotateX(-0.3).translate(0, 0.86, 0.06), 0x6b4022])
     return join(parts)
   },
-  palm: palmGeometry,
   flag() {
     const cloth = new THREE.PlaneGeometry(0.52, 0.32, 8, 1).translate(0.28, 1.12, 0)
     const p = cloth.attributes.position
@@ -147,11 +148,12 @@ function Moving({ move, children, ...props }) {
   )
 }
 
-const FLAMES = [['#ff7a2f', 0.12, 0.36, 0], ['#ffc22e', 0.08, 0.26, 0.05], ['#fff0a0', 0.045, 0.16, 0.09]]
+const FLAME = [[0, 0.3, 0]]
+const FLAMES = [[[2.6, 0.42, 0.06], 0.12, 0.36, 0], [[3.2, 1.35, 0.12], 0.08, 0.26, 0.05], [[3.6, 2.8, 1.1], 0.045, 0.16, 0.09]] // brighter than white, so the fire glows
 const Fire = () => (
   <Moving move={(o, t) => o.scale.set(1 + Math.sin(t * 9) * 0.08, 1 + Math.sin(t * 13) * 0.14, 1 + Math.cos(t * 11) * 0.08)}>
     {FLAMES.map(([color, r, h, z]) => (
-      <mesh key={color} position={[0, 0.08 + h / 2, z]}>
+      <mesh key={r} position={[0, 0.08 + h / 2, z]}>
         <coneGeometry args={[r, h, 7]} />
         <meshBasicMaterial color={color} />
       </mesh>
@@ -160,6 +162,7 @@ const Fire = () => (
 )
 
 const DROPS = Array.from({ length: 26 }, (_, i) => ({ a: i * 2.4, beat: (i * 0.73 + (i % 3) * 0.21) % 1 }))
+const RIPPLE = new THREE.Vector2(0.25, 0.25)
 const spot = new THREE.Matrix4()
 // Drops rise from the top and fall in arcs; all of them are drawn in one step.
 function Drops() {
@@ -188,7 +191,7 @@ function Water() {
       {[[0.56, 0.2], [0.28, 0.735]].map(([r, y]) => (
         <mesh key={r} rotation-x={-Math.PI / 2} position-y={y}>
           <circleGeometry args={[r, 24]} />
-          <meshStandardMaterial color="#5fd0ee" roughness={0.25} />
+          <meshStandardMaterial color="#5fd0ee" roughness={0.06} normalMap={bump('water')} normalScale={RIPPLE} />
         </mesh>
       ))}
       <Drops />
@@ -197,6 +200,7 @@ function Water() {
 }
 
 const PACK = {
+  palm: ['palm', 1],
   plant: ['bush', 1.7],
   rock: ['rock_single_C', 2.2],
   tree: ['tree_single_A', 1.25],
@@ -240,7 +244,13 @@ export function Thing({ kind }) {
   return (
     <>
       <Painted name={kind} />
-      {kind === 'campfire' && <Fire />}
+      {kind === 'campfire' && (
+        <>
+          <Fire />
+          <Motes kind="sparks" at={FLAME} />
+          <Motes kind="smoke" at={FLAME} />
+        </>
+      )}
       {kind === 'fountain' && <Water />}
     </>
   )
@@ -250,35 +260,58 @@ const groundAt = (x, z) => Math.max(0, heightAt(x, z))
 
 // Unseen, but it catches the taps: a finger would miss a thin lamp or go between the planks of a bench.
 const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9 }
-function TapArea({ kind }) {
-  const r = Math.max(0.36, decorKind(kind).r)
-  const h = TALL[kind] ?? 0.6
+const area = new THREE.Object3D()
+function TapAreas({ items, onTap }) {
+  const ref = useRef()
+  useLayoutEffect(() => {
+    items.forEach((d, i) => {
+      const r = Math.max(0.36, decorKind(d.kind).r)
+      const h = TALL[d.kind] ?? 0.6
+      area.position.set(d.x, groundAt(d.x, d.z) + h / 2, d.z)
+      area.scale.set(r, h, r)
+      area.updateMatrix()
+      ref.current.setMatrixAt(i, area.matrix)
+    })
+    ref.current.computeBoundingSphere()
+  }, [items])
   return (
-    <mesh position-y={h / 2}>
-      <cylinderGeometry args={[r, r, h, 8]} />
-      <meshBasicMaterial visible={false} />
-    </mesh>
-  )
-}
-
-// What stands on the island. A tap opens its card.
-export function Decorations({ items, hidden, onTap }) {
-  return items.map((d) => (
-    <group
-      key={d.id}
-      visible={!hidden(d)}
-      position={[d.x, groundAt(d.x, d.z), d.z]}
-      rotation-y={d.turn}
+    <instancedMesh
+      ref={ref}
+      args={[null, null, items.length]}
       onClick={(e) => {
         if (e.delta > 8 || !onTap) return
         e.stopPropagation()
-        onTap(d.id)
+        onTap(items[e.instanceId].id)
       }}
     >
-      <Thing kind={d.kind} />
-      <TapArea kind={d.kind} />
-    </group>
-  ))
+      <cylinderGeometry args={[1, 1, 1, 8]} />
+      <meshBasicMaterial visible={false} />
+    </instancedMesh>
+  )
+}
+
+// What stands on the island; a tap opens its card. All things of a kind that does not move are drawn in
+// one step, so a full island stays quick.
+const MOVING = ['swing', 'balloon', 'boat', 'campfire', 'fountain']
+export function Decorations({ items, hidden, onTap }) {
+  const shown = items.filter((d) => !hidden(d))
+  const key = shown.map((d) => d.id).join()
+  const { moving, kinds } = useMemo(() => {
+    const kinds = {}
+    for (const d of shown) if (!MOVING.includes(d.kind)) (kinds[d.kind] ??= []).push({ ...d, y: groundAt(d.x, d.z), scale: PACK[d.kind]?.[1] ?? 1 })
+    return { kinds: Object.entries(kinds), moving: shown.filter((d) => MOVING.includes(d.kind)) }
+  }, [items, key])
+  return (
+    <>
+      {kinds.map(([kind, list]) => (PACK[kind] ? <ModelCopies key={kind} name={PACK[kind][0]} items={list} /> : <Copies key={kind} geometry={shape(kind)} material={material()} items={list} />))}
+      {moving.map((d) => (
+        <group key={d.id} position={[d.x, groundAt(d.x, d.z), d.z]} rotation-y={d.turn}>
+          <Thing kind={d.kind} />
+        </group>
+      ))}
+      {items.length > 0 && <TapAreas key={items.length} items={items} onTap={onTap} />}
+    </>
+  )
 }
 
 // The decoration that is being placed, on a ring that is green where it fits and red where it does not.

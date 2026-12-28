@@ -4,17 +4,30 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { heightAt, PIER, random } from './terrain.js'
+import { bump } from './bumps.js'
+import { Burst } from './Particles.jsx'
+import { heightAt, PIER, plotById, random } from './terrain.js'
 
 const ISLAND = `${import.meta.env.BASE_URL}models/island.glb`
+const OWN = `${import.meta.env.BASE_URL}models/own.glb` // made for this island, see scripts/blender-models.py
 const PEOPLE = `${import.meta.env.BASE_URL}models/people.glb`
 
 useLoader.preload(GLTFLoader, ISLAND)
+useLoader.preload(GLTFLoader, OWN)
 useLoader.preload(GLTFLoader, PEOPLE)
 
 const useModel = (name) => {
-  const { scene } = useLoader(GLTFLoader, ISLAND)
-  return scene.getObjectByName(name)
+  const [pack, own] = useLoader(GLTFLoader, [ISLAND, OWN])
+  return own.scene.getObjectByName(name) ?? pack.scene.getObjectByName(name)
+}
+
+// Metal and lacquer: these reflect the sky, everything else is dull like wood and cloth.
+const POLISH = { car_taxi: { roughness: 0.22, metalness: 0.15 }, firehydrant: { roughness: 0.3, metalness: 0.2 }, streetlight: { roughness: 0.38, metalness: 0.55 } }
+const polished = new Map()
+function finish(name, material) {
+  if (!POLISH[name]) return material
+  if (!polished.has(name)) polished.set(name, Object.assign(material.clone(), POLISH[name]))
+  return polished.get(name)
 }
 
 // The hills of the pack are mustard yellow on top; here they get the colour of the island's grass.
@@ -42,10 +55,10 @@ export function Model({ name, grassy = false, shadow = true, ...props }) {
       if (!o.isMesh) return
       o.castShadow = shadow
       o.receiveShadow = true
-      if (grassy) o.material = green(o.material)
+      o.material = grassy ? green(o.material) : finish(name, o.material)
     })
     return copy
-  }, [source, grassy, shadow])
+  }, [source, name, grassy, shadow])
   return (
     <group {...props}>
       <primitive object={object} />
@@ -56,7 +69,7 @@ export function Model({ name, grassy = false, shadow = true, ...props }) {
 const dummy = new THREE.Object3D()
 
 // Many copies of one shape, drawn in a single step.
-export function Copies({ geometry, material, items, tint }) {
+export function Copies({ geometry, material, matrix, items, tint }) {
   const ref = useRef()
   useLayoutEffect(() => {
     if (!ref.current) return
@@ -65,25 +78,29 @@ export function Copies({ geometry, material, items, tint }) {
       dummy.rotation.set(0, it.turn ?? 0, 0)
       dummy.scale.setScalar(it.scale ?? 1)
       dummy.updateMatrix()
-      ref.current.setMatrixAt(i, dummy.matrix)
+      ref.current.setMatrixAt(i, matrix ? partAt.multiplyMatrices(dummy.matrix, matrix) : dummy.matrix)
       if (tint) ref.current.setColorAt(i, tint(it))
     })
     ref.current.instanceMatrix.needsUpdate = true
     if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true
     ref.current.computeBoundingSphere()
-  }, [items, tint])
+  }, [items, tint, matrix])
   if (!items.length) return null
   return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow receiveShadow />
 }
 
+// The same for a model, which may have several parts.
+const partAt = new THREE.Matrix4()
 export function ModelCopies({ name, items }) {
   const source = useModel(name)
-  const mesh = useMemo(() => {
-    let found
-    source.traverse((o) => (found ??= o.isMesh ? o : undefined))
-    return found
-  }, [source])
-  return <Copies geometry={mesh.geometry} material={mesh.material} items={items} />
+  const parts = useMemo(() => {
+    source.updateWorldMatrix(true, true)
+    const back = source.matrixWorld.clone().invert()
+    const list = []
+    source.traverse((o) => o.isMesh && list.push({ geometry: o.geometry, material: finish(name, o.material), matrix: back.clone().multiply(o.matrixWorld) }))
+    return list
+  }, [source, name])
+  return parts.map((p, i) => <Copies key={i} {...p} items={items} />)
 }
 
 export const paint = (geometry, hex) => {
@@ -94,33 +111,6 @@ export const paint = (geometry, hex) => {
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   g.deleteAttribute('uv')
   return g
-}
-
-// The packs have no palm, so this one is built here: a bent trunk, eight drooping leaves, coconuts.
-export function palmGeometry() {
-  const parts = []
-  let x = 0
-  for (let i = 0; i < 6; i++) {
-    const bend = i * 0.055
-    const g = new THREE.CylinderGeometry(0.066 - i * 0.004, 0.088 - i * 0.004, 0.3, 7).rotateZ(-bend)
-    parts.push(paint(g.translate(x, 0.13 + i * 0.255, 0), i % 2 ? 0xb98252 : 0xa8713f))
-    x += Math.sin(bend) * 0.3
-  }
-  const top = [x + 0.03, 1.6, 0]
-  for (let i = 0; i < 8; i++) {
-    const long = i % 2 ? 0.78 : 0.92
-    const leaf = new THREE.PlaneGeometry(long, 0.3, 6, 2).rotateX(-Math.PI / 2).translate(long / 2, 0, 0)
-    const p = leaf.attributes.position
-    for (let k = 0; k < p.count; k++) {
-      const t = p.getX(k) / long
-      const side = p.getZ(k) * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)) * 1.15
-      p.setXYZ(k, t * long * 0.95, 0.24 * Math.sin(t * 2.3) - 0.62 * t * t - Math.abs(side) * 0.55, side)
-    }
-    parts.push(paint(leaf.rotateY((i * Math.PI) / 4 + 0.2).translate(...top), i % 2 ? 0x4fae4a : 0x67c453))
-  }
-  for (const a of [0.4, 2.4, 4.6]) parts.push(paint(new THREE.IcosahedronGeometry(0.075, 1).translate(top[0] + Math.cos(a) * 0.1, top[1] - 0.07, Math.sin(a) * 0.1), 0x7a4a26))
-  parts.forEach((g) => g.computeVertexNormals())
-  return mergeGeometries(parts)
 }
 
 export function flowerGeometry() {
@@ -135,27 +125,28 @@ const PETALS = [0xff8fb1, 0xffffff, 0xffb347, 0xc7a0ff, 0xff7a6b].map((h) => new
 const petal = (it) => PETALS[Math.floor(it.tint * PETALS.length)]
 
 export function Plants({ palms, flowers }) {
-  const { palm, flower, material } = useMemo(
+  const { flower, material } = useMemo(
     () => ({
-      palm: palmGeometry(),
       flower: flowerGeometry(),
       material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
     }),
     [],
   )
-  useEffect(() => () => [palm, flower, material].forEach((x) => x.dispose()), [palm, flower, material])
+  useEffect(() => () => [flower, material].forEach((x) => x.dispose()), [flower, material])
   return (
     <>
-      <Copies geometry={palm} material={material} items={palms} />
+      <ModelCopies name="palm" items={palms} />
       <Copies geometry={flower} material={material} items={flowers} tint={petal} />
     </>
   )
 }
 
+// A plank or post; the grain of the wood is in the normal map.
+const GRAIN = new THREE.Vector2(0.55, 0.55)
 export const Box = ({ color, size, ...props }) => (
   <mesh castShadow receiveShadow {...props}>
     <boxGeometry args={size} />
-    <meshStandardMaterial color={color} roughness={0.9} />
+    <meshStandardMaterial color={color} roughness={0.78} normalMap={bump('wood')} normalScale={GRAIN} />
   </mesh>
 )
 
@@ -386,22 +377,14 @@ export function Clouds() {
   )
 }
 
-// What a grown building gets around it: supplies from level 2, a gate with little flags from level 3.
+// What a grown building gets around it: supplies from level 2 (see Supplies), a gate with little flags from level 3.
 export const GROWN = [0, 1.22, 1.42, 1.6]
 const BUNTING = ['#ff7a6b', '#ffc83c', '#4fb8e8', '#7ccf5f', '#ff8fb1', '#ffc83c', '#4fb8e8']
 export function Extras({ plot, level }) {
   const pennant = useMemo(() => new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.085, 0), new THREE.Vector2(0.085, 0), new THREE.Vector2(0, -0.17)])), [])
   useEffect(() => () => pennant.dispose(), [pennant])
-  const side = plot.x > 0 ? -1 : 1 // the flag of the exam stands on the other side
   return (
     <group position={[plot.x, heightAt(plot.x, plot.z), plot.z]} rotation-y={plot.turn}>
-      {level > 1 && (
-        <>
-          <Model name="barrel" position={[side * 1.32, 0, 0.62]} scale={1.5} />
-          <Model name="crate_A_big" position={[side * 1.4, 0, 0.2]} rotation-y={0.3} scale={1.4} />
-          <Model name="bush" position={[side * 1.05, 0, 1.12]} scale={1.3} />
-        </>
-      )}
       {level > 2 && (
         <group position={[0, 0, 1.3]}>
           {[-1, 1].map((s) => (
@@ -421,6 +404,32 @@ export function Extras({ plot, level }) {
   )
 }
 
+// Barrels, crates and bushes of all grown buildings, and wood and stone on all empty plots. Each kind is
+// drawn in one step for the whole island.
+export function Supplies({ plots }) {
+  const all = useMemo(() => {
+    const out = { barrel: [], crate_A_big: [], bush: [], resource_lumber: [], resource_stone: [] }
+    const add = (plot, name, x, z, turn, scale, up = 0) => {
+      const [s, c] = [Math.sin(plot.turn), Math.cos(plot.turn)]
+      out[name].push({ x: plot.x + x * c + z * s, y: heightAt(plot.x, plot.z) + up, z: plot.z - x * s + z * c, turn: plot.turn + turn, scale })
+    }
+    for (const { id, step, level } of plots) {
+      const plot = plotById(id)
+      const side = plot.x > 0 ? -1 : 1 // the flag of the exam stands on the other side
+      if (step === 0) {
+        add(plot, 'resource_lumber', -0.45, -0.25, 0.5, 1.2, 0.02)
+        add(plot, 'resource_stone', 0.45, -0.3, 0, 1.1, 0.02)
+      } else if (step === 4 && level > 1) {
+        add(plot, 'barrel', side * 1.32, 0.62, 0, 1.5)
+        add(plot, 'crate_A_big', side * 1.4, 0.2, 0.3, 1.4)
+        add(plot, 'bush', side * 1.05, 1.12, 0, 1.3)
+      }
+    }
+    return out
+  }, [plots.map((p) => `${p.id}${p.step}${p.level}`).join()])
+  return Object.entries(all).map(([name, items]) => <ModelCopies key={name} name={name} items={items} />)
+}
+
 const ease = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2
 
 // A building on its plot. `step` 0 is an empty plot, 1-3 the building site, 4 the finished building;
@@ -428,6 +437,12 @@ const ease = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2
 export function Building({ model, step, scale = 1.5, fit = 1, plot, onTap }) {
   const ref = useRef()
   const born = useRef(null)
+  const before = useRef(step)
+  const grown = useRef(false)
+  if (before.current !== step) {
+    before.current = step
+    grown.current = true
+  }
   useLayoutEffect(() => {
     // the first drawing stands still, later steps pop
     born.current = born.current === null ? -9 : performance.now() / 1000
@@ -452,17 +467,14 @@ export function Building({ model, step, scale = 1.5, fit = 1, plot, onTap }) {
       onPointerOut={() => (document.body.style.cursor = '')}
     >
       {step === 0 && (
-        <>
           <mesh rotation-x={-Math.PI / 2} position-y={0.02} receiveShadow>
             <circleGeometry args={[1.05, 28]} />
             <meshStandardMaterial color="#e9c88c" roughness={1} />
           </mesh>
-          <Model name="resource_lumber" position={[-0.45, 0.02, -0.25]} rotation-y={0.5} scale={1.2} />
-          <Model name="resource_stone" position={[0.45, 0.02, -0.3]} scale={1.1} />
-        </>
       )}
       <group ref={ref}>{name && <Model name={name} />}</group>
       {step > 0 && step < 4 && <Model name="scaffolding" scale={1.15} />}
+      {grown.current && step > 0 && <Burst key={step} kind={step === 4 ? 'confetti' : 'dust'} />}
     </group>
   )
 }

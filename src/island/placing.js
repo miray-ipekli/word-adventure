@@ -1,7 +1,7 @@
 // Where a decoration may stand. No Three.js here, so it can be tested on its own.
 import { decorKind } from '../lib/decor.js'
 import { isWinter } from '../winter/season.js'
-import { beachSpot, BENCHES, BIG, CASTLE, HOME, LANDS, nature, pathDistance, PIER, PLOTS, PROPS, shore, TABLE } from './terrain.js'
+import { ARCH, beachSpot, BENCHES, BIG, CASTLE, HOME, LANDS, nature, pathDistance, PIER, PLOTS, PROPS, shore, TABLE, WRECK } from './terrain.js'
 
 const near = (p, x, z, r) => Math.hypot(p.x - x, p.z - z) < r
 const SOLID = ['tree_single_A', 'tree_single_B', 'palm', 'rock_single_C']
@@ -14,6 +14,7 @@ export function canPlace(kind, x, z, { open, others = [] }) {
   if (LANDS.some((l) => !open.includes(l.id) && near(l, x, z, 8 + r))) return false
   if (others.some((o) => near(o, x, z, (r + decorKind(o.kind).r) * 0.85))) return false
   if (near(pierMiddle, x, z, 1.7 + r)) return false
+  if (near(WRECK, x, z, 1.5 + r) || near(ARCH, x, z, 3.2 + r)) return false
   const d = shore(x, z)
   if (sea) return d < -1.2 && d > -7
   return (

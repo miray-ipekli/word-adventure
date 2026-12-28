@@ -402,7 +402,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             </p>
           )}
           {placing && <PlaceBar {...placing} fits={fits} onTurn={() => setPlacing((p) => ({ ...p, turn: (p.turn + Math.PI / 4) % (Math.PI * 2) }))} onPut={putDown} onCancel={() => (setPlacing(null), placing.isNew && setActive('shop'))} />}
-          {!active && !placing && <Dock profile={profile} family={family} flat={flat} open={flat ? [] : open} onLand={(id) => setLook({ id })} onCard={pick} onOpen={onOpen} />}
+          {!active && !placing && <Dock profile={profile} family={family} flat={flat} ready={ready} open={flat ? [] : open} onLand={(id) => setLook({ id })} onCard={pick} onOpen={onOpen} />}
           {cards()}
         </>
       )}
@@ -575,14 +575,14 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
 }
 
 // The buttons at the bottom: the lands to fly to, and everything that is not a place on the island.
-function Dock({ profile, family, flat, open, onLand, onCard, onOpen }) {
+function Dock({ profile, family, flat, ready, open, onLand, onCard, onOpen }) {
   const t = useT()
   const due = dueCount(profile)
   const week = weekStatus(family)
   const items = [
     ['📋', t('Quests'), due || null, () => onCard('quests')],
-    // placing something needs the 3D island
-    ...(flat ? [] : [['🛒', t('Decorate'), null, () => onCard('shop')]]),
+    // placing something needs the 3D island, finished loading
+    ...(flat || !ready ? [] : [['🛒', t('Decorate'), null, () => onCard('shop')]]),
     ['📒', t('My words'), null, () => onOpen('words')],
     ['🖼️', t('Card album'), null, () => onOpen('album')],
     ['🎙️', t('Speaking'), null, () => onOpen('speak')],

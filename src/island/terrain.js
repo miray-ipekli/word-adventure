@@ -282,7 +282,11 @@ export const BIG = [
 let grown
 export function nature() {
   if (grown) return grown
-  const free = (it) => BIG.every(([, x, z, , s]) => Math.hypot(it.x - x, it.z - z) > s * 0.95) && PROPS.every(([, x, z]) => Math.hypot(it.x - x, it.z - z) > 0.4) && BENCHES.every((b) => Math.hypot(it.x - b.x, it.z - b.z) > 0.6) && clearOfGames(it.x, it.z)
+  const free = (it) => BIG.every(([, x, z, , s]) => Math.hypot(it.x - x, it.z - z) > s * 0.95) && PROPS.every(([, x, z]) => Math.hypot(it.x - x, it.z - z) > 0.4) && BENCHES.every((b) => Math.hypot(it.x - b.x, it.z - b.z) > 0.6) && Math.hypot(it.x - WRECK.x, it.z - WRECK.z) > 1.9 && clearOfGames(it.x, it.z)
   grown = Object.fromEntries(Object.entries(scatter()).map(([k, v]) => [k, v.filter(free)]))
   return grown
 }
+
+// Pip's ship ran aground here, and a rock arch stands in the sea.
+export const WRECK = { x: 9.3, z: 5.9, turn: -0.75 }
+export const ARCH = { x: -12.6, z: 10.4, turn: 0.55 }
