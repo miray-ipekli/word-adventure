@@ -53,3 +53,59 @@
   .in-world .feedback { width: min(520px, 46vw); margin: 14px 4vw 6vh auto; }
 }
 @media (prefers-reduced-motion: reduce) { .is-lesson .in-world { animation: none; } }
+
+/* ---------- Mini games on the island ---------- */
+.plot-sign.is-game { background: #1f7fa8; color: #fff; }
+.pip-stages { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pip-stages .plot-sign { justify-content: center; min-height: 44px; border: 2px solid #ead9b0; }
+.pip-stages .plot-sign[aria-pressed='true'] { background: #ffc83c; border-color: #e0a31c; }
+.island-splash { position: absolute; inset: 0; z-index: 60; pointer-events: none; background: radial-gradient(circle at 30% 75%, #fff 0 5%, transparent 6%), radial-gradient(circle at 68% 60%, #fff 0 8%, transparent 9%), radial-gradient(circle at 48% 88%, #fff 0 10%, transparent 11%), linear-gradient(#bff4fb, #43c3dc); animation: island-splash 0.8s ease-in-out both; }
+@keyframes island-splash { from { transform: translateY(100%); } 32%, 45% { transform: none; opacity: 1; } to { transform: translateY(-30%); opacity: 0; } }
+
+.in-world :is(.dive-screen, .falling-screen, .memory-screen) { min-height: 100%; background: none; }
+.is-dive .in-world { animation-delay: 1.7s; }
+.is-game .in-world :is(.panel, .dive-prompt, .memory-say p) { background: var(--paper); }
+.in-world :is(.dive-air, .icon-btn, .session-xp) { border-color: #ead9b0; }
+.in-world :is(.memory-info, .falling-speed) { background: rgba(255, 253, 246, 0.94); color: var(--ink); box-shadow: 0 3px 0 rgba(20, 60, 90, 0.18); }
+.in-world .dive-card > .panel { width: min(460px, 100%); }
+
+.in-world .falling-choices { background: none; border-image-source: none; width: 100%; }
+.in-world .falling-choices::before { content: none; }
+.in-world .falling-sky { min-height: 0; }
+.crate-slot { pointer-events: none; }
+.crate-word { --line: 2px solid #ead9b0; display: flex; flex-direction: column; align-items: center; gap: 4px; width: max-content; max-width: 250px; padding: 6px 18px; border: var(--line); border-radius: 14px; background: #fffdf6; color: var(--ink); box-shadow: 0 4px 0 rgba(112, 78, 34, 0.3); }
+.crate-word strong { font-family: var(--display); font-size: 1.6rem; line-height: 1.15; text-align: center; }
+.crate-word .word-picture { width: 68px; height: 68px; }
+.crate-word.is-caught { background: #dff8e3; border-color: var(--good); }
+.crate-word.is-lost { background: #e3f4fa; }
+
+/* The cards lie on the 3D table, so clicks go through the layer above it. */
+.is-memory .in-world { pointer-events: none; overflow: hidden; }
+.is-memory .in-world :is(button, .panel) { pointer-events: auto; }
+.in-world .memory-say { justify-content: center; }
+.in-world .memory-say p { flex: 0 1 auto; padding: 7px 18px; }
+.table-slot { --line: 2px solid #ead9b0; --lift-sm: 0 2px 6px rgba(60, 30, 8, 0.45); --paper: #fffdf6; touch-action: manipulation; }
+.table-slot .memory-board { width: 100%; height: 100%; grid-auto-rows: minmax(0, 1fr); align-content: stretch; gap: 10px; }
+.table-slot .memory-back { border-color: #fff3d0; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.1) 0 8px, transparent 8px 16px), linear-gradient(#35bdd3, #1487ae); }
+
+@media (max-aspect-ratio: 1/1) {
+  .in-world .dive-card { place-items: end center; }
+  .in-world .dive-bubbles { flex: none; gap: 8px; margin-top: auto; }
+  .in-world .dive-bubble { width: min(100%, 158px); }
+  .table-slot .memory-board { gap: 8px; }
+  .table-slot .memory-board:is(.pairs-4, .pairs-5) { grid-template-columns: 1fr 1fr; }
+  .table-slot .memory-board.pairs-6 { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-aspect-ratio: 1/1) {
+  .in-world .dive-card { place-items: center end; padding-right: 4vw; }
+  .in-world .dive-play { width: min(520px, 46vw); margin: 0 4vw 0 auto; justify-content: center; }
+  .in-world .dive-bubbles { flex: none; grid-template-columns: 1fr 1fr; }
+  .table-slot .memory-board { grid-template-columns: repeat(4, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .island-splash { animation: none; opacity: 0; } }
+.in-world .falling-lives { padding: 7px 12px; border-radius: 999px; background: rgba(255, 253, 246, 0.94); font-size: 1.1rem; box-shadow: 0 3px 0 rgba(20, 60, 90, 0.18); }
+.in-world .dive-depth { padding: 4px 12px; border-radius: 999px; background: rgba(255, 253, 246, 0.94); color: var(--ink); text-shadow: none; }
+/* A tilted table cannot rely on hidden back sides: the two sides change places halfway the turn. */
+.table-slot :is(.memory-back, .memory-face) { transition: visibility 0s 0.13s; }
+.table-slot .memory-card:not(.is-open) .memory-face, .table-slot .memory-card.is-open .memory-back { visibility: hidden; }
+@media (min-aspect-ratio: 1/1) { .in-world .memory-say { justify-content: flex-start; } }

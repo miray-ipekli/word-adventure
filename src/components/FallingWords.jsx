@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { bestOf, gameWords, gameXp, nextRound, rewardsLeft } from '../lib/games.js'
 import { CHOICES, fallSeconds, LIVES, speedOf } from '../lib/falling.js'
 import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
@@ -20,14 +21,18 @@ const START = { lives: LIVES, right: 0, combo: 0, missed: [], recent: [] }
 
 // Falling words: crates with an English word come down by parachute. Tap the meaning before the
 // crate reaches the water. Three lives, and the crates get faster with every five caught.
-export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
+// `world`: the game is played on the 3D island, which draws Pip and the scene. The game tells it what
+// happens through world.react(mood, say) and world.scene.current.
+// The word is drawn into world.slot, which hangs on the 3D crate.
+export default function FallingWords({ profile, soundOn, onFinish, onExit, world }) {
   const t = useT()
   const [phase, setPhase] = useState('ready') // ready → play → done
   const [game, setGame] = useState(START)
   const [round, setRound] = useState(null)
   const [picked, setPicked] = useState(null)
   const [result, setResult] = useState(null)
-  const [pip, pipReact] = usePip()
+  const [pip, drawnReact] = usePip()
+  const pipReact = world?.react ?? drawnReact
   const words = useRef([])
   const upcoming = useRef(null)
   const later = useRef(null)
@@ -56,6 +61,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
     upcoming.current = draw([...recent, next.word.id])
     setPicked(null)
     setRound(next)
+    if (world) Object.assign(world.scene.current, { crate: 'fall', at: 0 })
     if (soundOn) speak(next.word.en)
   }
 
@@ -65,6 +71,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
     playMusic(trackFor('falling'))
     setGame(START)
     upcoming.current = null
+    if (world) world.scene.current.caught = 0
     setPhase('play')
     ask([])
   }
@@ -74,11 +81,17 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
     setResult({ xp: gameXp(profile, right), record: right > best, best: Math.max(best, right) })
     setPhase('done')
     onFinish({ score: right, right })
+    if (world) world.scene.current.crate = null
+    if (right) world?.react('cheer')
     if (right && !playStinger('win')) play('fanfare')
   }
 
   // Moves the crate; `at` runs from 0 (clouds) to 1 (water).
   const place = (at) => {
+    if (world) {
+      world.scene.current.at = at
+      return
+    }
     const el = crate.current
     if (el) el.style.transform = `translateY(${at * Math.max(0, el.parentElement.clientHeight - el.offsetHeight)}px)`
   }
@@ -94,6 +107,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
     const after = { lives: game.lives - (correct ? 0 : 1), right: game.right + (correct ? 1 : 0), combo, recent, missed }
     setPicked(id)
     setGame(after)
+    if (world) Object.assign(world.scene.current, { crate: correct ? 'caught' : 'lost', caught: after.right })
     if (correct) {
       const tier = comboMilestone(combo)
       const faster = speedOf(after.right) > speed
@@ -103,8 +117,10 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
     } else {
       play('wrong')
       pipReact('oops')
-      crate.current.style.transition = 'transform 0.35s ease-in'
-      place(1)
+      if (!world) {
+        crate.current.style.transition = 'transform 0.35s ease-in'
+        place(1)
+      }
     }
     // A missed word gets another chance a few crates later.
     const again = missed.find((m) => recent.length - m.at === 3)?.word
@@ -139,7 +155,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const bird = (mood) => (
+  const bird = (mood) => !world && (
     <Parrot key={pip.n} stage={stage} mood={mood} label={t('{name} the parrot', { name: MASCOT_NAME })} />
   )
   const caught = picked && picked === round?.word.id
@@ -147,7 +163,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
 
   return (
     <div className="screen falling-screen">
-      <FallingSky />
+      {!world && <FallingSky />}
       <header className="dive-top">
         <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Leave the game')}>
           ✕
@@ -173,7 +189,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
       {phase === 'ready' && (
         <main className="dive-card">
           <div className="panel sticker end-card">
-            <div className="game-pip">{bird(pip.mood)}</div>
+            <div className="game-pip" hidden={!!world}>{bird(pip.mood)}</div>
             <h2 className="title-lg">{t('Falling words')}</h2>
             <p>{t('Crates are coming down by parachute! Tap the meaning of the word before the crate reaches the water. You have 3 lives, and the crates get faster.')}</p>
             <p className="muted">
@@ -190,7 +206,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
       {phase === 'play' && round && (
         <main className="falling-play">
           <div className="falling-sky">
-            <div className="falling-boat">
+            {!world && <div className="falling-boat">
               {pip.say && (
                 <p className="falling-say" role="status">
                   {pip.say}
@@ -198,8 +214,8 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
               )}
               <div className="falling-captain">{bird(pip.mood)}</div>
               <Boat />
-            </div>
-            <div
+            </div>}
+            {!world && <div
               className={`falling-crate ${caught ? 'is-caught' : picked ? 'is-lost' : ''}`}
               key={game.recent.length - (picked ? 1 : 0)}
               ref={crate}
@@ -213,7 +229,17 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
                   </strong>
                 </div>
               </div>
-            </div>
+            </div>}
+            {world?.slot &&
+              createPortal(
+                <div className={`crate-word ${caught ? 'is-caught' : picked ? 'is-lost' : ''}`} key={game.recent.length - (picked ? 1 : 0)} ref={crate}>
+                  {picked && <WordPicture word={round.word} eager />}
+                  <strong lang="en" aria-live="polite">
+                    {round.word.en}
+                  </strong>
+                </div>,
+                world.slot,
+              )}
           </div>
           <div className="falling-choices">
             {round.options.map((opt) => {
@@ -239,7 +265,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
         <main className="dive-card">
           {result.record && <Confetti />}
           <div className="panel sticker end-card">
-            <div className="game-pip">{bird(game.right ? 'cheer' : pip.mood)}</div>
+            <div className="game-pip" hidden={!!world}>{bird(game.right ? 'cheer' : pip.mood)}</div>
             <h2 className="title-lg">{result.record ? t('New record!') : game.right ? t('Good catch!') : t('The sea took them all this time')}</h2>
             <div className="stat-row">
               <div className="stat stat-mastered">
@@ -273,7 +299,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit }) {
                 {t('Play again')}
               </button>
               <button type="button" className="btn btn-ghost" onClick={onExit}>
-                {t('Back to the map')}
+                {world ? t('Back to the island') : t('Back to the map')}
               </button>
             </div>
           </div>

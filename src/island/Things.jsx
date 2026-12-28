@@ -55,6 +55,7 @@ const dummy = new THREE.Object3D()
 export function Copies({ geometry, material, items, tint }) {
   const ref = useRef()
   useLayoutEffect(() => {
+    if (!ref.current) return
     items.forEach((it, i) => {
       dummy.position.set(it.x, it.y ?? heightAt(it.x, it.z), it.z)
       dummy.rotation.set(0, it.turn ?? 0, 0)
@@ -81,7 +82,7 @@ export function ModelCopies({ name, items }) {
   return <Copies geometry={mesh.geometry} material={mesh.material} items={items} />
 }
 
-const paint = (geometry, hex) => {
+export const paint = (geometry, hex) => {
   const g = geometry.index ? geometry.toNonIndexed() : geometry
   const c = new THREE.Color(hex)
   const colors = new Float32Array(g.attributes.position.count * 3)
@@ -147,7 +148,7 @@ export function Plants({ palms, flowers }) {
   )
 }
 
-const Box = ({ color, size, ...props }) => (
+export const Box = ({ color, size, ...props }) => (
   <mesh castShadow receiveShadow {...props}>
     <boxGeometry args={size} />
     <meshStandardMaterial color={color} roughness={0.9} />
@@ -313,75 +314,6 @@ export function Resident({ name, at, turn, moment }) {
       <group ref={ref} scale={0.4}>
         <primitive object={state.model} />
       </group>
-    </group>
-  )
-}
-
-const Ball = ({ color, at, size, ...props }) => (
-  <mesh position={at} scale={size} castShadow {...props}>
-    <sphereGeometry args={[1, 18, 14]} />
-    <meshStandardMaterial color={color} roughness={0.75} />
-  </mesh>
-)
-
-// Pip in 3D: the green parrot with the captain's hat. Hops, flaps, and jumps when tapped.
-// `moment` is what just happened: { mood, at }.
-export function Pip3D({ position, turn = 0, onTap, moment, children }) {
-  const ref = useRef()
-  const left = useRef()
-  const right = useRef()
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime
-    const ago = performance.now() - moment.at
-    const wild = ago < { cheer: 1900, happy: 900, hello: 900 }[moment.mood]
-    const sad = moment.mood === 'oops' && ago < 1500
-    ref.current.rotation.x = THREE.MathUtils.damp(ref.current.rotation.x, sad ? 0.3 : 0, 9, 0.016)
-    const hop = Math.abs(Math.sin(t * (wild ? 9 : 2.2)))
-    ref.current.position.y = position[1] + hop * (wild ? 0.3 : sad ? 0 : 0.035)
-    ref.current.rotation.z = Math.sin(t * 1.5) * 0.05
-    const flap = wild ? 0.9 + Math.sin(t * 30) * 0.7 : 0.12 + Math.sin(t * 2.2) * 0.06
-    left.current.rotation.z = -flap
-    right.current.rotation.z = flap
-  })
-  return (
-    <group
-      ref={ref}
-      position={position}
-      rotation-y={turn}
-      scale={0.92}
-      onClick={(e) => {
-        e.stopPropagation()
-        onTap()
-      }}
-    >
-      <Ball color="#3fbf5f" at={[0, 0.3, 0]} size={[0.21, 0.25, 0.2]} />
-      <Ball color="#ffe27a" at={[0, 0.27, 0.07]} size={[0.15, 0.19, 0.15]} />
-      <Ball color="#3fbf5f" at={[0, 0.58, 0.01]} size={[0.185, 0.17, 0.175]} />
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <Ball color="#ffffff" at={[s * 0.085, 0.6, 0.13]} size={[0.065, 0.07, 0.05]} />
-          <Ball color="#1f2a44" at={[s * 0.08, 0.6, 0.172]} size={[0.032, 0.038, 0.02]} />
-          <Ball color="#ff9db0" at={[s * 0.135, 0.535, 0.125]} size={[0.034, 0.024, 0.02]} />
-          <Ball color="#ff9f2e" at={[s * 0.08, 0.05, 0.05]} size={[0.05, 0.03, 0.075]} />
-        </group>
-      ))}
-      <mesh position={[0, 0.545, 0.21]} rotation-x={1.9} castShadow>
-        <coneGeometry args={[0.055, 0.13, 10]} />
-        <meshStandardMaterial color="#ff9f2e" />
-      </mesh>
-      <group ref={left} position={[-0.17, 0.4, 0]}>
-        <Ball color="#2f8fe0" at={[-0.03, -0.1, 0]} size={[0.05, 0.16, 0.11]} />
-      </group>
-      <group ref={right} position={[0.17, 0.4, 0]}>
-        <Ball color="#2f8fe0" at={[0.03, -0.1, 0]} size={[0.05, 0.16, 0.11]} />
-      </group>
-      <Ball color="#e8604c" at={[0, 0.16, -0.24]} size={[0.07, 0.035, 0.17]} rotation-x={0.5} />
-      <group position={[0, 0.71, 0]} rotation-x={-0.08}>
-        <Ball color="#1f2a44" at={[0, 0, 0]} size={[0.25, 0.035, 0.18]} />
-        <Ball color="#1f2a44" at={[0, 0.045, 0]} size={[0.15, 0.1, 0.13]} />
-        <Ball color="#ffc83c" at={[0, 0.055, 0.12]} size={[0.035, 0.035, 0.02]} />
-      </group>
-      {children}
     </group>
   )
 }

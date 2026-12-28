@@ -19,14 +19,17 @@ const START = { air: AIR, right: 0, treasure: 0, combo: 0, missed: [], recent: [
 
 // Treasure dive: Pip dives for a minute of air. Tap the bubble that means the word at the top;
 // right answers go deeper and collect treasure, wrong ones cost a little air.
-export default function TreasureDive({ profile, soundOn, onFinish, onExit }) {
+// `world`: the game is played on the 3D island, which draws Pip and the scene. The game tells it what
+// happens through world.react(mood, say) and world.scene.current.
+export default function TreasureDive({ profile, soundOn, onFinish, onExit, world }) {
   const t = useT()
   const [phase, setPhase] = useState('ready') // ready → play → done
   const [game, setGame] = useState(START)
   const [round, setRound] = useState(null)
   const [picked, setPicked] = useState(null)
   const [result, setResult] = useState(null)
-  const [pip, pipReact] = usePip()
+  const [pip, drawnReact] = usePip()
+  const pipReact = world?.react ?? drawnReact
   const treasureRef = useRef(null)
   const words = useRef([])
   const later = useRef(null)
@@ -40,6 +43,11 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit }) {
     clearTimeout(later.current)
     window.speechSynthesis?.cancel()
   }, [])
+
+  // On the island Pip swims back up at the end.
+  useEffect(() => {
+    if (world) world.scene.current.depth = phase === 'play' ? depth : 0
+  }, [phase, depth])
 
   // Beginners always see the English word; the others are asked in both directions.
   const ask = (recent, again) => {
@@ -86,6 +94,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit }) {
     setResult({ xp: gameXp(profile, right), record: treasure > best, best: Math.max(best, treasure) })
     setPhase('done')
     onFinish({ score: treasure, right })
+    if (right) world?.react('cheer')
     if (right && !playStinger('win')) play('fanfare')
   }
 
@@ -133,7 +142,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const diver = (
+  const diver = !world && (
     <div className="diver">
       <Parrot key={pip.n} stage={stage} mood={phase === 'done' && game.right ? 'cheer' : pip.mood} label={t('{name} the parrot', { name: MASCOT_NAME })} />
     </div>
@@ -141,7 +150,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit }) {
 
   return (
     <div className="screen dive-screen">
-      <DiveSea depth={depth} />
+      {!world && <DiveSea depth={depth} />}
 
       <header className="dive-top">
         <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Leave the dive')}>
@@ -257,7 +266,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit }) {
                 {t('Dive again')}
               </button>
               <button type="button" className="btn btn-ghost" onClick={onExit}>
-                {t('Back to the map')}
+                {world ? t('Back to the island') : t('Back to the map')}
               </button>
             </div>
           </div>

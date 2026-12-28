@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { bestOf, gameWords, gameXp, rewardsLeft } from '../lib/games.js'
 import { deal, POINTS_PER_PAIR, ROUNDS, roundBonus, roundSizes, starsFor } from '../lib/memory.js'
 import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
@@ -33,7 +34,10 @@ function Stars({ count }) {
 
 // Memory cards: three growing boards. One card of a pair shows the picture, the other the English
 // word. There is no clock; fewer moves give more points.
-export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
+// `world`: the game is played on the 3D island, which draws Pip and the scene. The game tells it what
+// happens through world.react(mood, say).
+// The cards are laid into world.slot, on top of the 3D table.
+export default function MemoryGame({ profile, soundOn, onFinish, onExit, world }) {
   const t = useT()
   const [phase, setPhase] = useState('ready') // ready → play → between → play … → done
   const [total, setTotal] = useState(START) // finished rounds only
@@ -43,7 +47,8 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
   const [moves, setMoves] = useState(0)
   const [streak, setStreak] = useState(0)
   const [result, setResult] = useState(null)
-  const [pip, pipReact] = usePip()
+  const [pip, drawnReact] = usePip()
+  const pipReact = world?.react ?? drawnReact
   const [waiting, setWaiting] = useState(false)
   const words = useRef([])
   const sizes = useRef(ROUNDS)
@@ -105,6 +110,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
     setResult({ xp: gameXp(profile, sum.right), record: sum.score > best, best: Math.max(best, sum.score) })
     setPhase('done')
     prepareGame() // in case of another game
+    world?.react('cheer')
     onFinish({ score: sum.score, right: sum.right })
     if (!playStinger('win')) play('fanfare')
   }
@@ -121,6 +127,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
     setTotal(sum)
     setPhase('between')
     prepare(sum)
+    world?.react('cheer')
     play('unlock')
   }
 
@@ -161,11 +168,59 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
     if (nowFound.length === board.pairs) later.current = setTimeout(() => endRound(used), SHOW_LAST)
   }
 
-  const bird = (mood) => (
+  const bird = (mood) => !world && (
     <Parrot key={pip.n} stage={stage} mood={mood} label={t('{name} the parrot', { name: MASCOT_NAME })} />
   )
   const last = found.length ? board.cards.find((c) => c.word.id === found[found.length - 1]).word : null
   const lastRound = total.rounds[roundNo - 1]
+
+  const cards = () => (
+    <div className={`memory-board pairs-${board.pairs}`} key={roundNo}>
+      {board.cards.map((card, i) => {
+        const { word, side } = card
+        const isFound = found.includes(word.id)
+        const isOpen = isFound || open.includes(card.key)
+        const missed = !isFound && open.length === 2 && isOpen
+        const longest = Math.max(...word.en.split(' ').map((s) => s.length))
+        return (
+          <button
+            key={card.key}
+            type="button"
+            className={`memory-card ${isOpen ? 'is-open' : ''} ${isFound ? 'is-found' : ''} ${missed ? 'is-missed' : ''}`}
+            style={{ '--i': i }}
+            onClick={(e) => turn(card, e.currentTarget)}
+            aria-disabled={isFound}
+            aria-label={
+              !isOpen ? t('Card {n}, face down', { n: i + 1 }) : side === 'en' ? word.en : t('Picture: {word}', { word: word.tr })
+            }
+          >
+            <span className="memory-flip" aria-hidden="true">
+              <span className="memory-back">
+                <svg viewBox="0 0 48 48">
+                  <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" strokeWidth="2.5" />
+                  <path d="M24 3 L29 24 L24 45 L19 24 Z M3 24 L24 19 L45 24 L24 29 Z" fill="currentColor" />
+                  <circle cx="24" cy="24" r="3" fill="#0b6f8f" />
+                </svg>
+              </span>
+              <span className="memory-face">
+                {side === 'en' ? (
+                  <strong lang="en" style={{ '--len': Math.max(longest, 5) }}>
+                    {word.en}
+                  </strong>
+                ) : (
+                  <>
+                    <WordPicture word={word} eager />
+                    {/* A wrong pair tells what the picture means, so the next try is not a guess. */}
+                    {(isFound || missed) && <small lang="tr">{firstSense(word.tr)}</small>}
+                  </>
+                )}
+              </span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
 
   return (
     <div className="screen memory-screen">
@@ -188,7 +243,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
       {phase === 'ready' && (
         <main className="dive-card">
           <div className="panel sticker end-card">
-            <div className="memory-pip">{bird(pip.mood)}</div>
+            <div className="memory-pip" hidden={!!world}>{bird(pip.mood)}</div>
             <h2 className="title-lg">{t('Memory cards')}</h2>
             <p>{t('Turn two cards at a time and match each picture with its English word. Take your time: the fewer moves you need, the more points you get.')}</p>
             <p className="muted">
@@ -205,7 +260,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
       {phase === 'play' && (
         <main className="memory-play">
           <div className="memory-say">
-            <div className="memory-pip">{bird(pip.mood)}</div>
+            <div className="memory-pip" hidden={!!world}>{bird(pip.mood)}</div>
             <p className="sticker" role="status">
               {last ? (
                 <>
@@ -216,58 +271,14 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
               )}
             </p>
           </div>
-          <div className={`memory-board pairs-${board.pairs}`} key={roundNo}>
-            {board.cards.map((card, i) => {
-              const { word, side } = card
-              const isFound = found.includes(word.id)
-              const isOpen = isFound || open.includes(card.key)
-              const missed = !isFound && open.length === 2 && isOpen
-              const longest = Math.max(...word.en.split(' ').map((s) => s.length))
-              return (
-                <button
-                  key={card.key}
-                  type="button"
-                  className={`memory-card ${isOpen ? 'is-open' : ''} ${isFound ? 'is-found' : ''} ${missed ? 'is-missed' : ''}`}
-                  style={{ '--i': i }}
-                  onClick={(e) => turn(card, e.currentTarget)}
-                  aria-disabled={isFound}
-                  aria-label={
-                    !isOpen ? t('Card {n}, face down', { n: i + 1 }) : side === 'en' ? word.en : t('Picture: {word}', { word: word.tr })
-                  }
-                >
-                  <span className="memory-flip" aria-hidden="true">
-                    <span className="memory-back">
-                      <svg viewBox="0 0 48 48">
-                        <circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" strokeWidth="2.5" />
-                        <path d="M24 3 L29 24 L24 45 L19 24 Z M3 24 L24 19 L45 24 L24 29 Z" fill="currentColor" />
-                        <circle cx="24" cy="24" r="3" fill="#0b6f8f" />
-                      </svg>
-                    </span>
-                    <span className="memory-face">
-                      {side === 'en' ? (
-                        <strong lang="en" style={{ '--len': Math.max(longest, 5) }}>
-                          {word.en}
-                        </strong>
-                      ) : (
-                        <>
-                          <WordPicture word={word} eager />
-                          {/* A wrong pair tells what the picture means, so the next try is not a guess. */}
-                          {(isFound || missed) && <small lang="tr">{firstSense(word.tr)}</small>}
-                        </>
-                      )}
-                    </span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+          {!world ? cards() : world.slot && createPortal(cards(), world.slot)}
         </main>
       )}
 
       {phase === 'between' && (
         <main className="dive-card">
           <div className="panel sticker end-card">
-            <div className="memory-pip">{bird('cheer')}</div>
+            <div className="memory-pip" hidden={!!world}>{bird('cheer')}</div>
             <h2 className="title-lg">{t('Round {n} done!', { n: roundNo })}</h2>
             <Stars count={lastRound.stars} />
             <p>
@@ -289,7 +300,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
         <main className="dive-card">
           {result.record && <Confetti />}
           <div className="panel sticker end-card">
-            <div className="memory-pip">{bird('cheer')}</div>
+            <div className="memory-pip" hidden={!!world}>{bird('cheer')}</div>
             <h2 className="title-lg">{result.record ? t('New record!') : t('All pairs found!')}</h2>
             <ol className="memory-rounds">
               {total.rounds.map((r, i) => (
@@ -321,7 +332,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit }) {
                 {waiting ? t('Shuffling…') : t('Play again')}
               </button>
               <button type="button" className="btn btn-ghost" onClick={onExit}>
-                {t('Back to the map')}
+                {world ? t('Back to the island') : t('Back to the map')}
               </button>
             </div>
           </div>

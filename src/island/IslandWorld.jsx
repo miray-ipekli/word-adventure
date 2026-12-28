@@ -3,8 +3,10 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, MapControls, PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
 import { Ground, Sea } from './Land.jsx'
-import { Bench, Building, Clouds, Model, ModelCopies, Pier, Pip3D, Plants, Resident, Walker } from './Things.jsx'
-import { heightAt, HOME, PLOTS, scatter, visitSpot } from './terrain.js'
+import { Bench, Building, Clouds, Model, ModelCopies, Pier, Plants, Resident, Walker } from './Things.jsx'
+import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
+import Pip3D from './Pip3D.jsx'
+import { beachSpot, clearOfGames, DEEP, heightAt, HOME, pierSpot, PLOTS, scatter, TABLE, tableView, visitSpot } from './terrain.js'
 
 const SKY = '#a9e2f5'
 
@@ -52,12 +54,40 @@ function Lights() {
 
 const OVERVIEW = 0.68 // how steeply the camera looks down on the whole island
 const mix = THREE.MathUtils.lerp
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// Moves the camera: a flight to the island at the start, down to a building for a lesson, and back up.
-// During a lesson the scene is shifted to the part of the screen the question leaves free.
-function Camera({ controls, visit }) {
+// Where the camera goes for a lesson at `visit` (a plot) or for a mini game: { eye, look, shift }.
+function goal(visit, game, { width, height }) {
+  const tall = width < height
+  const v = (p, y) => new THREE.Vector3(p.x, y, p.z)
+  if (visit) {
+    const spot = visitSpot(visit, tall ? 10.5 : 8)
+    const ground = heightAt(visit.x, visit.z)
+    return { eye: v(spot.camera, ground + (tall ? 3.1 : 2.5)), look: v(spot.look, ground + 0.95), shift: tall ? [0, 0.27] : [0.23, 0] }
+  }
+  if (game === 'falling') {
+    const spot = beachSpot(tall)
+    return { eye: v(spot.camera, 2.6), look: v(spot.look, 1.75), shift: [0, tall ? 0.17 : 0.09] }
+  }
+  if (game === 'memory') {
+    const { camera, look } = tableView(width, height)
+    const top = heightAt(TABLE.x, TABLE.z) + TABLE.height
+    return { eye: v(camera, top + camera.up), look: v(look, top), shift: [0, 0] }
+  }
+  if (game === 'dive') {
+    const spot = pierSpot(tall)
+    return { eye: v(spot.camera, 1.7), look: v(spot.look, 0.1), shift: [0, 0] }
+  }
+  return null
+}
+
+// Moves the camera: a flight to the island at the start, down to a building or a mini game, and back
+// up. The scene is then shifted to the part of the screen the question leaves free. `under` is the
+// dive below the pier, where the camera follows Pip.
+function Camera({ controls, visit, game, under, scene }) {
   const { camera, size } = useThree()
   const tall = size.width < size.height
+  const busy = !!(visit || game)
   const move = useRef(null)
   const home = useRef(null)
   const shift = useRef([0, 0])
@@ -67,16 +97,14 @@ function Camera({ controls, visit }) {
     const c = controls.current
     const now = { eye: camera.position.clone(), look: c.target.clone(), shift: [...shift.current] }
     let to
-    if (visit) {
+    if (busy) {
       home.current ??= { eye: now.eye, look: now.look }
-      const spot = visitSpot(visit, tall ? 10.5 : 8)
-      const ground = heightAt(visit.x, visit.z)
-      to = { eye: new THREE.Vector3(spot.camera.x, ground + (tall ? 3.1 : 2.5), spot.camera.z), look: new THREE.Vector3(spot.look.x, ground + 0.95, spot.look.z), shift: tall ? [0, 0.27] : [0.23, 0] }
+      to = goal(visit, game, size)
     } else if (first.current) {
-      const far = tall ? 39 : 23
+      const far = tall ? 42 : 23
       const at = (turn, dist) => new THREE.Vector3(Math.sin(turn) * Math.cos(OVERVIEW) * dist, Math.sin(OVERVIEW) * dist, Math.cos(turn) * Math.cos(OVERVIEW) * dist)
       now.eye = at(1.15, far * 1.7)
-      now.look = new THREE.Vector3(0, 0, tall ? 0.4 : 0.9)
+      now.look = new THREE.Vector3(tall ? -0.35 : 0, 0, tall ? 0.4 : 1.2)
       to = { eye: at(0.25, far), look: now.look, shift: [0, 0] }
     } else if (home.current) {
       to = { ...home.current, shift: [0, 0] }
@@ -85,21 +113,41 @@ function Camera({ controls, visit }) {
     first.current = false
     move.current = { from: now, to, t: 0 }
     c.enabled = false
-  }, [visit, tall])
+    // the board of the memory cards follows the exact size of the window
+  }, [visit, game, game === 'memory' ? `${size.width}/${size.height}` : tall])
 
+  // Back at the pier after the dive.
+  const wasUnder = useRef(false)
   useFrame((_, dt) => {
+    const c = controls.current
+    if (under) {
+      wasUnder.current = true
+      const y = DEEP.y + (scene.current.level ?? 0) + (tall ? 0.1 : 0.2)
+      camera.position.set(0, y + 0.5, tall ? 8.6 : 7.4)
+      c.target.set(0, y, 0)
+      camera.lookAt(c.target)
+      shift.current = tall ? [0, 0.1] : [0.2, 0]
+      return
+    }
+    if (wasUnder.current) {
+      wasUnder.current = false
+      const { eye, look } = goal(null, 'dive', size)
+      camera.position.copy(eye)
+      c.target.copy(look)
+      shift.current = [0, 0]
+      if (move.current) Object.assign(move.current.from, { eye: eye.clone(), look: look.clone(), shift: [0, 0] })
+    }
     const m = move.current
     if (!m) return
-    m.t = Math.min(1, m.t + Math.min(dt, 0.05) / 1.5)
+    m.t = Math.min(1, m.t + (still() ? 1 : Math.min(dt, 0.05) / 1.5))
     const k = m.t < 0.5 ? 4 * m.t ** 3 : 1 - (-2 * m.t + 2) ** 3 / 2
     camera.position.lerpVectors(m.from.eye, m.to.eye, k)
-    const c = controls.current
     c.target.lerpVectors(m.from.look, m.to.look, k)
     camera.lookAt(c.target)
     shift.current = [mix(m.from.shift[0], m.to.shift[0], k), mix(m.from.shift[1], m.to.shift[1], k)]
     if (m.t >= 1) {
       move.current = null
-      c.enabled = !visit
+      c.enabled = !busy
     }
   })
   // The shift follows the size of the window too.
@@ -156,18 +204,27 @@ function Sign({ plot, model, step, icon, name, active, onTap }) {
   )
 }
 
+// The three mini games have a sign of their own colour.
+const GAME_SIGNS = [
+  { id: 'dive', icon: '🤿', name: 'Dalış', at: { ...pierSpot().sign, y: 1.5 } },
+  { id: 'falling', icon: '📦', name: 'Sandıklar', at: { ...beachSpot().pile, y: 1.35 } },
+  { id: 'memory', icon: '🃏', name: 'Kartlar', at: { x: TABLE.x + 0.5, z: TABLE.z, y: 2 } },
+]
+
 // `visit` is the id of the plot where a lesson is going on, or null for the view of the whole island.
+// `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
+// the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, active, visit, moment, onPlot, onPip, onFps, ready, onReady }) {
+export default function IslandWorld({ plots, active, visit, game, under, scene, stage, moment, onPlot, onGame, onPip, onSlot, onFps, ready, onReady }) {
   const controls = useRef()
   const visited = visit ? PLOTS.find((p) => p.id === visit) : null
   const spot = visited && visitSpot(visited)
   const host = visit && plots.find((p) => p.id === visit).resident
-  const pip = spot ? spot.pip : { x: 1.05, z: -3.3 }
+  const calm = !visit && !game
   const nature = useMemo(() => {
     const all = scatter()
     // clear of the hills and the things placed by hand
-    const free = (it) => BIG.every(([, x, z, , s]) => Math.hypot(it.x - x, it.z - z) > s * 0.95) && PROPS.every(([, x, z]) => Math.hypot(it.x - x, it.z - z) > 0.4) && BENCHES.every((b) => Math.hypot(it.x - b.x, it.z - b.z) > 0.6)
+    const free = (it) => BIG.every(([, x, z, , s]) => Math.hypot(it.x - x, it.z - z) > s * 0.95) && PROPS.every(([, x, z]) => Math.hypot(it.x - x, it.z - z) > 0.4) && BENCHES.every((b) => Math.hypot(it.x - b.x, it.z - b.z) > 0.6) && clearOfGames(it.x, it.z)
     return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.filter(free)]))
   }, [])
   return (
@@ -177,6 +234,8 @@ export default function IslandWorld({ plots, active, visit, moment, onPlot, onPi
       <Lights />
       <Suspense fallback={null}>
         <Ready onReady={onReady} />
+        {game === 'dive' && <Undersea scene={scene} stage={stage} moment={moment} shown={under} />}
+        <group visible={!under}>
         <Ground />
         <Sea sky={SKY} />
         {['tree_single_A', 'tree_single_B', 'bush', 'rock_single_A', 'rock_single_C'].map((k) => (
@@ -199,23 +258,59 @@ export default function IslandWorld({ plots, active, visit, moment, onPlot, onPi
           <Walker key={name} name={name} route={route} start={start} />
         ))}
         {host && <Resident key={visit} name={host} at={spot.resident} turn={spot.turn} moment={moment} />}
-        <Pip3D position={[pip.x, heightAt(pip.x, pip.z), pip.z]} turn={spot ? spot.turn - 0.15 : 0} onTap={onPip} moment={moment}>
-          {visit && moment.say && (
+        <Games game={game} scene={scene} onSlot={onSlot} onGame={(id) => calm && onGame(id)} />
+        <IslandPip spot={spot} game={game} stage={stage} onTap={onPip} moment={moment}>
+          {!calm && !under && moment.say && (
             <Html position={[0.1, 1.12, 0]} center zIndexRange={[20, 0]}>
               <p className="island-say" key={moment.n} role="status">
                 {moment.say}
               </p>
             </Html>
           )}
-        </Pip3D>
+        </IslandPip>
         <Clouds />
+        </group>
       </Suspense>
-      {ready && !visit && plots.map((p) => <Sign key={p.id} {...p} plot={PLOTS.find((x) => x.id === p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
-      <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={6} maxDistance={46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
-      <Camera controls={controls} visit={visited} />
+      {ready && calm && plots.map((p) => <Sign key={p.id} {...p} plot={PLOTS.find((x) => x.id === p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
+      {ready &&
+        calm &&
+        GAME_SIGNS.map(({ id, icon, name, at }) => (
+          <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>
+            <button type="button" className="plot-sign is-game" onClick={() => onGame(id)}>
+              <span aria-hidden="true">{icon}</span> {name}
+            </button>
+          </Html>
+        ))}
+      <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={calm ? 6 : 1} maxDistance={46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
+      <Camera controls={controls} visit={visited} game={game} under={under} scene={scene} />
       <Meter onFps={onFps} />
     </Canvas>
   )
+}
+
+// The picnic table and the beach. Their size depends on the shape of the screen.
+function Games({ game, scene, onSlot, onGame }) {
+  const { width, height } = useThree((s) => s.size)
+  const view = useMemo(() => tableView(width, height), [width, height])
+  return (
+    <>
+      <PicnicTable view={view} playing={game === 'memory'} onSlot={onSlot} onTap={() => onGame('memory')} />
+      <TableBenches view={view} />
+      {game === 'falling' && <Crates scene={scene} spot={beachSpot(width < height)} onLabel={onSlot} />}
+    </>
+  )
+}
+
+// Pip stands where something happens: at the building, on the beach, on the end of the table.
+function IslandPip({ spot, game, ...props }) {
+  const { width, height } = useThree((s) => s.size)
+  if (game === 'memory') {
+    const { d } = tableView(width, height)
+    return <Pip3D key="table" {...props} position={[TABLE.x, heightAt(TABLE.x, TABLE.z) + TABLE.height, TABLE.z - d / 2 - 0.16]} lean={0.75} size={0.4} />
+  }
+  const beach = game === 'falling' ? beachSpot(width < height) : null
+  const at = spot?.pip ?? beach?.pip ?? { x: 1.05, z: -3.3 }
+  return <Pip3D key={spot ? 'door' : beach ? 'beach' : 'home'} {...props} position={[at.x, heightAt(at.x, at.z), at.z]} turn={spot ? spot.turn - 0.15 : beach ? beach.turn + 0.2 : 0} />
 }
 
 // Draws with fewer pixels when the device cannot keep up.

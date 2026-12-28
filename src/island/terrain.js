@@ -111,3 +111,54 @@ export function scatter(seed = 7) {
   put('flower', 0.12, 1.15, isFree, 620)
   return out
 }
+
+// ---- Places of the mini games ----
+// Falling words: a stretch of beach seen from the sea. Pip waits on the sand, the crates come down
+// over the shallow water, and the caught ones are piled up on the other side.
+const BEACH_ANGLE = 2.15
+const waterline = (a) => {
+  let r = 6
+  while (shore(Math.cos(a) * r, Math.sin(a) * r) > 0) r += 0.02
+  return r
+}
+export function beachSpot(tall = false) {
+  const o = [Math.cos(BEACH_ANGLE), Math.sin(BEACH_ANGLE)]
+  const r = waterline(BEACH_ANGLE)
+  // `out` runs from the waterline to the sea, `side` to the right as seen from the sea
+  const at = (out, side) => ({ x: o[0] * (r + out) + o[1] * side, z: o[1] * (r + out) - o[0] * side })
+  const wide = tall ? 1 : 1.75
+  return { pip: at(-0.8, -wide), pile: at(-0.85, wide), crate: at(0.75, 0), camera: at(tall ? 11 : 9, 0), look: at(-0.4, 0), turn: Math.atan2(o[0], o[1]), top: tall ? 2.35 : 2.6 }
+}
+
+// Memory cards: a picnic table on the grass in the west, seen from above. The board gets the size
+// that suits the screen, `ppu` is how many pixels one step of the island is there.
+export const TABLE = { x: -6.2, z: 0.1, height: 0.46 }
+const LOOK_DOWN = 1.08
+export function tableView(width, height, fov = 38) {
+  const tall = width < height
+  const steep = Math.sin(LOOK_DOWN)
+  const ppu = tall ? (0.78 * width) / 1 : (0.54 * height) / (1.05 * steep)
+  const w = tall ? 1 : Math.min(1.7, (0.86 * width) / ppu)
+  const d = tall ? Math.min(1.6, (0.62 * height) / (ppu * steep)) : 1.05
+  const dist = height / (2 * Math.tan((fov * Math.PI) / 360) * ppu)
+  const z = TABLE.z - (0.12 * height) / (ppu * steep) // leaves room above the board for the bar and Pip
+  return { w, d, ppu, look: { x: TABLE.x, z }, camera: { x: TABLE.x, up: steep * dist, z: z + Math.cos(LOOK_DOWN) * dist } }
+}
+
+// Treasure dive: the start is at the end of the pier; the sea below it is a place of its own.
+export const DEEP = { y: -60, bottom: 15, meters: 120 }
+export const diveLevel = (depth) => -DEEP.bottom * Math.min(1, depth / DEEP.meters)
+export function pierSpot(tall = false) {
+  const f = [Math.sin(PIER.turn), Math.cos(PIER.turn)]
+  const at = (ahead) => ({ x: PIER.x + f[0] * ahead, z: PIER.z + f[1] * ahead })
+  return { camera: at(tall ? 7.5 : 6.5), look: at(1.9), sign: at(1) }
+}
+
+// Plants and rocks keep clear of the beach of the crates and of the picnic table.
+export function clearOfGames(x, z) {
+  const b = beachSpot()
+  if ([b.pip, b.pile, b.crate].some((p) => Math.hypot(p.x - x, p.z - z) < 1.15)) return false
+  const dx = x - TABLE.x
+  const dz = z - TABLE.z
+  return !(Math.abs(dx) < 1.75 && dz > -1.6 && dz < 3.2)
+}
