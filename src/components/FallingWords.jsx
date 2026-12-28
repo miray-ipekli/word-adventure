@@ -6,7 +6,7 @@ import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/ma
 import { centerOf, flyCoins } from '../lib/juice.js'
 import { playMusic, playStinger, trackFor } from '../lib/music.js'
 import { play } from '../lib/sound.js'
-import { speak } from '../lib/speech.js'
+import { speak, stopSpeaking } from '../lib/speech.js'
 import { useT } from '../lib/i18n.js'
 import { usePip } from './Companion.jsx'
 import Confetti from './Confetti.jsx'
@@ -46,7 +46,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
 
   useEffect(() => () => {
     clearTimeout(later.current)
-    window.speechSynthesis?.cancel()
+    stopSpeaking()
   }, [])
 
   // The crate after this one is chosen early, so that its picture is there when it is answered.
@@ -77,7 +77,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
   }
 
   const finish = ({ right }) => {
-    window.speechSynthesis?.cancel()
+    stopSpeaking()
     setResult({ xp: gameXp(profile, right), record: right > best, best: Math.max(best, right) })
     setPhase('done')
     onFinish({ score: right, right })

@@ -1,7 +1,9 @@
 // Background music (made with ACE-Step v1.5, files in public/music/). A looping track follows the
 // screen, short stingers celebrate the end of a session, and the music ducks while the microphone
-// listens. Volume goes through Web Audio gain nodes, because iOS ignores <audio>.volume.
+// listens. The files are decoded and played by Web Audio itself: Safari would ask for a tap for every
+// single <audio> element, and stops them when a word is read aloud.
 // Browsers only allow sound after a tap, so nothing loads or plays before the first one.
+import { microphone, needAudio, onFirstTap, wake, whenRunning } from './audio.js'
 
 const TRACKS = {
   map: { volume: 0.35, loop: true },
@@ -23,6 +25,8 @@ export function trackFor(screen, mode) {
   return 'map'
 }
 
+const RATE = 32000 // decoded music is large; this keeps two minutes at about 30 MB
+
 let ctx = null
 let master = null
 let unlocked = false
@@ -31,117 +35,108 @@ let hidden = false
 let ducked = false
 let wanted = null
 let current = null
-const loops = {}
-const stingers = {}
+const stingers = new Map() // name -> the decoded file, null while it loads
+const sounding = new Set()
 
-const url = (name) => `${import.meta.env.BASE_URL}music/${name}.mp3`
-
-function ramp(param, to, secs) {
-  const t = ctx.currentTime
-  param.cancelScheduledValues(t)
-  param.setValueAtTime(param.value, t)
-  param.linearRampToValueAtTime(to, t + Math.max(0.01, secs))
+function ramp(param, to, secs, at = ctx.currentTime) {
+  param.cancelScheduledValues(at)
+  param.setValueAtTime(at > ctx.currentTime ? 1 - to : param.value, at)
+  param.linearRampToValueAtTime(to, at + Math.max(0.01, secs))
 }
 
-function voice(name, out) {
-  const el = new Audio(url(name))
-  el.preload = 'auto'
-  const gain = ctx.createGain()
-  gain.gain.value = 0
-  ctx.createMediaElementSource(el).connect(gain).connect(out)
-  return { el, gain }
+async function load(name) {
+  const file = await (await fetch(`${import.meta.env.BASE_URL}music/${name}.mp3`)).arrayBuffer()
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext
+  // the older way of calling it, which every Safari understands
+  return new Promise((done, fail) => new Offline(2, 1, RATE).decodeAudioData(file, done, fail))
 }
 
-// A looping track made of two voices that take turns, crossfading over SEAM seconds at the end.
-function makeLoop(name) {
+// A looping track: the same music again and again, each time blending over SEAM seconds into the next one.
+// The times are those of the engine, so nothing drifts when it was interrupted. Only the track that plays
+// is kept in memory.
+function makeLoop(name, secs) {
   const level = ctx.createGain()
   level.gain.value = 0
   level.connect(master)
-  const voices = [voice(name, level), voice(name, level)]
-  let active = 0
-  let playing = false
-  let stopTimer = null
-
-  const begin = (v, secs) => {
-    v.el.currentTime = 0
-    v.el.play().catch(() => {})
-    ramp(v.gain.gain, 1, secs)
+  const volume = () => TRACKS[name].volume * (ducked ? DUCK : 1)
+  let sources = []
+  let stopped = false
+  const pass = (music, at, first) => {
+    const source = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    source.buffer = music
+    source.connect(gain).connect(level)
+    gain.gain.value = first ? 1 : 0
+    if (!first) ramp(gain.gain, 1, SEAM, at)
+    const next = at + music.duration - SEAM
+    ramp(gain.gain, 0, SEAM, next)
+    source.start(at)
+    sources.push(source)
+    source.onended = () => {
+      sources = sources.filter((s) => s !== source)
+      // the next one plays already; get the one after it ready
+      if (!stopped) pass(music, next + music.duration - SEAM, false)
+    }
+    return next
   }
-  for (const [i, v] of voices.entries()) {
-    v.el.addEventListener('timeupdate', () => {
-      if (!playing || i !== active || !v.el.duration) return
-      if (v.el.duration - v.el.currentTime > SEAM) return
-      const next = voices[1 - i]
-      active = 1 - i
-      begin(next, SEAM)
-      ramp(v.gain.gain, 0, SEAM)
-      setTimeout(() => i !== active && v.el.pause(), SEAM * 1000 + 100)
+  load(name)
+    .then((music) => {
+      if (stopped) return
+      const next = pass(music, ctx.currentTime + 0.05, true)
+      pass(music, next, false)
+      ramp(level.gain, volume(), secs)
     })
-  }
-
-  return {
+    .catch(() => {
+      // Offline: the next change of screen tries again.
+      if (current === track) current = null
+    })
+  const track = {
     name,
-    level,
-    start(secs) {
-      clearTimeout(stopTimer)
-      if (!playing) {
-        playing = true
-        active = 0
-        voices[1].el.pause()
-        voices[1].gain.gain.value = 0
-        begin(voices[0], 0.05)
-      }
-      ramp(level.gain, TRACKS[name].volume * (ducked ? DUCK : 1), secs)
+    stop(fade) {
+      stopped = true
+      ramp(level.gain, 0, fade)
+      setTimeout(() => {
+        sources.forEach((s) => s.stop())
+        level.disconnect()
+      }, fade * 1000 + 100)
     },
-    stop(secs) {
-      playing = false
-      ramp(level.gain, 0, secs)
-      clearTimeout(stopTimer)
-      stopTimer = setTimeout(() => voices.forEach((v) => v.el.pause()), secs * 1000 + 100)
-    },
-    duck() {
-      if (playing) ramp(level.gain, TRACKS[name].volume * (ducked ? DUCK : 1), 0.3)
-    },
+    sounding: () => sources.length > 0 && ctx.state === 'running',
+    duck: () => sources.length && ramp(level.gain, volume(), 0.3),
   }
+  return track
 }
 
-function loop(name) {
-  loops[name] = loops[name] ?? makeLoop(name)
-  return loops[name]
-}
-
-function stinger(name) {
-  stingers[name] = stingers[name] ?? voice(name, master)
-  return stingers[name]
+function prepare(name) {
+  if (stingers.has(name)) return
+  stingers.set(name, null)
+  load(name).then(
+    (music) => stingers.set(name, music),
+    () => stingers.delete(name),
+  )
 }
 
 function apply(secs = FADE) {
   if (!unlocked) return
   const target = enabled && !hidden ? wanted : null
-  if (current?.name === target) return
+  if (target && !ctx)
+    return whenRunning((engine) => {
+      ctx ??= engine
+      master ??= ctx.createGain()
+      master.connect(ctx.destination)
+      apply(secs)
+    }, Infinity)
+  if ((current?.name ?? null) === target) return
   current?.stop(secs)
-  current = target ? loop(target) : null
-  current?.start(secs)
+  current = target ? makeLoop(target, secs) : null
   // Sessions end with a stinger: load it while the session plays.
-  if (target === 'session' || target === 'castle') ['win', 'grow'].forEach(stinger)
-}
-
-function unlock() {
-  if (unlocked) return
-  try {
-    ctx = new (window.AudioContext || window.webkitAudioContext)()
-    master = ctx.createGain()
-    master.connect(ctx.destination)
-    unlocked = true
-    ctx.resume?.()
-    apply(0.8)
-  } catch {
-    // No Web Audio on this device: the game stays silent.
-  }
+  if (target === 'session' || target === 'castle') ['win', 'grow'].forEach(prepare)
 }
 
 if (typeof window !== 'undefined') {
-  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, unlock, { capture: true, passive: true })
+  onFirstTap(() => {
+    unlocked = true
+    apply(0.8)
+  })
   document.addEventListener('visibilitychange', () => {
     hidden = document.hidden
     apply(hidden ? 0.2 : FADE)
@@ -154,28 +149,38 @@ export function playMusic(name) {
   apply()
 }
 
-// A one-shot over the music. Returns false when music is off, so the caller can fall back to the
+// A one-shot over the music. Returns false when music is off or the file is not there yet, so the caller can fall back to the
 // synthesized fanfare. The loop fades out; the next screen picks its own loop again.
 export function playStinger(name) {
-  if (!enabled || !unlocked) return false
+  if (!enabled || !ctx) return false
   wanted = null
   apply(0.4)
-  const s = stinger(name)
-  s.gain.gain.value = TRACKS[name].volume
-  s.el.currentTime = 0
-  s.el.play().catch(() => {})
+  wake()
+  const music = stingers.get(name)
+  if (!music) return false
+  const source = ctx.createBufferSource()
+  const gain = ctx.createGain()
+  gain.gain.value = TRACKS[name].volume
+  source.buffer = music
+  source.connect(gain).connect(master)
+  source.name = name
+  sounding.add(source)
+  source.onended = () => sounding.delete(source)
+  source.start()
   return true
 }
 
 export function setMusicEnabled(on) {
   enabled = on
-  if (!on) Object.values(stingers).forEach((s) => s.el.pause())
+  needAudio('music', on)
+  if (!on) sounding.forEach((s) => s.stop())
   apply(0.5)
 }
 
 // Quieter while the microphone listens, so the speech recognizer hears the explorer.
 export function duckMusic(on) {
   ducked = on
+  microphone(on)
   current?.duck()
 }
 
@@ -187,6 +192,8 @@ if (typeof window !== 'undefined' && import.meta.env?.DEV) {
     wanted,
     playing: current?.name ?? null,
     ducked,
-    stingers: Object.entries(stingers).filter(([, s]) => !s.el.paused).map(([n]) => n),
+    loud: !!current?.sounding(),
+    ready: [...stingers].filter(([, music]) => music).map(([n]) => n),
+    stingers: [...sounding].map((s) => s.name),
   })
 }

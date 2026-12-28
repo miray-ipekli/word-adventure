@@ -4,7 +4,7 @@ import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/ma
 import { centerOf, flyCoins } from '../lib/juice.js'
 import { playMusic, playStinger, trackFor } from '../lib/music.js'
 import { play } from '../lib/sound.js'
-import { speak } from '../lib/speech.js'
+import { speak, stopSpeaking } from '../lib/speech.js'
 import { useT } from '../lib/i18n.js'
 import { usePip } from './Companion.jsx'
 import Confetti from './Confetti.jsx'
@@ -41,7 +41,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
 
   useEffect(() => () => {
     clearTimeout(later.current)
-    window.speechSynthesis?.cancel()
+    stopSpeaking()
   }, [])
 
   // On the island Pip swims back up at the end.
@@ -90,7 +90,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
   }, [running, seconds])
 
   const finish = ({ treasure, right }) => {
-    window.speechSynthesis?.cancel()
+    stopSpeaking()
     setResult({ xp: gameXp(profile, right), record: treasure > best, best: Math.max(best, treasure) })
     setPhase('done')
     onFinish({ score: treasure, right })

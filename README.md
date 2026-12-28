@@ -17,7 +17,8 @@ Sonra tarayıcıda http://localhost:5173 adresini aç. Mikrofonlu sorular için 
 - `src/data/content/<konu>.js`: adanın geri kalanı: 6 kelime daha, 6 kalıp, hikâye ve rol yapma sahnesi. `npm test` hepsini kontrol eder.
 - `src/lib/islands.js`: ada fethi kuralları (duraklar, kale, sınav, kilitler).
 - `src/lib/srs.js`: tekrar sistemi. Kelimeler 1–6 arası kutularda ilerler, yanlış cevapta 1 kutu geri düşer.
-- `src/lib/speech.js`: sesli okuma ve konuşma tanıma (tarayıcının kendi özelliği).
+- `src/lib/speech.js`: sesli okuma ve konuşma tanıma (tarayıcının kendi özelliği). Bütün okumalar `read()` içinden geçer: Safari `cancel()` ardından hemen gelen metni yutar ve ilk okumayı yalnızca dokunuş içinde kabul eder.
+- `src/lib/audio.js`: efektlerin ve müziğin ortak ses motoru (Web Audio). Her dokunuşta uyandırılır, çünkü Safari onu mikrofon, arama ya da başka bir uygulama yüzünden durdurur. `<audio>` kullanma: Safari her biri için ayrı dokunuş ister.
 - `src/lib/progress.js`: ilerleme verisi ve iki cihazdaki kopyaların birleştirilmesi.
 - `src/lib/cloud.js`: Firestore'a kaydetme, PIN ile giriş.
 - `src/lib/storage.js`: bu tarayıcıdaki yerel kopya (hızlı açılış ve internetsiz oynama için).

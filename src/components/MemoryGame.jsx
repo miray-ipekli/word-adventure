@@ -6,7 +6,7 @@ import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/ma
 import { centerOf, flyCoins } from '../lib/juice.js'
 import { playMusic, playStinger, trackFor } from '../lib/music.js'
 import { play } from '../lib/sound.js'
-import { speak } from '../lib/speech.js'
+import { speak, stopSpeaking } from '../lib/speech.js'
 import { useT } from '../lib/i18n.js'
 import { usePip } from './Companion.jsx'
 import Confetti from './Confetti.jsx'
@@ -79,7 +79,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit, world }
     return () => {
       gone.current = true
       clearTimeout(later.current)
-      window.speechSynthesis?.cancel()
+      stopSpeaking()
     }
   }, [])
 

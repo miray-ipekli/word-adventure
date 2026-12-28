@@ -1,13 +1,18 @@
 // Small synthesized sound effects, so the game needs no audio files.
+import { needAudio, whenRunning } from './audio.js'
+
+const LEAD = 0.02 // a sound that starts in the past loses its beginning
 let ctx = null
 let enabled = true
 
 export function setSoundEnabled(on) {
   enabled = on
+  needAudio('sound', on)
 }
 
 function tone(freq, start, duration, { type = 'sine', gain = 0.18 } = {}) {
   const osc = ctx.createOscillator()
+  start += LEAD
   const g = ctx.createGain()
   osc.type = type
   osc.frequency.setValueAtTime(freq, ctx.currentTime + start)
@@ -67,9 +72,10 @@ const SOUNDS = {
 export function play(name) {
   if (!enabled) return
   try {
-    ctx = ctx ?? new (window.AudioContext || window.webkitAudioContext)()
-    if (ctx.state === 'suspended') ctx.resume()
-    SOUNDS[name]?.()
+    whenRunning((engine) => {
+      ctx = engine
+      SOUNDS[name]?.()
+    })
   } catch {
     // No audio on this device; the game works silently.
   }

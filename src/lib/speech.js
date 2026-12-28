@@ -13,70 +13,116 @@ export const caps = {
   mic: !!Recognition && !isBrave,
 }
 
-let voice = null
-function pickVoice() {
-  const voices = window.speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith('en'))
-  const prefer = [/google us english/i, /natural/i, /aria|jenny|guy/i, /samantha/i, /en-us/i]
+// The joke voices of Apple ("Bubbles", "Bad News", "Grandma" …) are English too, but nobody learns from them.
+const JOKES = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i
+export function pickVoice(voices) {
+  const list = voices.filter((v) => /^en\b/i.test(v.lang?.replace('_', '-') ?? '') && !JOKES.test(v.name))
+  const prefer = [/google us english/i, /natural/i, /\b(aria|jenny|guy)\b/i, /samantha/i, /^en[-_]us/i]
   for (const re of prefer) {
-    const v = voices.find((x) => re.test(x.name) || re.test(x.lang))
+    const v = list.find((x) => re.test(x.name) || re.test(x.lang))
     if (v) return v
   }
-  return voices[0] ?? null
-}
-if (caps.tts) {
-  voice = pickVoice()
-  window.speechSynthesis.onvoiceschanged = () => {
-    voice = pickVoice()
-  }
+  return list[0] ?? null
 }
 
+// ---- Reading aloud ----
+// Safari loses a text that comes right after cancel(), often says nothing about the end of a text, and only
+// starts reading at all after it was asked to inside a tap. Everything that is read goes through read().
+const synth = caps.tts ? window.speechSynthesis : null
+const isSafari = typeof window !== 'undefined' && 'GestureEvent' in window
+const GAP = 120 // ms between cancel() and the next text
+let cancelled = 0 // when the last one was cut off
+let job = null // what is being read: { u, timers }. Holding `u` also keeps Safari from forgetting its events
+
+export function stopSpeaking() {
+  job?.timers.forEach(clearTimeout)
+  job = null
+  if (!synth?.speaking && !synth?.pending) return
+  synth.cancel()
+  cancelled = Date.now()
+}
+
+function read(text, rate, onEnd) {
+  if (!synth) return onEnd?.()
+  stopSpeaking()
+  const wait = isSafari ? cancelled + GAP - Date.now() : 0
+  const mine = { u: null, timers: [] }
+  job = mine
+  const later = (ms, fn) => mine.timers.push(setTimeout(() => job === mine && fn(), ms))
+  const finish = () => {
+    if (job !== mine) return
+    mine.timers.forEach(clearTimeout)
+    job = null
+    onEnd?.()
+  }
+  const go = (again) => {
+    const u = new SpeechSynthesisUtterance(text)
+    mine.u = u
+    u.lang = 'en-US'
+    const voice = pickVoice(synth.getVoices())
+    if (voice) u.voice = voice
+    u.rate = rate
+    let started = false
+    u.onstart = () => (started = true)
+    u.onend = u.onerror = () => mine.u === u && finish()
+    if (synth.paused) synth.resume()
+    synth.speak(u)
+    if (!isSafari || again) return
+    // Nothing to be heard: it was lost, so ask once more.
+    later(900, () => {
+      if (started || synth.speaking) return
+      mine.u = null
+      synth.cancel()
+      later(GAP, () => go(true))
+    })
+  }
+  if (wait > 0) later(wait, () => go(false))
+  else go(false)
+  // When nobody tells that it is over, the story goes on after the time it takes.
+  if (onEnd) later(5000 + (text.length * 130) / rate, finish)
+}
+
+// A word that is asked for a moment after a tap would stay silent in Safari, so the tap itself opens the way.
+if (synth && isSafari) {
+  const open = () => {
+    for (const type of ['touchend', 'click', 'keydown']) window.removeEventListener(type, open, true)
+    if (synth.speaking || synth.pending) return
+    const u = new SpeechSynthesisUtterance(' ')
+    u.volume = 0
+    synth.speak(u)
+  }
+  for (const type of ['touchend', 'click', 'keydown']) window.addEventListener(type, open, true)
+}
+synth?.getVoices() // the list loads when it is asked for the first time
+
 export function speak(text, { slow = false } = {}) {
-  if (!caps.tts) return
-  window.speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = 'en-US'
-  if (voice) u.voice = voice
-  u.rate = slow ? 0.65 : 0.95
-  window.speechSynthesis.speak(u)
+  read(text, slow ? 0.65 : 0.95)
 }
 
 // Reads several lines one after another. Returns a function that stops reading.
 export function speakLines(lines, { onLine, onEnd } = {}) {
-  if (!caps.tts) return () => {}
+  if (!synth) return () => {}
   let stopped = false
-  window.speechSynthesis.cancel()
   const say = (i) => {
     if (stopped) return
-    if (i >= lines.length) return onEnd?.()
+    if (i >= lines.length) {
+      stopped = true
+      return onEnd?.()
+    }
     onLine?.(i)
-    const u = new SpeechSynthesisUtterance(lines[i])
-    u.lang = 'en-US'
-    if (voice) u.voice = voice
-    u.rate = 0.9
-    u.onend = () => say(i + 1)
-    u.onerror = () => say(i + 1)
-    window.speechSynthesis.speak(u)
+    read(lines[i], 0.9, () => say(i + 1))
   }
   say(0)
   return () => {
+    if (stopped) return
     stopped = true
-    window.speechSynthesis.cancel()
+    stopSpeaking()
     onEnd?.()
   }
 }
 
 // Speaks one line and calls onEnd when it has been read out.
-export function speakThen(text, onEnd) {
-  if (!caps.tts) return onEnd?.()
-  window.speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = 'en-US'
-  if (voice) u.voice = voice
-  u.rate = 0.95
-  u.onend = () => onEnd?.()
-  u.onerror = () => onEnd?.()
-  window.speechSynthesis.speak(u)
-}
+export const speakThen = (text, onEnd) => read(text, 0.95, onEnd)
 
 // Listens once and resolves with the possible transcripts, best guess first.
 export function listen({ onStart } = {}) {
@@ -87,6 +133,7 @@ export function listen({ onStart } = {}) {
     rec.interimResults = false
     rec.maxAlternatives = 5
     let done = false
+    stopSpeaking() // or it hears the game itself
     duckMusic(true)
     const finish = () => duckMusic(false)
     rec.onstart = () => onStart?.()
