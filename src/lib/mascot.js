@@ -7,10 +7,9 @@ export const MASCOT_NAME = 'Pip'
 
 // `from` is the number of strong items a stage starts at.
 export const STAGES = [
-  { id: 'egg', from: 0 },
-  { id: 'chick', from: 3 },
-  { id: 'young', from: 25 },
-  { id: 'captain', from: 75 },
+  { id: 'chick', from: 0 },
+  { id: 'young', from: 10 },
+  { id: 'captain', from: 50 },
 ]
 
 export function strongCount(profile) {

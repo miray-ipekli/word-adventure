@@ -66,7 +66,7 @@ Tarayıcı testleri: `npm run e2e`. Önce oyunu canlıdaki gibi derler, bu yüzd
 
 ## Pip (papağan maskot)
 
-`src/lib/mascot.js`: Pip, güçlü kelime sayısıyla büyür: yumurta (0) → yavru (3) → genç papağan (25) → kaptan (75).
+`src/lib/mascot.js`: Pip, güçlü kelime sayısıyla büyür: yavru (0) → genç papağan (10) → kaptan (50).
 XP ya da oynanmayan günler Pip'i etkilemez. Çizim `src/components/Parrot.jsx`, tepkiler `Companion.jsx`; doğru cevapta
 uçan altınlar `src/lib/juice.js` içinde. Kombo kutlamaları 3, 5 ve 10 doğru üst üste gelince çıkar.
 
@@ -110,7 +110,7 @@ Oyunun ana ekranı `Island.jsx`: dersler, hikâyeler, sınavlar ve mini oyunlar 
 Cihaz 3D çizemezse ya da modeller inmezse aynı oyun düz bir liste ile açılır (`FlatIsland.jsx`). Kendi kelimelerin evindedir (`Evin`).
 Hikâye ilk aşamalar yıldız alınca, rol yapma ve kale sınavı bütün aşamalar iki yıldız alınca açılır (kurallar `src/lib/islands.js`).
 Kod `src/island/` içinde: adanın şekli `terrain.js`, zemin ve deniz `Land.jsx`, binalar ve kişiler `Things.jsx`, sahne `IslandWorld.jsx`.
-Mini oyunlar da adada oynanır: dalış iskelenin altında, sandıklar kumsalda, kartlar piknik masasında. Sahneleri `GameScenes.jsx`, kuralları normal oyunun bileşenlerinde (`world` verilince 3D sahneyi kullanırlar). Pip'in dört evresi `Pip3D.jsx`.
+Mini oyunlar da adada oynanır: dalış iskelenin altında, sandıklar kumsalda, kartlar piknik masasında. Sahneleri `GameScenes.jsx`, kuralları normal oyunun bileşenlerinde (`world` verilince 3D sahneyi kullanırlar). Pip'in üç evresi `Pip3D.jsx`.
 Hikâye ve rol yapma binanın önünde sakinle geçer, sınavlar kalededir (kapıdaki şövalye karşılar). Geçilen sınav binaya bayrak diker.
 Altın ve inşaat kuralları `src/lib/village.js` içinde: 5 XP 1 altın eder, ilk bina hediyedir, sonrakiler 30, 45, 60, 75 ve 90 altındır. Altın ayrıca saklanmaz; XP'den ve kurulan binalardan hesaplanır, böylece iki cihaz sorunsuz birleşir. Eski XP en çok 135 altın hediye olur, daha önce fethedilen konuların binası bedavadır. Yeni bina yalnızca temel olarak başlar ve 6 adımda tamamlanır (`PARTS`, `stepOf`): zemin kat, üst kat ve çatı o binada bitirilen her ders, hikâye ya da rol yapmayla; bahçe ve ışıklar konunun en az bir kez doğru bilinen kelimeleriyle gelir. Her adım 5 altın getirir, bina hiç geri gitmez. Bu kuraldan önce kurulan ve fethedilen binalar bitmiş sayılır. Yükselen duvarları `Things.jsx` içindeki `Building` çizer.
 

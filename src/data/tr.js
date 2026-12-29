@@ -412,7 +412,7 @@ export default {
   'The sea took them all this time': 'Bu sefer hepsini deniz aldı',
 
   // ---- Pip the parrot and game feel ----
-  Egg: 'Yumurta',
+  'A word is strong when you know it on three different days.': 'Bir kelimeyi üç ayrı günde bilirsen güçlü olur.',
   Chick: 'Yavru',
   'Young parrot': 'Genç papağan',
   Captain: 'Kaptan',
@@ -430,7 +430,6 @@ export default {
   "Almost! We'll meet this word again.": 'Az kaldı! Bu kelimeyle yine karşılaşacağız.',
   'Mistakes help you remember.': 'Hatalar hatırlamana yardım eder.',
   'No worries, the next one is yours!': 'Dert etme, sıradaki senin!',
-  '{name} hatched!': '{name} yumurtadan çıktı!',
   '{name} is a young parrot now!': '{name} artık genç bir papağan!',
   '{name} became a captain!': '{name} kaptan oldu!',
 

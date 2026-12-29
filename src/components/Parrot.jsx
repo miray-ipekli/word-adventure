@@ -1,10 +1,10 @@
 import { useId } from 'react'
 
-// Pip the parrot, drawn in SVG in four stages: egg, chick, young parrot, captain (a tricorn hat).
+// Pip the parrot, drawn in SVG in three stages: chick, young parrot, captain (a tricorn hat).
 // Facing right, lit from the top left like the map. `mood` only switches CSS animations
 // (see .parrot in styles.css): idle (bob and blink), happy (a hop), cheer (hops and flaps),
 // oops (a puzzled head tilt), grow (a sparkly scale-in when Pip reaches a new stage).
-export default function Parrot({ stage = 'egg', mood = 'idle', label, className = '' }) {
+export default function Parrot({ stage = 'chick', mood = 'idle', label, className = '' }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const g = (name) => `pp-${name}-${id}`
   const url = (name) => `url(#${g(name)})`
@@ -35,11 +35,6 @@ export default function Parrot({ stage = 'egg', mood = 'idle', label, className 
           <stop offset="0" stopColor="#FFD27A" />
           <stop offset="1" stopColor="#E88A1A" />
         </linearGradient>
-        <radialGradient id={g('shell')} cx="0.35" cy="0.25" r="0.9">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="0.6" stopColor="#FFF4DA" />
-          <stop offset="1" stopColor="#EBCF96" />
-        </radialGradient>
         <linearGradient id={g('hat')} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#36457A" />
           <stop offset="1" stopColor="#141C3A" />
@@ -53,7 +48,6 @@ export default function Parrot({ stage = 'egg', mood = 'idle', label, className 
       <ellipse className="pp-shadow" cx="60" cy="114" rx="30" ry="4.5" fill="#0B2440" opacity="0.18" />
 
       <g className="pp-all">
-        {stage === 'egg' && <Egg url={url} />}
         {stage === 'chick' && <Chick url={url} />}
         {(stage === 'young' || stage === 'captain') && <Grown url={url} captain={stage === 'captain'} />}
       </g>
@@ -76,24 +70,13 @@ function Eye({ cx, cy, r }) {
   )
 }
 
-function Egg({ url }) {
-  return (
-    <g className="pp-egg">
-      <path d="M60 20 C82 20 93 56 93 76 C93 99 78 112 60 112 C42 112 27 99 27 76 C27 56 38 20 60 20 Z" fill={url('shell')} />
-      <ellipse cx="45" cy="62" rx="5" ry="6.5" fill="#7BD389" opacity="0.75" />
-      <ellipse cx="72" cy="86" rx="7" ry="5.5" fill="#5CC4FF" opacity="0.7" />
-      <ellipse cx="66" cy="44" rx="3.5" ry="4" fill="#FF8FA3" opacity="0.7" />
-      <ellipse cx="44" cy="94" rx="3.5" ry="3" fill="#FFC23D" opacity="0.8" />
-      {/* a crack, with a glimpse of green through it */}
-      <path className="pp-crack" d="M41 52 L49 46 L55 54 L62 45 L69 53 L77 47" fill="none" stroke="#B88A4E" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M52 30 C46 33 42 40 41 46" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity="0.8" />
-    </g>
-  )
-}
-
 function Chick({ url }) {
   return (
+    <g transform="translate(-7 3) scale(1.12)">
     <g className="pp-head">
+      {[51, 69].map((x) => (
+        <path key={x} d={`M${x} 95 l-6 4 M${x} 95 v5 M${x} 95 l6 4`} stroke="#E88A1A" strokeWidth="3.4" strokeLinecap="round" fill="none" />
+      ))}
       {/* tiny wings first so the body overlaps them */}
       <ellipse className="pp-wing pp-wing-l" cx="35" cy="78" rx="8" ry="12" fill={url('wing')} />
       <ellipse className="pp-wing pp-wing-r" cx="85" cy="78" rx="8" ry="12" fill={url('wing')} />
@@ -106,13 +89,7 @@ function Chick({ url }) {
       <circle cx="44" cy="78" r="3.4" fill="#FF8FA3" opacity="0.6" />
       <circle cx="76" cy="78" r="3.4" fill="#FF8FA3" opacity="0.6" />
       <path d="M55 74 C58 72 62 72 65 74 C64 79 62 82 60 84 C58 82 56 79 55 74 Z" fill={url('beak')} />
-      {/* the shell it hatched from */}
-      <path
-        d="M30 90 L37 83 L44 91 L52 82 L60 91 L68 82 L76 91 L83 83 L90 90 C90 106 77 114 60 114 C43 114 30 106 30 90 Z"
-        fill={url('shell')}
-      />
-      <ellipse cx="45" cy="102" rx="3.5" ry="3" fill="#7BD389" opacity="0.7" />
-      <ellipse cx="74" cy="104" rx="4.5" ry="3.5" fill="#5CC4FF" opacity="0.6" />
+    </g>
     </g>
   )
 }

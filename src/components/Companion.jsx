@@ -24,7 +24,7 @@ export function usePip(initialSay = null) {
 }
 
 export function stageLabel(t, stage) {
-  return { egg: t('Egg'), chick: t('Chick'), young: t('Young parrot'), captain: t('Captain') }[stage]
+  return { chick: t('Chick'), young: t('Young parrot'), captain: t('Captain') }[stage]
 }
 
 // Pip with a speech bubble on the left. `quiet` leaves the bubble out, for a parent that shows
@@ -67,6 +67,7 @@ export function PipProgress({ stage, compact = false }) {
           {stage.next
             ? t.plural(stage.toNext, '{name} needs {n} more strong word to grow.', '{name} needs {n} more strong words to grow.', { name: MASCOT_NAME })
             : t('{name} is a captain. Keep your words strong!', { name: MASCOT_NAME })}
+          {compact && <> {t('A word is strong when you know it on three different days.')}</>}
         </span>
       </div>
     </div>

@@ -2,18 +2,17 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { comboMilestone, mascotStage, strongCount } from '../src/lib/mascot.js'
 
-test('Pip grows with strong items: egg, chick at 3, young at 25, captain at 75', () => {
-  assert.equal(mascotStage(0).id, 'egg')
-  assert.equal(mascotStage(2).id, 'egg')
-  assert.equal(mascotStage(3).id, 'chick')
-  assert.equal(mascotStage(24).id, 'chick')
-  assert.equal(mascotStage(25).id, 'young')
-  assert.equal(mascotStage(75).id, 'captain')
+test('Pip grows with strong items: a chick at first, young at 10, captain at 50', () => {
+  assert.equal(mascotStage(0).id, 'chick')
+  assert.equal(mascotStage(9).id, 'chick')
+  assert.equal(mascotStage(10).id, 'young')
+  assert.equal(mascotStage(49).id, 'young')
+  assert.equal(mascotStage(50).id, 'captain')
   assert.equal(mascotStage(400).id, 'captain')
 })
 
 test('Pip says how many strong items are left until the next stage', () => {
-  assert.deepEqual(mascotStage(10), { id: 'chick', index: 1, next: 'young', toNext: 15, progress: 7 / 22 })
+  assert.deepEqual(mascotStage(20), { id: 'young', index: 1, next: 'captain', toNext: 30, progress: 10 / 40 })
   const top = mascotStage(80)
   assert.equal(top.next, null)
   assert.equal(top.toNext, 0)

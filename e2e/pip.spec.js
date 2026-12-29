@@ -15,10 +15,9 @@ function strongCards(level, n, skip = 0) {
 }
 
 for (const [stage, strong] of [
-  ['egg', 0],
-  ['chick', 3],
-  ['young', 25],
-  ['captain', 80],
+  ['chick', 0],
+  ['young', 10],
+  ['captain', 50],
 ]) {
   test(`Pip shows as ${stage} on the island with ${strong} strong words`, async ({ page }, testInfo) => {
     await signedIn(page, explorer({ cards: strongCards('beginner', strong) }))
@@ -64,21 +63,21 @@ test('right answers send coins to the counter and three in a row set off a combo
   await expect(page.locator('.session-xp')).not.toHaveText('0')
 })
 
-test('Pip hatches when the third word becomes strong in a session', async ({ page }, testInfo) => {
+test('Pip grows when the tenth word becomes strong in a session', async ({ page }, testInfo) => {
   const [due] = wordsOf('intermediate').slice(10, 11)
   const cards = {
-    ...strongCards('intermediate', 2),
+    ...strongCards('intermediate', 9),
     [due.id]: { box: 4, due: Date.now() - 1000, lapses: 0, right: 3, wrong: 0, focus: false, at: Date.now() - 2 * DAY },
   }
   await signedIn(page, explorer({ level: 'intermediate', openIslands: { intermediate: 1 }, cards }))
-  await expect(page.locator('.flat-island .parrot.stage-egg')).toBeVisible()
+  await expect(page.locator('.flat-island .parrot.stage-chick')).toBeVisible()
   await quest(page, 'Review 1 word')
   // Box 4 for intermediate explorers: type the English word.
   await page.locator('.type-form input').fill(due.en)
   await page.locator('.type-form input').press('Enter')
   await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page.getByText('Pip hatched!')).toBeVisible()
-  await expect(page.locator('.pip-grew .parrot.stage-chick')).toBeVisible()
+  await expect(page.getByText('Pip is a young parrot now!')).toBeVisible()
+  await expect(page.locator('.pip-grew .parrot.stage-young')).toBeVisible()
   await page.waitForTimeout(900)
-  await shot(page, 'pip-hatched', testInfo)
+  await shot(page, 'pip-grown', testInfo)
 })

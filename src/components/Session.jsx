@@ -348,7 +348,6 @@ const encourage = (t) => [t("Almost! We'll meet this word again."), t('Mistakes 
 
 function grownLine(t, stage) {
   return {
-    chick: t('{name} hatched!', { name: MASCOT_NAME }),
     young: t('{name} is a young parrot now!', { name: MASCOT_NAME }),
     captain: t('{name} became a captain!', { name: MASCOT_NAME }),
   }[stage]

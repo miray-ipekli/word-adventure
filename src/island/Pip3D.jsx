@@ -1,5 +1,5 @@
-// Pip in 3D, in the four stages of the game: egg, chick, young parrot, captain with the hat.
-import { useEffect, useMemo, useRef } from 'react'
+// Pip in 3D, in the three stages of the game: chick, young parrot, captain with the hat.
+import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
@@ -26,47 +26,12 @@ const Beak = ({ y, z }) => (
   </mesh>
 )
 
-const SPOTS = [
-  ['#7bd389', -0.1, 0.36, 0.16, 0.035],
-  ['#5cc4ff', 0.09, 0.2, 0.17, 0.045],
-  ['#ff8fa3', 0.06, 0.45, 0.13, 0.025],
-  ['#ffc23d', -0.08, 0.15, 0.165, 0.025],
-  ['#5cc4ff', -0.18, 0.27, 0.05, 0.035],
-  ['#7bd389', 0.17, 0.35, 0.05, 0.03],
-]
-
-function Egg() {
-  return (
-    <>
-      <Ball color="#fff4da" at={[0, 0.29, 0]} size={[0.21, 0.29, 0.21]} />
-      {SPOTS.map(([color, x, y, z, r], i) => (
-        <Ball key={i} color={color} at={[x, y, z]} size={r} />
-      ))}
-    </>
-  )
-}
-
-// The half of the shell the chick still sits in, with a jagged edge.
-function Shell() {
-  const geometry = useMemo(() => {
-    const g = new THREE.SphereGeometry(0.235, 24, 8, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48)
-    const p = g.attributes.position
-    for (let i = 0; i <= 24; i++) p.setY(i, p.getY(i) + (i % 2 ? 0.05 : -0.02))
-    g.computeVertexNormals()
-    return g
-  }, [])
-  useEffect(() => () => geometry.dispose(), [geometry])
-  return (
-    <mesh geometry={geometry} position={[0, 0.22, 0]} castShadow>
-      <meshStandardMaterial color="#fff4da" roughness={0.8} side={THREE.DoubleSide} />
-    </mesh>
-  )
-}
-
 function Chick({ left, right }) {
   return (
-    <>
-      <Shell />
+    <group position-y={-0.075}>
+      {[-1, 1].map((s) => (
+        <Ball key={s} color="#ff9f2e" at={[s * 0.08, 0.1, 0.05]} size={[0.045, 0.028, 0.07]} />
+      ))}
       <Ball color="#5fd06f" at={[0, 0.31, 0]} size={[0.205, 0.21, 0.195]} />
       <Ball color="#ffe27a" at={[0, 0.25, 0.06]} size={[0.14, 0.13, 0.145]} />
       <Eyes y={0.38} z={0.15} apart={0.08} />
@@ -80,7 +45,7 @@ function Chick({ left, right }) {
       <group ref={right} position={[0.17, 0.36, 0]}>
         <Ball color="#2f8fe0" at={[0.03, -0.05, 0]} size={[0.035, 0.085, 0.06]} />
       </group>
-    </>
+    </group>
   )
 }
 
@@ -168,9 +133,8 @@ export default function Pip3D({ stage = 'captain', position, turn = 0, lean = 0,
     const pip = ref.current
     pip.rotation.x = THREE.MathUtils.damp(pip.rotation.x, (sad ? 0.3 : 0) - lean, 9, Math.min(dt, 0.1))
     const hop = Math.abs(Math.sin(t * (wild ? 9 : 2.2)))
-    pip.position.y = position[1] + hop * (wild ? 0.3 : sad ? 0 : stage === 'egg' ? 0 : 0.035)
-    // an egg cannot flap: it rocks
-    pip.rotation.z = stage === 'egg' ? Math.sin(t * (wild ? 14 : 2.4)) * (wild ? 0.22 : 0.07) : Math.sin(t * 1.5) * 0.05
+    pip.position.y = position[1] + hop * (wild ? 0.3 : sad ? 0 : 0.035)
+    pip.rotation.z = Math.sin(t * 1.5) * 0.05
     const flap = wild ? 0.9 + Math.sin(t * 30) * 0.7 : 0.12 + Math.sin(t * 2.2) * 0.06
     if (left.current) left.current.rotation.z = -flap
     if (right.current) right.current.rotation.z = flap
@@ -188,7 +152,6 @@ export default function Pip3D({ stage = 'captain', position, turn = 0, lean = 0,
         onTap?.()
       }}
     >
-      {stage === 'egg' && <Egg />}
       {stage === 'chick' && <Chick left={left} right={right} />}
       {(stage === 'young' || stage === 'captain') && <Grown captain={stage === 'captain'} left={left} right={right} />}
       <Sparkles since={grown} />
