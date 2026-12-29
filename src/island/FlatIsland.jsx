@@ -8,7 +8,7 @@ export const GAME_NAMES = { dive: 'Dive', falling: 'Crates', memory: 'Cards' }
 export const GAME_ICONS = { dive: '🤿', falling: '📦', memory: '🃏' }
 
 // The island without 3D, for devices that cannot draw it: the same places as buttons.
-export default function FlatIsland({ plots, open, flags, stage, places, onPlot, onGame, onMist, onPip }) {
+export default function FlatIsland({ plots, open, flags, stage, places, week, onWeek, onPlot, onGame, onMist, onPip }) {
   const t = useT()
   const place = (key, icon, name, go, extra = '') => (
     <button key={key} type="button" className={`plot-sign ${extra}`} onClick={go}>
@@ -20,6 +20,11 @@ export default function FlatIsland({ plots, open, flags, stage, places, onPlot, 
       <button type="button" className="pip-tap" onClick={onPip}>
         <Parrot stage={stage} mood="idle" label={t('{name} the parrot', { name: MASCOT_NAME })} />
       </button>
+      {week && (
+        <p className="flat-week">
+          {place('week', '⛵', `${t(week.theme.name)} ${week.won ? '✓' : `${week.tasks.filter((x) => x.done).length}/3`}`, onWeek, 'is-week')}
+        </p>
+      )}
       {REGIONS.map((r) => (
         <section key={r.id}>
           <h2>{t(LAND_NAMES[r.id])}</h2>

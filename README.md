@@ -108,6 +108,12 @@ Oyunların yerleri tamir edildikten sonra iki kez geliştirilir (80 ve 160 altı
 dalışta daha derin deniz, batık gemi ve dev inci (`DIVES`); kumsalda altın ve hazine sandıkları (`worthOf`); masada 10 ve 12 çiftlik turlar
 (`MORE_ROUNDS`). XP ve kurallar değişmez, rekor tektir. Adadaki görünümleri `Improved.jsx` çizer.
 
+## Haftanın teknesi
+
+Her pazartesi kıyıya yeni bir temayla bir tekne gelir: üç küçük görev (her biri 5 altın) ve yalnızca o hafta kazanılan bir ada eşyası.
+Sekiz tema sırayla döner, kaçan hediye 8 hafta sonra yine gelir. Kurallar `src/lib/week.js`, eşyalar `decor.js` içindeki `WEEKLY`,
+tekne `Merchant.jsx`, kart `Week.jsx`. Sayaçlar cihaz başına tutulur (`village.week`), biten görevler `village.weeks` içinde kalır.
+
 ## 3D ada
 
 Oyunun ana ekranı `Island.jsx`: dersler, hikâyeler, sınavlar ve mini oyunlar burada oynanır. Kelimelerim, albüm, konuşma ve ayarlar adanın üstünde açılır.

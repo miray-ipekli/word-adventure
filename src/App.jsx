@@ -18,6 +18,7 @@ import { applyAnswer, discoverCard, focusCard, isStarred } from './lib/srs.js'
 import { islandKey, legacyOpenCount } from './lib/islands.js'
 import { familyCards, newWins, recordWins } from './lib/family.js'
 import { finishGame } from './lib/games.js'
+import { did } from './lib/week.js'
 import { startVillage } from './lib/village.js'
 import { play, setSoundEnabled } from './lib/sound.js'
 import { playMusic, setMusicEnabled, trackFor } from './lib/music.js'
@@ -363,7 +364,8 @@ export default function App() {
             familyWon={familyWon}
             onFamilySeen={() => setFamilyWon(false)}
             onMark={markIsland}
-            onFinishGame={(game, result) => updateProfile((p) => finishGame(p, game, result, prefs.deviceId))}
+            onFinishGame={(game, result) => updateProfile((p) => did(finishGame(p, game, result, prefs.deviceId), result.right ? { game: 1, right: result.right } : {}, prefs.deviceId))}
+            onDid={(what) => updateProfile((p) => did(p, what, prefs.deviceId))}
             onOpen={(name, filter) => {
               setWordsFilter(filter ?? 'all')
               setScreen(name)

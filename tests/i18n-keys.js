@@ -1,6 +1,7 @@
 // Collects every interface text that goes through t(): literal t('…') and t.plural(n, '…', '…') calls
 // in src/, plus the label tables that are translated where they are shown.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { THEMES } from '../src/lib/week.js'
 import { join } from 'node:path'
 import { LEVELS, TOPICS, CUSTOM_TOPIC } from '../src/data/topics.js'
 import { QUESTION_LABEL } from '../src/lib/srs.js'
@@ -20,7 +21,7 @@ const STR = String.raw`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"`
 const unquote = (s) => s.slice(1, -1).replace(/\\(.)/g, '$1')
 
 // Tables of labels that the components pass through t() when they show them.
-const TABLES = ['PRAISE', 'STEPS', 'FILTERS', 'STATUS_LABEL', 'TIER_LABEL', 'GOALS', 'SYNC_LABEL', 'OFFLINE_MSG', 'ACTIONS', 'LIGHTS', 'BROKEN', 'BETTER', 'FINDS', 'PET_STAGES']
+const TABLES = ['PRAISE', 'STEPS', 'FILTERS', 'STATUS_LABEL', 'TIER_LABEL', 'GOALS', 'SYNC_LABEL', 'OFFLINE_MSG', 'ACTIONS', 'LIGHTS', 'BROKEN', 'BETTER', 'FINDS', 'TASKS', 'ONE', 'PET_STAGES']
 
 export function literalKeys() {
   const keys = new Set()
@@ -46,6 +47,7 @@ export function literalKeys() {
 
 export function dataKeys() {
   return new Set([
+    ...THEMES.map((w) => w.name),
     ...LEVELS.flatMap((l) => [l.name, l.blurb]),
     ...TOPICS.map((t) => t.name),
     CUSTOM_TOPIC.name,

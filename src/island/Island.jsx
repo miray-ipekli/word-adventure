@@ -26,7 +26,7 @@ import { RESIDENTS, settle, wishesOf, withWishes } from '../lib/residents.js'
 import { play } from '../lib/sound.js'
 import { caps, speak } from '../lib/speech.js'
 import { activeWords, buildSession, dueCount, levelName, nextDueAt, nextLevel, starredWords, trickyWords } from '../lib/srs.js'
-import { buildOn, coinsOf, giftOf, growSteps, growth, hasFlag, isBuilt, layout, nextPrice, openRegions, PARTS, raise, REGIONS, ROOF, STEP_COINS, stepOf, XP_PER_COIN } from '../lib/village.js'
+import { buildOn, coinsOf, giftOf, growSteps, growth, hasFlag, isBuilt, layout, nextPrice, openRegions, PARTS, raise, REGIONS, ROOF, STEP_COINS, stepOf, XP_PER_COIN, TASK_COINS } from '../lib/village.js'
 import { BUILDINGS, LAND_NAMES } from './buildings.js'
 import FlatIsland from './FlatIsland.jsx'
 import IslandWorld from './IslandWorld.jsx'
@@ -40,6 +40,8 @@ import { clearWild, foundBelow, growWild, WILD_HOURS, wildKind, wildOf } from '.
 import { Pay, WildCard } from './Wild.jsx'
 import { feed, FOOD, hungryPets, isPet, namePet, petName, petStage } from '../lib/pets.js'
 import { callPet, MealCard, NameCard, PetState } from './Pets.jsx'
+import { settleWeek, themeOf, prizeOf, weekState } from '../lib/week.js'
+import { WeekCard, WeekRow, WeekWon } from './Week.jsx'
 import { improve, isRepaired, levelOf, repair, REPAIRS, UPGRADES } from '../lib/places.js'
 import { MORE_ROUNDS, mostPairs } from '../lib/memory.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
@@ -150,7 +152,7 @@ function formatWait(ms, t) {
   return t('{n} days', { n: Math.round(h / 24) })
 }
 
-export default function Island({ profile, update, actions, paused, wish, onWishDone, sound, music, sync, family, familyWon, onFamilySeen, onMark, onFinishGame, onOpen, onPlaying, onLevelUp, onLang, onSwitch }) {
+export default function Island({ profile, update, actions, paused, wish, onWishDone, sound, music, sync, family, familyWon, onFamilySeen, onMark, onFinishGame, onDid, onOpen, onPlaying, onLevelUp, onLang, onSwitch }) {
   const t = useT()
   const openScreen = (name, filter) => {
     setActive(null)
@@ -244,14 +246,19 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   useEffect(() => {
     if (!run && !placing) update((p) => withWishes(p, { day, world: !flat }))
   }, [day, Object.keys(places).length, flat, !run && !placing])
+  // ---- The special week ----
+  const week = weekState(profile, day)
+  const [weekWon, setWeekWon] = useState(null) // the card of its present is still to be shown
   // Pays for what was fulfilled; returns what to tell about it.
   const thank = () => {
     const { profile: next, thanks, gifts } = settle(profile, { day })
-    const paid = coinsOf(growSteps(profile)) - coins // steps that came with learned words
-    if (next === profile && !paid) return { extra: 0, happy: [] }
-    update((p) => growSteps(settle(p, { day }).profile))
+    const { tasks, won } = settleWeek(profile, { day })
+    const paid = coinsOf(growSteps(profile)) - coins + tasks * TASK_COINS // steps that came with learned words, and tasks of the week
+    if (next === profile && !paid) return { extra: 0, happy: [], tasks: 0 }
+    update((p) => growSteps(settleWeek(settle(p, { day }).profile, { day }).profile))
     if (gifts.length) later(1200, () => setActive(`gift-${gifts[0]}`))
-    return { extra: thanks.reduce((sum, w) => sum + w.coins, paid), happy: thanks.map((w) => RESIDENTS[w.topic].name) }
+    if (won) setWeekWon(won)
+    return { tasks, extra: thanks.reduce((sum, w) => sum + w.coins, paid), happy: thanks.map((w) => RESIDENTS[w.topic].name) }
   }
   const plot = plots.find((p) => p.id === active)
   const topicsLeft = TOPICS.filter((x) => !isBuilt(profile, x.id)).map((x) => x.id)
@@ -267,13 +274,13 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     if (!start.current) return
     const was = start.current
     start.current = null
-    const { extra, happy } = thank()
+    const { extra, happy, tasks } = thank()
     const risen = built.filter((p) => p.stage > was.stages[p.id])
     const grown = risen.map((p) => ({ name: p.name, part: t(PARTS[p.stage - 1]) }))
     if (risen.length && !flat) later(60, () => setLook({ at: plotById(risen[0].id) }))
     const won = now.filter((p) => flags.includes(p.id) && !was.flags.includes(p.id)).map((p) => p.name)
     if (coins + extra <= was.coins && !grown.length && !won.length) return
-    tell({ coins: coins + extra - was.coins, grown, won, happy })
+    tell({ coins: coins + extra - was.coins, grown, won, happy, tasks })
     later(900, () => {
       play(grown.length ? 'fanfare' : 'coin')
       popElement(purse.current)
@@ -282,20 +289,20 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     else if (won.length || happy.length) react('cheer')
   }, [run])
   // Without a game before it: something was put up, or another device did it.
-  const cheerFor = (extra, happy) => {
-    if (!happy.length) return
-    tell({ coins: extra, grown: [], won: [], happy })
+  const cheerFor = (extra, happy, tasks) => {
+    if (!happy.length && !tasks) return
+    tell({ coins: extra, grown: [], won: [], happy, tasks })
     later(600, () => {
       play('coin')
       popElement(purse.current)
       react('cheer')
     })
   }
-  const waiting = settle(profile, { day }).profile !== profile
+  const waiting = settle(profile, { day }).profile !== profile || settleWeek(profile, { day }).tasks > 0
   useEffect(() => {
     if (waiting && !run && !placing && !start.current) {
-      const { extra, happy } = thank()
-      cheerFor(extra, happy)
+      const { extra, happy, tasks } = thank()
+      cheerFor(extra, happy, tasks)
     }
   }, [waiting, !placing])
 
@@ -325,6 +332,17 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     }, 1200)
     return () => clearTimeout(show)
   }, [prizes.join(), quiet, active])
+
+  useEffect(() => {
+    if (!quiet || !weekWon || prizes.length || active) return
+    const show = setTimeout(() => {
+      setActive(`won-${weekWon}`)
+      setWeekWon(null)
+      play('fanfare')
+      react('cheer')
+    }, 1600)
+    return () => clearTimeout(show)
+  }, [weekWon, quiet, prizes.length, active])
 
   const [told, setTold] = useState(() => readTold(profile.id))
   const wear = newPieces(profile, told)
@@ -534,6 +552,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   // An activity was finished at a building: the builders can go on.
   const finished = (field) => {
     onMark(run.topicId, { [field]: Date.now() })
+    if (field !== 'lessonAt') onDid({ scene: 1 })
     update((p) => raise(p, run.topicId))
   }
 
@@ -552,6 +571,8 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     onMist: (id) => pick(`mist-${id}`),
     active,
     onGame: openGame,
+    week: Object.keys(places).length ? week : null,
+    onWeek: () => pick('week'),
     places: Object.fromEntries(Object.keys(GAMES).map((id) => [id, levelOf(profile, id)])),
     onPlot: pick,
     onPip: () => {
@@ -622,7 +643,10 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
               actions={actions}
               world={world && { react }}
               onExamDone={(passed) => onMark(run.topicId, passed ? { examPassedAt: Date.now() } : { examFailedOn: todayKey() })}
-              onDone={() => run.kind === 'island' && run.topicId !== CUSTOM_TOPIC.id && finished('lessonAt')}
+              onDone={() => {
+                onDid({ session: 1 })
+                if (run.kind === 'island' && run.topicId !== CUSTOM_TOPIC.id) finished('lessonAt')
+              }}
               onExit={leave}
             />
           )}
@@ -663,6 +687,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
                   🎁 {t('Found below: {name}. It waits in your storage.', { name: t.lang === 'tr' ? decorKind(news.found.decor).tr : decorKind(news.found.decor).en })}
                 </span>
               )}
+              {news?.tasks > 0 && <span>⛵ {t('Task of the week done!')}</span>}
               {news?.happy?.map((name) => (
                 <span key={name}>💛 {t('{name} says: Thank you!', { name })}</span>
               ))}
@@ -868,13 +893,19 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       const kept = keptOf(RESIDENTS[topic].gift)
       return <GiftCard topic={topic} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
     }
+    if (active === 'week') return <WeekCard profile={profile} state={week} onClose={close} onQuests={() => pick('quests')} onSay={(text) => sound.on && speak(text)} />
+    if (active?.startsWith('won-')) {
+      const theme = themeOf(active.slice(4))
+      const kept = stored(profile).find((d) => d.id === `week-${active.slice(4)}`)
+      return <WeekWon theme={theme} prize={prizeOf(theme)} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
+    }
     if (active?.startsWith('prize-')) {
       const set = active.slice(6)
       const { id } = PRIZES.find((p) => p.set === set)
       const kept = keptOf(id)
       return <PresentCard kind={id} title={`🏆 ${t('Shelf complete!')}`} text={t('You collected everything on the shelf “{name}”. Only collectors get this, it is not for sale.', { name: t(DECOR_GROUPS.find((g) => g.id === set).name) })} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
     }
-    if (active === 'quests') return <Quests profile={profile} wishes={wishes} pets={decor.filter((d) => isPet(d.kind)).length} hungry={hungry} onFeed={openMeal} wild={flat ? null : wild.length} onWild={() => {
+    if (active === 'quests') return <Quests profile={profile} week={week} onWeek={() => pick('week')} wishes={wishes} pets={decor.filter((d) => isPet(d.kind)).length} hungry={hungry} onFeed={openMeal} wild={flat ? null : wild.length} onWild={() => {
           const here = aim.current?.() ?? { x: 0, z: 0 }
           const [w] = [...wild].sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z))
           setLook({ at: { x: w.x, z: w.z } })
@@ -1113,7 +1144,7 @@ function Me({ profile, sound, music, sync, onClose, onLang, onSwitch, onSettings
 }
 
 // Everything that is not tied to a topic: the daily review, tricky and starred words.
-function Quests({ profile, wishes, pets, hungry, onFeed, wild, onWild, onVisit, onClose, onSession, onWords, onTry }) {
+function Quests({ profile, week, onWeek, wishes, pets, hungry, onFeed, wild, onWild, onVisit, onClose, onSession, onWords, onTry }) {
   const t = useT()
   const due = dueCount(profile)
   const tricky = trickyWords(profile)
@@ -1137,6 +1168,7 @@ function Quests({ profile, wishes, pets, hungry, onFeed, wild, onWild, onVisit, 
   )
   return (
     <Card title={t("Today's quests")} onClose={onClose}>
+      <WeekRow state={week} onOpen={onWeek} />
       <WishRows profile={profile} wishes={wishes} onOpen={onVisit} />
       {wishes.length > 0 && <h3>{t('Your words')}</h3>}
       <ul className="island-quests">

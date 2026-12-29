@@ -22,8 +22,9 @@ import { WildThings } from './Wild.jsx'
 import { now } from './daylight.js'
 import { Daylight, Fireflies, Pools } from './Daylight.jsx'
 import Pip3D from './Pip3D.jsx'
+import { Merchant } from './Merchant.jsx'
 import { BetterBeach, BetterPier, BetterTable } from './Improved.jsx'
-import { ARCH, beachSpot, BENCHES, BIG, CASTLE, DEEP, heightAt, hides, HOME, LANDS, nature as plants, pierSpot, plotById, PLOTS, PROPS, TABLE, shore, tableView, visitSpot, WRECK } from './terrain.js'
+import { ARCH, beachSpot, BENCHES, BIG, CASTLE, DEEP, heightAt, hides, HOME, LANDS, MERCHANT, nature as plants, pierSpot, plotById, PLOTS, PROPS, TABLE, shore, tableView, visitSpot, WRECK } from './terrain.js'
 
 const SKY = '#a9e2f5'
 
@@ -128,10 +129,10 @@ function Camera({ controls, visit, game, under, scene, look, wide }) {
       home.current ??= { eye: now.eye, look: now.look, wish: look }
       to = goal(visit, game, size)
     } else if (first.current) {
-      const far = tall ? 42 : wide ? 30 : 23
+      const far = tall ? 42 : wide ? 31 : 26 // the trading boat in the south is in the picture too
       const at = (turn, dist) => new THREE.Vector3(Math.sin(turn) * Math.cos(OVERVIEW) * dist, Math.sin(OVERVIEW) * dist, Math.cos(turn) * Math.cos(OVERVIEW) * dist)
       now.eye = at(1.15, far * 1.7)
-      now.look = new THREE.Vector3(tall ? -0.35 : 0, 0, tall ? 0.4 : 1.2)
+      now.look = new THREE.Vector3(tall ? -0.35 : 0, 0, tall ? 0.4 : 2.1)
       to = { eye: at(0.25, far), look: now.look, shift: [0, 0] }
     } else if (home.current && home.current.wish === look) {
       to = { eye: home.current.eye, look: home.current.look, shift: [0, 0] }
@@ -294,6 +295,7 @@ const WISHING = { current: { talking: true } }
 // `open` lists the lands without mist, `look` ({ id, n }) sends the camera to one of them.
 // `visit` is the id of the plot (or 'castle') where a lesson, story or scene is going on, or null for the view
 // of the whole island. `flags` holds the ids of the plots whose exam was passed.
+// `week` is the special week of the trading boat (week.js).
 // `places` holds the level of the place of every mini game: 0 is not repaired yet, 2 and 3 are improved.
 // `hungry` are the animals that did not eat today, `joy` ({ id, at }) the one that has just got a bite.
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
@@ -304,7 +306,7 @@ const WISHING = { current: { talking: true } }
 // function that gives the middle of the view.
 // `hero` is the look of the explorer's character (look.js); it stands at the plot `heroAt`, or strolls at home.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, places, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, places, week, onWeek, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -362,6 +364,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <BetterTable level={places.memory} visible={calm} />
         {game !== 'falling' && <BeachPile broken={!places.falling} />}
         <Model name="wreck" visible={game !== 'dive'} position={[WRECK.x, 0.02, WRECK.z]} rotation-y={WRECK.turn} scale={1.12} />
+        {week && <Merchant key={week.id} state={week} visible={calm} onTap={calm && !placing ? onWeek : null} />}
         <Model name="arch" position={[ARCH.x, -0.1, ARCH.z]} rotation-y={ARCH.turn} scale={1.05} />
         <Motes kind="spray" at={SPRAY} />
         <Motes kind="smoke" at={CHIMNEY} />
@@ -446,6 +449,14 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
             </button>
           </Html>
         ))}
+      {signs && week && (
+        <Html position={[MERCHANT.x, 2.65, MERCHANT.z]} center zIndexRange={[20, 0]}>
+          <button type="button" className={`plot-sign is-week ${active === 'week' ? 'is-active' : ''}`} onClick={onWeek}>
+            <span aria-hidden="true">⛵</span> {t(week.theme.name)}
+            <span className="sign-level">{week.won ? '✓' : `${week.tasks.filter((x) => x.done).length}/3`}</span>
+          </button>
+        </Html>
+      )}
       {signs &&
         GAME_SIGNS.map(({ id, at }) => (
           <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>

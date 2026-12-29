@@ -625,6 +625,16 @@ export function Thing({ kind, live = false, stage = 2, joy }) {
       {kind === 'fireworks' && live && !still() && <Bursts />}
       {kind === 'rocket' && <Ship />}
       {kind === 'snowglobe' && <Globe />}
+      {kind === 'greenhouse' && (
+        <mesh geometry={shape('greenglass')} renderOrder={3}>
+          <meshStandardMaterial color="#d6f5ff" roughness={0.05} metalness={0.1} transparent opacity={0.3} depthWrite={false} />
+        </mesh>
+      )}
+      {kind === 'pirateflag' && (
+        <Moving position={[0, 1.3, 0]} move={(o, t) => (o.rotation.y = 0.15 + Math.sin(t * 1.4) * 0.22)}>
+          <Painted name="jollyroger" />
+        </Moving>
+      )}
       {kind === 'beehive' &&
         [0, 1, 2].map((i) => (
           <Moving key={i} position={[0.3, 0.5, 0]} move={(o, t) => o.position.set(Math.cos(t * 1.3 + i * 2.1) * 0.34, 0.5 + Math.sin(t * 2.7 + i) * 0.1, Math.sin(t * 1.3 + i * 2.1) * 0.34)}>
@@ -661,7 +671,7 @@ const SPLASH = [[0.36, 0.1, 0.2]]
 const groundAt = (x, z) => Math.max(0, heightAt(x, z))
 
 // Unseen, but it catches the taps: a finger would miss a thin lamp or go between the planks of a bench.
-const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9, icecream: 1.2, signpost: 1.1, clock: 1.4, globe: 1, robot: 1, easel: 1, birdhouse: 1.3, camera: 1.2, appletree: 1.3, beehive: 0.75, treehouse: 2.2, carousel: 1.6, ferris: 2.4, snowman: 1.2, xmastree: 1.5, watermill: 1.1, train: 0.8, rocket: 1.3, pony: 0.9, snowglobe: 1 }
+const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9, icecream: 1.2, signpost: 1.1, clock: 1.4, globe: 1, robot: 1, easel: 1, birdhouse: 1.3, camera: 1.2, appletree: 1.3, beehive: 0.75, treehouse: 2.2, carousel: 1.6, ferris: 2.4, snowman: 1.2, xmastree: 1.5, watermill: 1.1, train: 0.8, rocket: 1.3, pony: 0.9, snowglobe: 1, lighthouse: 1.9, greenhouse: 0.9, pirateflag: 1.6, telescope: 1.2, drums: 0.9, gingerbread: 1, throne: 1.2 }
 const area = new THREE.Object3D()
 export function TapAreas({ items, onTap }) {
   const ref = useRef()
@@ -694,7 +704,7 @@ export function TapAreas({ items, onTap }) {
 
 // What stands on the island; a tap opens its card. All things of a kind that does not move are drawn in
 // one step, so a full island stays quick.
-const MOVING = ['swing', 'balloon', 'boat', 'campfire', 'fountain', 'beehive', 'carousel', 'ferris', 'xmastree', 'watermill', 'train', 'fireworks', 'rocket', 'snowglobe', ...Object.keys(PETS)]
+const MOVING = ['swing', 'balloon', 'boat', 'campfire', 'fountain', 'beehive', 'carousel', 'ferris', 'xmastree', 'watermill', 'train', 'fireworks', 'rocket', 'snowglobe', 'greenhouse', 'pirateflag', ...Object.keys(PETS)]
 export function Decorations({ items, hidden, busy, joy, onTap }) {
   const drives = !busy && !still() && items.some((d) => d.kind === 'train')
   const shown = items.filter((d) => !hidden(d))

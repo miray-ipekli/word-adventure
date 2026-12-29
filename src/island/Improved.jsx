@@ -14,8 +14,8 @@ const RED = 0xe8604c
 const CREAM = 0xfffaf0
 const COLORS = [0xe8604c, 0xffc83c, 0x35bdd3, 0x57b94c, 0xff8fb3]
 
-const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
-const pole = (r, h, x, y, z) => new THREE.CylinderGeometry(r, r, h, 8).translate(x, y + h / 2, z)
+export const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
+export const pole = (r, h, x, y, z) => new THREE.CylinderGeometry(r, r, h, 8).translate(x, y + h / 2, z)
 const bulb = (r, x, y, z) => new THREE.SphereGeometry(r, 10, 8).translate(x, y, z)
 const between = (a, b, k, sag) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * sag, a[2] + (b[2] - a[2]) * k]
 
@@ -27,7 +27,7 @@ function rope(a, b, sag) {
 
 const GLASS = new THREE.MeshStandardMaterial({ color: '#ffe9a8', emissive: '#ffb347', roughness: 0.4 })
 
-function Parts({ make, ...props }) {
+export function Parts({ make, ...props }) {
   const { solid, lamps } = useMemo(() => {
     const solid = []
     const lamps = []

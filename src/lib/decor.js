@@ -89,7 +89,18 @@ export const PRIZES = [
   { id: 'pony', set: 'animals', en: 'pony', tr: 'midilli', r: 0.42 },
   { id: 'snowglobe', set: 'winter', en: 'snow globe', tr: 'kar küresi', r: 0.5 },
 ]
-export const ALL_DECOR = [...DECOR, ...GIFTS, ...PRIZES] // the order of the pictures in src/assets/decor.webp
+// The trading boat brings one of these for a full special week (see week.js). They are not sold either.
+export const WEEKLY = [
+  { id: 'lighthouse', week: 'sailors', en: 'lighthouse', tr: 'deniz feneri', r: 0.45 },
+  { id: 'greenhouse', week: 'garden', en: 'greenhouse', tr: 'sera', r: 0.6 },
+  { id: 'pirateflag', week: 'pirates', en: 'pirate flag', tr: 'korsan bayrağı', r: 0.35 },
+  { id: 'turtle', week: 'animals', en: 'giant turtle', tr: 'dev kaplumbağa', r: 0.55 },
+  { id: 'drums', week: 'music', en: 'drum set', tr: 'bateri', r: 0.5 },
+  { id: 'telescope', week: 'space', en: 'telescope', tr: 'teleskop', r: 0.4 },
+  { id: 'gingerbread', week: 'sweets', en: 'gingerbread house', tr: 'zencefilli kurabiye ev', r: 0.55 },
+  { id: 'throne', week: 'knights', en: 'throne', tr: 'taht', r: 0.4 },
+]
+export const ALL_DECOR = [...DECOR, ...GIFTS, ...PRIZES, ...WEEKLY] // the order of the pictures in src/assets/decor.webp
 export const DECOR_MAX = 80 // so many may stand on the island, which keeps it quick on a phone
 
 const byId = new Map(ALL_DECOR.map((d) => [d.id, d]))

@@ -295,4 +295,5 @@ export function nature() {
 
 // Pip's ship ran aground here, and a rock arch stands in the sea.
 export const WRECK = { x: 9.3, z: 5.9, turn: -0.75 }
+export const MERCHANT = { x: 0.1, z: 10.3, turn: 0.12 } // the trading boat of the special week
 export const ARCH = { x: -12.6, z: 10.4, turn: 0.55 }
