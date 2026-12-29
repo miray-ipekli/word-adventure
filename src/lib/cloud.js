@@ -33,6 +33,11 @@ export function newProfileId() {
 }
 
 export function watchProfiles(onList, onError) {
+  // Only in the build for the browser tests, which are cut off from Firestore: the list comes from the test.
+  if (import.meta.env.MODE === 'e2e' && window.__family) {
+    setTimeout(() => onList(window.__family), 50)
+    return () => {}
+  }
   return onSnapshot(
     collection(db, 'profiles'),
     (snap) => {

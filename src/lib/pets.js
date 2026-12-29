@@ -30,3 +30,23 @@ export function mealOf(profile, id) {
   const step = GROWS.find((g) => g.times === timesFed(profile, id))
   return { coins: FED_COINS + (step?.coins ?? 0), grew: !!step }
 }
+
+// ---- Names ----
+export const NAME_MAX = 12
+export const NAMES = ['Cookie', 'Pamuk', 'Sunny', 'Boncuk', 'Lucky', 'Zeytin', 'Honey', 'Fındık', 'Daisy', 'Limon', 'Biscuit', 'Karamel', 'Snowy', 'Tarçın', 'Coco', 'Minnoş']
+
+export const petName = (profile, id) => profile.village?.pets?.[id]?.name || null
+export const cleanName = (text) => [...text.replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim()
+
+export function namePet(profile, id, text, now = Date.now()) {
+  const name = cleanName(text)
+  if (!isPet(profile.village?.decor?.[id]?.kind) || !name || name === petName(profile, id)) return profile
+  return { ...profile, village: { ...profile.village, pets: { ...profile.village.pets, [id]: { name, at: now } } } }
+}
+
+// A few ideas that no other animal of this explorer has; `turn` brings the next ones.
+export function nameIdeas(profile, turn = 0, count = 3) {
+  const used = Object.values(profile.village?.pets ?? {}).map((p) => p.name)
+  const free = NAMES.filter((n) => !used.includes(n))
+  return Array.from({ length: Math.min(count, free.length) }, (_, i) => free[(turn * count + i) % free.length])
+}

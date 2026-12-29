@@ -6,6 +6,7 @@
 //   built  the buildings they put up, with the price paid and the place they chose
 //   decor  the decorations they bought (see decor.js); missing until the first one
 //   games  the places of mini games that were repaired (see places.js)
+//   pets   the names of the animals: { [id]: { name, at } }, the latest one counts
 //   fed    the days on which every animal ate (see pets.js)
 //   wild   what grows wild on the island and was cleared (see island/wild.js)
 //
@@ -207,6 +208,10 @@ export function mergeVillage(a, b) {
   if (a.games || b.games) {
     out.games = { ...a.games }
     for (const [id, g] of Object.entries(b.games ?? {})) if (!out.games[id] || g.at < out.games[id].at) out.games[id] = g
+  }
+  if (a.pets || b.pets) {
+    out.pets = { ...a.pets }
+    for (const [id, p] of Object.entries(b.pets ?? {})) if (!out.pets[id] || p.at > out.pets[id].at || (p.at === out.pets[id].at && p.name > out.pets[id].name)) out.pets[id] = p
   }
   if (a.wild || b.wild) out.wild = mergeWild(a.wild, b.wild)
   const wishes = laterWishes(a.wishes, b.wishes)

@@ -185,7 +185,7 @@ export function duckMusic(on) {
 }
 
 // For the browser tests: what is playing right now.
-if (typeof window !== 'undefined' && import.meta.env?.DEV) {
+if (typeof window !== 'undefined' && (import.meta.env?.DEV || import.meta.env?.MODE === 'e2e')) {
   window.__music = () => ({
     unlocked,
     enabled,

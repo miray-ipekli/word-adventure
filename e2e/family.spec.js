@@ -6,15 +6,8 @@ const week = weekOf()
 const xp = (n) => ({ xpLog: { e2edevice1: { total: n, days: { [todayKey()]: n } } } })
 const card = (id, name, avatar, color, n) => ({ id, name, avatar, color, level: 'beginner', rank: 1, streak: 1, weeks: { [week]: n }, wins: [] })
 
-// Firestore is cut off in these tests, so the shared list is handed to the game by swapping
-// watchProfiles in the module the dev server sends.
-async function withFamily(page, cards) {
-  await page.route('**/src/lib/cloud.js*', async (route) => {
-    const res = await route.fetch()
-    const code = (await res.text()).replace('export function watchProfiles(', 'export function watchProfiles(onList) { setTimeout(() => onList(' + JSON.stringify(cards) + '), 50); return () => {} }\nfunction unusedWatch(')
-    await route.fulfill({ response: res, body: code })
-  })
-}
+// Firestore is cut off in these tests, so the shared list is handed to the game (see watchProfiles in cloud.js).
+const withFamily = (page, cards) => page.addInitScript((list) => (window.__family = list), cards)
 
 test('the family reaches the goal together and finds a treasure once', async ({ page }, testInfo) => {
   await withFamily(page, [card('e2etest001', 'Tester', '🦊', '#4FA3F7', 90), card('b', 'Defne', '🐼', '#FF7EB6', 180), card('c', 'Can', '🐸', '#7BD389', 0)])

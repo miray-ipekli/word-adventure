@@ -306,3 +306,10 @@
 .meal-note { min-height: 1.4em; margin: 8px 0 0; text-align: center; }
 @media (max-width: 420px) { .meal-choices { grid-template-columns: 1fr; } .meal-choice { min-height: 48px; } }
 @media (prefers-reduced-motion: reduce) { .pet-sign { animation: none; } .meal-bites span { transition: none; } }
+.pet-called { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.pet-called strong { font-family: var(--display); font-size: 1.25rem; }
+.pet-ideas { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.pet-ideas .plot-sign { min-height: 44px; border: 2px solid #ead9b0; }
+.pet-ideas .plot-sign[aria-pressed='true'] { background: #ffc83c; border-color: #e0a31c; }
+.pet-name { display: flex; gap: 8px; margin-bottom: 8px; }
+.pet-name .input { flex: 1; min-width: 0; }

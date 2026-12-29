@@ -435,9 +435,9 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         ))}
       {signs &&
         !placing &&
-        hungry.filter((d) => active !== `meal-${d.id}`).map((d) => (
-          <Html key={d.id} position={[d.x, heightAt(d.x, d.z) + (d.kind === 'pony' ? 1.1 : 0.75) * [0.7, 0.85, 1][d.stage] + 0.25, d.z]} center zIndexRange={[18, 0]}>
-            <button type="button" className="pet-sign" aria-label={t('Feed it: {name}', { name: t.lang === 'tr' ? decorKind(d.kind).tr : decorKind(d.kind).en })} onClick={() => onFeed(d.id)}>
+        hungry.filter((d) => ![`meal-${d.id}`, `name-${d.id}`].includes(active)).map((d) => (
+          <Html key={d.id} position={[d.x, heightAt(d.x, d.z) + (d.kind === 'pony' ? 1.1 : 0.75) * [0.6, 0.8, 1][d.stage] + 0.15, d.z]} center zIndexRange={[18, 0]}>
+            <button type="button" className="pet-sign" aria-label={t('Feed it: {name}', { name: d.name ?? (t.lang === 'tr' ? decorKind(d.kind).tr : decorKind(d.kind).en) })} onClick={() => onFeed(d.id)}>
               {FOOD[d.kind]}
             </button>
           </Html>

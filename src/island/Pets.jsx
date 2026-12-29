@@ -4,7 +4,7 @@ import WordPicture, { preloadPictures } from '../components/WordPicture.jsx'
 import { decorKind } from '../lib/decor.js'
 import { gameWords, nextRound } from '../lib/games.js'
 import { useT } from '../lib/i18n.js'
-import { ateToday, BITES, FOOD, mealOf, petStage, timesFed } from '../lib/pets.js'
+import { ateToday, BITES, cleanName, FOOD, mealOf, NAME_MAX, nameIdeas, petName, petStage, timesFed } from '../lib/pets.js'
 import { play } from '../lib/sound.js'
 import { stopSpeaking } from '../lib/speech.js'
 import { GROWS } from '../lib/village.js'
@@ -15,16 +15,63 @@ const PET_STAGES = ['Baby', 'Young', 'Grown up']
 const SHOW_RIGHT = 1100
 const SHOW_WRONG = 2200 // long enough to read the right answer
 
-const nameOf = (t, kind) => (t.lang === 'tr' ? decorKind(kind).tr : decorKind(kind).en)
+// Its own name, or what it is.
+export const callPet = (t, profile, pet) => petName(profile, pet.id) ?? (t.lang === 'tr' ? decorKind(pet.kind).tr : decorKind(pet.kind).en)
+
+export function NameCard({ profile, pet, onName, onClose }) {
+  const t = useT()
+  const old = petName(profile, pet.id)
+  const [name, setName] = useState(old ?? '')
+  const [turn, setTurn] = useState(0)
+  return (
+    <Card title={`${FOOD[pet.kind]} ${t('What is its name?')}`} onClose={onClose}>
+      <div className="pet-ideas">
+        {nameIdeas(profile, turn).map((n) => (
+          <button key={n} type="button" className="plot-sign" aria-pressed={name === n} onClick={() => setName(n)}>
+            {n}
+          </button>
+        ))}
+        <button type="button" className="plot-sign" aria-label={t('Other ideas')} onClick={() => setTurn(turn + 1)}>
+          🎲
+        </button>
+      </div>
+      <form
+        className="pet-name"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (cleanName(name)) onName(name)
+        }}
+      >
+        <input className="input" aria-label={t('Name of the animal')} placeholder={t('Or write your own')} maxLength={NAME_MAX} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" className="btn btn-primary" disabled={!cleanName(name)}>
+          {t('Save')}
+        </button>
+      </form>
+      {!old && (
+        <button type="button" className="link-btn" onClick={onClose}>
+          {t('Maybe later')}
+        </button>
+      )}
+    </Card>
+  )
+}
 
 // The part of the card of an animal that tells how it is.
-export function PetState({ profile, pet, onFeed }) {
+export function PetState({ profile, pet, onFeed, onRename }) {
   const t = useT()
   const n = timesFed(profile, pet.id)
   const stage = petStage(profile, pet.id)
   const next = GROWS[stage]
   return (
     <div className="pet-state">
+      {onRename && (
+        <p className="pet-called">
+          {petName(profile, pet.id) && <strong>{petName(profile, pet.id)}</strong>}
+          <button type="button" className="link-btn" onClick={onRename}>
+            <span aria-hidden="true">✏️</span> {petName(profile, pet.id) ? t('Change the name') : t('Give it a name')}
+          </button>
+        </p>
+      )}
       <p>
         <strong>{t(PET_STAGES[stage])}</strong> · {next ? t.plural(next.times - n, '{n} more meal until it grows.', '{n} more meals until it grows.') : t.plural(n, 'Fed {n} time', 'Fed {n} times')}
       </p>
@@ -90,14 +137,14 @@ export function MealCard({ profile, pet, onSay, onBite, onFed, next, onClose }) 
   if (full) {
     const { coins, grew } = mealOf(profile, pet.id)
     return (
-      <Card title={grew ? `🎉 ${t('It has grown!')}` : `💛 ${t('Yum! Thank you!')}`} onClose={onClose}>
+      <Card title={grew ? `🎉 ${petName(profile, pet.id) ? t('{name} has grown!', { name: petName(profile, pet.id) }) : t('It has grown!')}` : `💛 ${t('Yum! Thank you!')}`} onClose={onClose}>
         <p>
           <Coins n={`+${coins}`} />
         </p>
         <PetState profile={profile} pet={pet} />
         {next && (
           <button type="button" className="btn btn-block" onClick={next.go}>
-            <span aria-hidden="true">{FOOD[next.kind]}</span> {t('Feed the next one: {name}', { name: nameOf(t, next.kind) })}
+            <span aria-hidden="true">{FOOD[next.kind]}</span> {t('Feed the next one: {name}', { name: callPet(t, profile, next) })}
           </button>
         )}
       </Card>
@@ -105,7 +152,7 @@ export function MealCard({ profile, pet, onSay, onBite, onFed, next, onClose }) 
   }
   const wrong = picked && picked !== round.word.id
   return (
-    <Card title={`${FOOD[pet.kind]} ${t('Feeding time: {name}', { name: nameOf(t, pet.kind) })}`} onClose={onClose} className="is-meal">
+    <Card title={`${FOOD[pet.kind]} ${t('Feeding time: {name}', { name: callPet(t, profile, pet) })}`} onClose={onClose} className="is-meal">
       <p className="meal-bites" role="img" aria-label={t('{n} of {all} bites', { n: bites, all: BITES })}>
         {Array.from({ length: BITES }, (_, i) => (
           <span key={i} className={i < bites ? '' : 'is-empty'} aria-hidden="true">

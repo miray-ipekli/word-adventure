@@ -61,7 +61,7 @@ Profiller ve ilerleme Firebase Firestore'da (proje: `word-adventure-game`, konum
 
 Testler: `npm test`
 
-Tarayıcı testleri: `npm run e2e`. Oyunu bu bilgisayardaki Chrome'da gerçekten oynar ve ekran görüntülerini
+Tarayıcı testleri: `npm run e2e`. Önce oyunu canlıdaki gibi derler, bu yüzden testler sürerken `src` değişse de sonuç etkilenmez. Oyunu bu bilgisayardaki Chrome'da gerçekten oynar ve ekran görüntülerini
 `e2e/screenshots/` klasörüne kaydeder. Firestore'a giden her istek engellenir, yani canlı veritabanına hiçbir şey yazılmaz.
 
 ## Pip (papağan maskot)
@@ -121,7 +121,7 @@ Ada başta yabanidir: çimende ot, dikenli çalı, kütük ve kaya, kumsalda gem
 Kış rafı (`winter`) yalnızca `src/winter/season.js` içindeki son güne kadar satılır, alınan süs hep kalır. Yeni süsler `src/island/more-shapes.js` içinde. 10 altın ve altındaki süs listesini değiştirme: yabani engellerin altından çıkan sürprizler ona göre seçilir.
 Mini oyunların yerleri bozuk başlar (`src/lib/places.js`): sandıklar 25, dalış iskelesi 50 altınla onarılır, kart masası ilk binayla açılır. Daha önce oynanmış oyun açık kalır. Kayıt `village.games`.
 Koleksiyon ödülleri: bir raftaki her süse sahip olan (depodakiler ve bulunanlar da sayılır) satılmayan bir ödül alır (`PRIZES`, `src/lib/decor.js`). Kayıt `village.decor['set-<raf>']`; rafa sonradan süs eklemek kazanılmış ödülü geri almaz. Tren istasyonu adadayken tren yollarda gezer (`src/island/train.js`).
-Hayvanlar (`src/lib/pets.js`, ekranı `src/island/Pets.jsx`): adadaki her hayvan günde bir kez, öğrenilmiş kelimelerden 3 doğru cevapla beslenir. Öğün 2 altındır; 3 öğünde genç olur (+10), 10 öğünde yetişkin olur (+25) ve tasma takar. Beslenmeyen hayvana bir şey olmaz. Kelimelerin kutusu ve XP değişmez. Kayıt `village.fed`.
+Hayvanlar (`src/lib/pets.js`, ekranı `src/island/Pets.jsx`): adadaki her hayvan günde bir kez, öğrenilmiş kelimelerden 3 doğru cevapla beslenir. Öğün 2 altındır; 3 öğünde genç olur (+10), 10 öğünde yetişkin olur (+25) ve tasma takar. Beslenmeyen hayvana bir şey olmaz. Kelimelerin kutusu ve XP değişmez. Kayıt `village.fed`. Hayvan adaya ilk konunca adı sorulur, en çok 12 harf (`village.pets`); isim yalnızca oyuncunun kendi kaydında durur.
 Sakinlerin istekleri: her gün en çok üç sakin kısa bir İngilizce istek söyler (ders, hikâye, rol yapma, mini oyun ya da adaya bir süs). Kurallar, isimler ve cümleler `src/lib/residents.js`, ekranı `src/island/Wishes.jsx`. İsteğin yerine gelip gelmediği ilerleme kaydından anlaşılır. Her istek 5-10 altın ve bir kalp getirir; beşinci kalpte sakin, dükkânda satılmayan kendi süsünü verir (`GIFTS`, `src/lib/decor.js`) ve süs depoya gelir. Atlanan isteğin cezası yoktur.
 Gece ve gündüz oyuncunun saatini izler. Saatlere göre ışık `src/island/daylight.js` içindeki `KEYS` listesinde, lamba ışıkları ve ateş böcekleri `Daylight.jsx`, binaların yanan pencereleri `Things.jsx` (`GLOW`). Ayarlardaki "Hep gündüz" bunu kapatır; dalış her zaman gündüz ışığındadır.
 Görünüm: gökyüzü, uzaktaki pus ve denizdeki yansıma aynı hava formülünü kullanır (`sky.js`). `Look.jsx` gökyüzü fotoğrafının ışığını (HDRI) ve çizimden sonraki adımları yapar: köşe gölgeleri (ambient occlusion), ışıma (bloom), renk tonu. Yavaş cihazda önce çözünürlük düşer, sonra köşe gölgesi ve ışıma kapanır (`quality`). Kum, çimen, su ve ahşabın normal haritaları `bumps.js` içinde kodla üretilir; dalgalar ve zemin `Land.jsx`, kıvılcım, duman, toz ve konfeti `Particles.jsx`.

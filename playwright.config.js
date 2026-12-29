@@ -8,7 +8,8 @@ const PORT = 5179
 export default defineConfig({
   testDir: 'e2e',
   outputDir: 'e2e/results',
-  // One browser at a time: the dev server is too slow here to feed several at once.
+  // The tests play the built game, like the live site. The dev server sends 150 files for every start, and on a
+  // busy computer the island then came too late for the tests.
   workers: 1,
   // The first phone test after the desktop ones can be slow on this machine.
   timeout: 60_000,
@@ -25,12 +26,12 @@ export default defineConfig({
   ],
   // Its own port, so it never clashes with a `npm run dev` that is already open.
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
+    command: `npx vite build --mode e2e --outDir node_modules/.e2e --emptyOutDir && npx vite preview --outDir node_modules/.e2e --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
-    // The blocked Firestore calls fill the dev server log; a server that fails to start still times out.
+    // A build or server that fails to start still times out.
     stdout: 'ignore',
     stderr: 'ignore',
-    timeout: 60_000,
+    timeout: 120_000,
   },
 })

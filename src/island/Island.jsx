@@ -38,8 +38,8 @@ import { plotById } from './terrain.js'
 import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
 import { clearWild, foundBelow, growWild, WILD_HOURS, wildKind, wildOf } from './wild.js'
 import { Pay, WildCard } from './Wild.jsx'
-import { feed, FOOD, hungryPets, isPet, petStage } from '../lib/pets.js'
-import { MealCard, PetState } from './Pets.jsx'
+import { feed, FOOD, hungryPets, isPet, namePet, petName, petStage } from '../lib/pets.js'
+import { callPet, MealCard, NameCard, PetState } from './Pets.jsx'
 import { isRepaired, repair, REPAIRS } from '../lib/places.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import { GAME_SPOTS } from './terrain.js'
@@ -395,7 +395,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   }
 
   // ---- Decorations ----
-  const decor = useMemo(() => standing(profile).map((d) => (isPet(d.kind) ? { ...d, stage: petStage(profile, d.id) } : d)), [profile.village?.decor, profile.village?.fed])
+  const decor = useMemo(() => standing(profile).map((d) => (isPet(d.kind) ? { ...d, stage: petStage(profile, d.id), name: petName(profile, d.id) } : d)), [profile.village?.decor, profile.village?.fed, profile.village?.pets])
   // ---- Animals ----
   const [joy, setJoy] = useState(null)
   const canFeed = canPlay(gameWords(profile))
@@ -424,12 +424,12 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     const from = old?.out ? old : (cleared.findLast((c) => Date.now() - c.at < 60_000) ?? aim.current?.() ?? { x: 0, z: 0 }) // where room was made
     const spot = old?.out ? old : (freeSpot(kind, from.x, from.z, { open, others: [...decor, ...wild] }) ?? { x: from.x, z: from.z })
     setActive(null)
-    setPlacing({ id: old?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind, stage: old ? petStage(profile, old.id) : 0, isNew: !old, x: spot.x, z: spot.z, turn: old?.turn ?? 0 })
+    setPlacing({ id: old?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind, stage: old ? petStage(profile, old.id) : 0, isNew: !old, arrives: !old?.out, x: spot.x, z: spot.z, turn: old?.turn ?? 0 })
     setLook({ at: { x: spot.x, z: spot.z } })
   }
   const putDown = () => {
     if (!fits) return
-    const { id, kind, isNew } = placing
+    const { id, kind, isNew, arrives } = placing
     update((p) => (isNew ? buyDecor(p, id, kind, placing) : moveDecor(p, id, placing)))
     setPlacing(null)
     setCleared([])
@@ -438,6 +438,11 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       popElement(purse.current)
       react('cheer')
       setActive(`placed-${kind}`)
+    }
+    // An animal without a name gets one when it comes to the island.
+    if (arrives && isPet(kind) && !petName(profile, id)) {
+      setLook({ at: { x: placing.x, z: placing.z + 0.15 }, near: true })
+      setActive(`name-${id}`)
     }
   }
 
@@ -757,8 +762,26 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             close()
           }}
         >
-          {isPet(d.kind) && <PetState profile={profile} pet={d} onFeed={() => openMeal(d.id)} />}
+          {isPet(d.kind) && <PetState profile={profile} pet={d} onFeed={() => openMeal(d.id)} onRename={() => setActive(`name-${d.id}`)} />}
         </DecorCard>
+      )
+    }
+    if (active?.startsWith('name-')) {
+      const pet = decor.find((x) => x.id === active.slice(5))
+      if (!pet) return null
+      return (
+        <NameCard
+          key={pet.id}
+          profile={profile}
+          pet={pet}
+          onClose={close}
+          onName={(name) => {
+            update((p) => namePet(p, pet.id, name))
+            setJoy({ id: pet.id, at: performance.now() })
+            play('coin')
+            setActive(`decor-${pet.id}`)
+          }}
+        />
       )
     }
     if (active?.startsWith('meal-')) {
@@ -773,7 +796,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           onSay={(text) => sound.on && speak(text)}
           onBite={() => setJoy({ id: pet.id, at: performance.now() })}
           onFed={() => fed(pet.id)}
-          next={next && { kind: next.kind, go: () => openMeal(next.id) }}
+          next={next && { id: next.id, kind: next.kind, go: () => openMeal(next.id) }}
           onClose={() => {
             setLook({ at: { x: pet.x, z: pet.z } })
             close()
@@ -1092,7 +1115,7 @@ function Quests({ profile, wishes, pets, hungry, onFeed, wild, onWild, onVisit, 
             <span aria-hidden="true">{FOOD[hungry[0]?.kind] ?? '💛'}</span>
             <div>
               <strong>{t('Feed the animals')}</strong>
-              <span className="muted">{hungry.length ? t.plural(hungry.length, '{n} animal is hungry.', '{n} animals are hungry.') : t('All of them are full and happy.')}</span>
+              <span className="muted">{hungry.length ? hungry.length === 1 && hungry[0].name ? t('{name} is hungry.', { name: callPet(t, profile, hungry[0]) }) : t.plural(hungry.length, '{n} animal is hungry.', '{n} animals are hungry.') : t('All of them are full and happy.')}</span>
             </div>
             {hungry.length > 0 && (
               <button type="button" className="btn btn-small" onClick={() => onFeed(hungry[0].id)}>
