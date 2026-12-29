@@ -42,6 +42,8 @@ import { feed, FOOD, hungryPets, isPet, namePet, petName, petStage } from '../li
 import { callPet, MealCard, NameCard, PetState } from './Pets.jsx'
 import { settleWeek, themeOf, prizeOf, weekState } from '../lib/week.js'
 import { WeekCard, WeekRow, WeekWon } from './Week.jsx'
+import { visited } from '../lib/visit.js'
+import { guestPlots, PresentsCard, Visit, VisitList } from './Visit.jsx'
 import { improve, isRepaired, levelOf, repair, REPAIRS, UPGRADES } from '../lib/places.js'
 import { MORE_ROUNDS, mostPairs } from '../lib/memory.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
@@ -86,6 +88,7 @@ const BETTER = {
 }
 
 const SCENES = { story: StoryTower, roleplay: RolePlay }
+const NOTHING = []
 const DIP = 1350 // the flight to the pier, before the camera goes under water
 const SPLASH = 260 // the splash covers the screen after this
 const SYNC_LABEL = { saved: 'Saved', saving: 'Saving…', offline: 'Offline · will sync', gone: 'Not saved · sign in again' }
@@ -152,7 +155,7 @@ function formatWait(ms, t) {
   return t('{n} days', { n: Math.round(h / 24) })
 }
 
-export default function Island({ profile, update, actions, paused, wish, onWishDone, sound, music, sync, family, familyWon, onFamilySeen, onMark, onFinishGame, onDid, onOpen, onPlaying, onLevelUp, onLang, onSwitch }) {
+export default function Island({ profile, update, actions, paused, wish, onWishDone, sound, music, sync, family, familyWon, onFamilySeen, presents, onPresentsSeen, onMark, onFinishGame, onDid, onOpen, onPlaying, onLevelUp, onLang, onSwitch }) {
   const t = useT()
   const openScreen = (name, filter) => {
     setActive(null)
@@ -175,6 +178,8 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const [placing, setPlacing] = useState(null) // the decoration in hand: { id, kind, isNew, x, z, turn }
   const [cleared, setCleared] = useState([]) // the places that were cleared just now
   const [minute, setMinute] = useState(0)
+  const [guest, setGuest] = useState(null) // the island that is visited: { id, name, avatar, color, view }
+  const [seen, setSeen] = useState(null) // what was tapped there
   const aim = useRef(null)
   const purse = useRef(null)
   const scene = useRef({ depth: 0, at: 0, crate: null, caught: 0 })
@@ -300,15 +305,15 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   }
   const waiting = settle(profile, { day }).profile !== profile || settleWeek(profile, { day }).tasks > 0
   useEffect(() => {
-    if (waiting && !run && !placing && !start.current) {
+    if (waiting && !run && !placing && !guest && !start.current) {
       const { extra, happy, tasks } = thank()
       cheerFor(extra, happy, tasks)
     }
-  }, [waiting, !placing])
+  }, [waiting, !placing, !guest])
 
   // ---- New clothes that were earned ----
   // The piece is saved at once; the news about it comes back until it was on the screen for a while.
-  const quiet = (ready || flat) && !run && !placing
+  const quiet = (ready || flat) && !run && !placing && !guest
   const fresh = earned(profile)
   useEffect(() => {
     if (quiet && fresh.length) update((p) => earnPieces(p))
@@ -343,6 +348,30 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     }, 1600)
     return () => clearTimeout(show)
   }, [weekWon, quiet, prizes.length, active])
+
+  // ---- Visits ----
+  useEffect(() => {
+    if (!quiet || !presents.length || weekWon || prizes.length || active) return
+    const show = setTimeout(() => {
+      setActive('presents')
+      play('fanfare')
+      react('cheer')
+      popElement(purse.current)
+    }, 1400)
+    return () => clearTimeout(show)
+  }, [presents.length, quiet, weekWon, prizes.length, active])
+  const travel = (to) => {
+    play('tap')
+    setActive(null)
+    setSeen(null)
+    setNews(null)
+    setSplash((n) => n + 1)
+    later(flat ? 0 : SPLASH, () => {
+      setGuest(to)
+      setHeroAt(null)
+      setLook({})
+    })
+  }
 
   const [told, setTold] = useState(() => readTold(profile.id))
   const wear = newPieces(profile, told)
@@ -582,10 +611,28 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     },
   }
 
+  const guestMap = guest && {
+    plots: guestPlots(t, guest.view),
+    open: guest.view.open,
+    onMist: () => {},
+    active: null,
+    onGame: () => {},
+    week: null,
+    places: guest.view.games,
+    onPlot: (id) => {
+      const topic = guest.view.plots[id]?.topic
+      setSeen(topic ? { name: BUILDINGS[topic].name, icon: BUILDINGS[topic].icon } : id === 'castle' ? { name: 'castle', tr: 'kale', icon: '🏰' } : { name: 'home', tr: 'ev', icon: '🏠' })
+    },
+    onPip: () => {
+      play('chirp')
+      react('cheer')
+    },
+  }
+
   return (
     <div className={`island-trial ${run ? 'is-lesson' : ''} ${run?.game ? `is-game is-${run.game}` : ''} ${run?.kind === 'roleplay' ? 'is-roleplay' : ''} ${flat ? 'is-flat' : ''}`}>
       {flat ? (
-        !run && <FlatIsland {...map} flags={flags} stage={stage.id} />
+        !run && !guest && <FlatIsland {...map} flags={flags} stage={stage.id} />
       ) : (
         <Guard
           onFail={() => {
@@ -595,28 +642,29 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           }}
         >
           <IslandWorld
-            {...map}
+            {...(guest ? guestMap : map)}
+            guest={guest?.name ?? null}
             alwaysDay={profile.light === 'day'}
             look={look}
             visit={run?.plot ?? null}
-            flags={flags}
+            flags={guest ? guestMap.plots.filter((p) => p.flag).map((p) => p.id) : flags}
             game={run?.game ?? null}
             under={under}
             scene={scene}
-            stage={stage.id}
+            stage={guest ? guest.view.pip : stage.id}
             moment={moment}
             paused={paused || active === 'wardrobe'}
-            hero={lookOf(profile)}
+            hero={guest ? guest.view.look : lookOf(profile)}
             heroAt={heroAt}
-            onHero={() => pick('wardrobe')}
+            onHero={() => !guest && pick('wardrobe')}
             onSlot={setSlot}
-            decor={others}
-            onDecor={(id) => pick(`decor-${id}`)}
-            hungry={canFeed ? hungry.slice(0, 12) : []}
+            decor={guest ? guest.view.decor : others}
+            onDecor={(id) => (guest ? setSeen({ kind: guest.view.decor.find((d) => d.id === id).kind }) : pick(`decor-${id}`))}
+            hungry={canFeed && !guest ? hungry.slice(0, 12) : []}
             joy={joy}
             onFeed={openMeal}
-            wild={wild}
-            cleared={cleared}
+            wild={guest ? NOTHING : wild}
+            cleared={guest ? NOTHING : cleared}
             onWild={(id) => pick(`wild-${id}`)}
             placing={placing && { ...placing, fits }}
             onSpot={(x, z) => setPlacing((p) => p && { ...p, x, z })}
@@ -651,6 +699,12 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             />
           )}
         </div>
+      ) : guest ? (
+        <Visit key={guest.id} profile={profile} guest={guest} seen={seen} onSeen={setSeen} flat={flat} onSay={(text) => sound.on && speak(text)} onGave={(giftDay) => {
+          update((p) => visited(p, guest.id, giftDay))
+          play('fanfare')
+          react('cheer')
+        }} onLeave={() => travel(null)} />
       ) : (
         <>
           <header className="island-top">
@@ -915,7 +969,20 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       return (
         <Card title="" onClose={close} className="is-family">
           <FamilyQuest cards={family} won={familyWon} onWonSeen={onFamilySeen} />
+          <VisitList profile={profile} family={family} onVisit={travel} />
         </Card>
+      )
+    if (active === 'presents')
+      return (
+        <PresentsCard
+          presents={presents}
+          family={family}
+          onSay={(text) => sound.on && speak(text)}
+          onClose={() => {
+            onPresentsSeen()
+            close()
+          }}
+        />
       )
     if (active === 'pip')
       return (

@@ -3,11 +3,14 @@
 // profiles/{id}   name, avatar, level, rank, streak, weekly XP: shown to everyone
 // progress/{key}  everything else. `key` is a SHA-256 of the profile id and its PIN, so only
 //                 someone who knows the PIN can find it. The PIN itself is never stored.
-import { collection, deleteDoc, doc, getDoc, onSnapshot, runTransaction, setDoc } from 'firebase/firestore'
+// islands/{id}    how the island looks, for visitors; gone when the explorer closed it in Settings
+// islands/{id}/gifts/{from_day}  a present from another explorer, waiting to be collected
+import { collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query, runTransaction, setDoc } from 'firebase/firestore'
 import { db } from './firebase.js'
 import { familyFields } from './family.js'
 import { mergeProgress, publicFields } from './progress.js'
 import { withTimeout } from './timeout.js'
+import { giftId, readView, viewOf } from './visit.js'
 
 export async function keyFor(profileId, pin) {
   const bytes = new TextEncoder().encode(`${profileId}:${pin}:word-adventure`)
@@ -28,13 +31,49 @@ async function savePublic(progress, extra) {
   }
 }
 
+// Only in the build for the browser tests, which are cut off from Firestore.
+const E2E = import.meta.env.MODE === 'e2e'
+
+// What visitors see is written only when it changed. It is not worth an error: without it (offline, or the rules
+// are not published yet) only visits do not work.
+const shared = new Map()
+function shareIsland(progress) {
+  if (!progress.village) return
+  const view = progress.closed ? null : viewOf(progress)
+  const text = JSON.stringify(view)
+  if (shared.get(progress.id) === text) return
+  shared.set(progress.id, text)
+  const ref = doc(db, 'islands', progress.id)
+  const write = view ? setDoc(ref, { view, updatedAt: Date.now() }) : deleteDoc(ref)
+  write.catch(() => shared.delete(progress.id))
+}
+
+// The island of another explorer, or null when it is closed or was never shared.
+export async function loadIsland(id) {
+  if (E2E && window.__islands) return readView(window.__islands[id])
+  const snap = await withTimeout(getDoc(doc(db, 'islands', id)), CLOUD_TIMEOUT)
+  return snap.exists() ? readView(snap.data().view) : null
+}
+
+export async function sendGift(to, from, day, kind) {
+  if (E2E && window.__islands) return void (window.__sent = [...(window.__sent ?? []), { to, from, day, kind }])
+  await withTimeout(setDoc(doc(db, 'islands', to, 'gifts', giftId(from, day)), { from, day, kind }), CLOUD_TIMEOUT)
+}
+
+export async function loadGifts(id) {
+  if (E2E) return window.__gifts ?? []
+  const snap = await withTimeout(getDocs(query(collection(db, 'islands', id, 'gifts'), limit(100))), CLOUD_TIMEOUT)
+  return snap.docs.map((d) => d.data())
+}
+
+export const removeGift = (id, { from, day }) => (E2E ? Promise.resolve() : deleteDoc(doc(db, 'islands', id, 'gifts', giftId(from, day))))
+
 export function newProfileId() {
   return Math.random().toString(36).slice(2, 12)
 }
 
 export function watchProfiles(onList, onError) {
-  // Only in the build for the browser tests, which are cut off from Firestore: the list comes from the test.
-  if (import.meta.env.MODE === 'e2e' && window.__family) {
+  if (E2E && window.__family) {
     setTimeout(() => onList(window.__family), 50)
     return () => {}
   }
@@ -78,6 +117,7 @@ export async function saveProgress(key, local, { allowCreate = false } = {}) {
     return result
   })
   await savePublic(merged)
+  shareIsland(merged)
   return merged
 }
 
@@ -94,5 +134,6 @@ export async function changePin(progress, oldKey, newPin) {
 
 export async function deleteProfile(progress, key) {
   await withTimeout(savePublic(progress, { hidden: true }), CLOUD_TIMEOUT)
+  await withTimeout(deleteDoc(doc(db, 'islands', progress.id)), CLOUD_TIMEOUT).catch(() => {})
   await withTimeout(deleteDoc(doc(db, 'progress', key)), CLOUD_TIMEOUT)
 }

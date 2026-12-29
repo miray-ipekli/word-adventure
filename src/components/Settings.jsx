@@ -41,6 +41,7 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
     dailyGoal: profile.dailyGoal,
     micOn: profile.micOn !== false,
     light: profile.light ?? 'clock',
+    closed: profile.closed === true,
   })
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [pinState, setPinState] = useState({ open: false, busy: false, error: '', done: false })
@@ -146,6 +147,15 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
               </button>
             ))}
           </div>
+        </section>
+
+        <section className="panel sticker">
+          <h2 className="title-md">{t('Visits')}</h2>
+          <p className="muted">{t('They see your buildings, decorations and character. Your words and the names of your animals stay private.')}</p>
+          <label className="toggle">
+            <input id="settings-visits" type="checkbox" checked={!form.closed} onChange={(e) => setForm({ ...form, closed: !e.target.checked })} />
+            <span>{t('The family can visit my island')}</span>
+          </label>
         </section>
 
         <section className="panel sticker">

@@ -3,6 +3,9 @@ rules_version = '2';
 // profiles/{id}  public card shown on the start screen (name, avatar, level, rank, streak)
 // progress/{key} private progress. The key is a SHA-256 of profile id + PIN, so a document
 //                can only be found by someone who knows the PIN. Listing is never allowed.
+// islands/{id}   how an island looks, for visitors. It holds no words, no names and no PIN. The explorer can
+//                close the island in the settings, then this document is deleted.
+// islands/{id}/gifts/{from_day}  one present a day from every explorer, picked from a fixed list (no texts).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -25,6 +28,45 @@ service cloud.firestore {
         && d.profileId is string && d.profileId.size() <= 20
         && d.data is map
         && d.updatedAt is int;
+    }
+
+    function hasProfile(id) {
+      return exists(/databases/$(database)/documents/profiles/$(id));
+    }
+
+    function validIsland(d) {
+      return d.keys().hasOnly(['view', 'updatedAt'])
+        && d.updatedAt is int
+        && d.view is map
+        && d.view.keys().hasOnly(['look', 'pip', 'hearts', 'open', 'plots', 'games', 'decor'])
+        && d.view.plots is list && d.view.plots.size() <= 20
+        && d.view.decor is list && d.view.decor.size() <= 80;
+    }
+
+    function validGift(d) {
+      return d.keys().hasOnly(['from', 'day', 'kind'])
+        && d.from is string && d.from.size() <= 20
+        && d.day is string && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && d.kind in ['flower', 'cookie', 'heart', 'star', 'balloon', 'shell'];
+    }
+
+    match /islands/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if id.size() <= 20 && validIsland(request.resource.data) && hasProfile(id);
+      allow delete: if true;
+
+      match /gifts/{gift} {
+        allow get: if true;
+        allow list: if request.query.limit <= 100;
+        allow create: if validGift(request.resource.data)
+          && gift == request.resource.data.from + '_' + request.resource.data.day
+          && request.resource.data.from != id
+          && hasProfile(request.resource.data.from)
+          && exists(/databases/$(database)/documents/islands/$(id));
+        allow update: if false;
+        allow delete: if true;
+      }
     }
 
     match /profiles/{id} {

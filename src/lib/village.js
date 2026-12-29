@@ -9,6 +9,7 @@
 //   pets   the names of the animals: { [id]: { name, at } }, the latest one counts
 //   fed    the days on which every animal ate (see pets.js)
 //   week, weeks  the special week and its finished tasks (see week.js)
+//   gifts, visits  presents from and to other islands (see visit.js)
 //   wild   what grows wild on the island and was cleared (see island/wild.js)
 //
 // The coins themselves are not saved. They follow from the XP, which only grows and is counted per device,
@@ -22,6 +23,8 @@ export const PRICES = [0, 30, 45, 60, 75, 90] // the first building is a present
 export const FED_COINS = 2 // for a meal of an animal
 export const GROWS = [{ times: 3, coins: 10 }, { times: 10, coins: 25 }] // so many meals until it is young, and grown up
 export const TASK_COINS = 5 // for every finished task of a special week
+export const GIFT_COINS = 3 // for a present that somebody brought
+export const VISIT_COINS = 2 // for bringing one
 export const GIFT_MAX = PRICES[1] + PRICES[2] + PRICES[3]
 
 export function startVillage(profile, now = Date.now()) {
@@ -44,9 +47,10 @@ export function coinsOf(profile) {
   const cleared = Object.values(village.wild?.cleared ?? {}).reduce((sum, n) => sum + n, 0)
   const thanks = Object.values(village.friends ?? {}).flatMap(Object.values).reduce((sum, n) => sum + n, 0)
   const weekly = Object.values(village.weeks ?? {}).reduce((sum, tasks) => sum + Object.keys(tasks).length, 0) * TASK_COINS
+  const social = Object.keys(village.gifts ?? {}).length * GIFT_COINS + Object.keys(village.visits ?? {}).length * VISIT_COINS
   const meals = Object.values(village.fed ?? {}).map(Object.values)
   const fed = meals.flat().reduce((sum, n) => sum + n, 0) + meals.reduce((sum, m) => sum + GROWS.reduce((s, g) => s + (m.length >= g.times ? g.coins : 0), 0), 0)
-  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + weekly + raised + fed - spent - worn - cleared - repaired)
+  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + weekly + social + raised + fed - spent - worn - cleared - repaired)
 }
 
 // An exam that was passed at any level, also in the time of the old map.
@@ -216,6 +220,11 @@ export function mergeVillage(a, b) {
       out[field][id] = { ...out[field][id] }
       for (const [n, at] of Object.entries(all)) out[field][id][n] = Math.min(out[field][id][n] ?? at, at)
     }
+  }
+  for (const field of ['gifts', 'visits']) {
+    if (!a[field] && !b[field]) continue
+    out[field] = { ...a[field] }
+    for (const [id, v] of Object.entries(b[field] ?? {})) if (!(id in out[field]) || v < out[field][id]) out[field][id] = v
   }
   if (a.week || b.week) out.week = mergeWeek(a.week, b.week)
   if (a.wear || b.wear) {

@@ -306,7 +306,8 @@ const WISHING = { current: { talking: true } }
 // function that gives the middle of the view.
 // `hero` is the look of the explorer's character (look.js); it stands at the plot `heroAt`, or strolls at home.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, places, week, onWeek, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
+// `guest` is the name of the owner while the island of somebody else is visited; only names of things are left then.
+export default function IslandWorld({ guest, plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, places, week, onWeek, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -378,7 +379,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         {plots.map(({ id, model, fit, stage, level }) => {
           const plot = plotById(id)
           return (
-            <group key={id} visible={shown(plot)}>
+            <group key={`${guest ?? ''}/${id}`} visible={shown(plot)}>
               <Building model={model} fit={fit} stage={stage} scale={GROWN[level ?? 1]} plot={plot} onTap={() => onPlot(id)} />
               {stage > ROOF && <Extras plot={plot} level={level} />}
             </group>
@@ -429,10 +430,11 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         </group>
       </Suspense>
       {signs && plots.map((p) => <Sign key={p.id} {...p} plot={plotById(p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
-      {signs && <Sign plot={HOME} lift={1.9} step={4} icon="🏠" name={t('Your home')} active={active === 'home'} onTap={() => onPlot('home')} />}
-      {signs && !hero && <Sign plot={{ x: 0.6, z: -2.4 }} lift={0.8} step={4} icon="✨" name={t('Create your character')} onTap={onHero} />}
+      {signs && <Sign plot={HOME} lift={1.9} step={4} icon="🏠" name={guest ?? t('Your home')} active={active === 'home'} onTap={() => onPlot('home')} />}
+      {signs && !hero && !guest && <Sign plot={{ x: 0.6, z: -2.4 }} lift={0.8} step={4} icon="✨" name={t('Create your character')} onTap={onHero} />}
       {signs && <Sign plot={CASTLE} lift={3.3} step={4} icon="🏰" name={t('Castle')} active={active === 'castle'} onTap={() => onPlot('castle')} />}
       {signs &&
+        !guest &&
         LANDS.filter((l) => !open.includes(l.id)).map((l) => (
           <Html key={l.id} position={[l.x * 0.88, 2.6, l.z * 0.88]} center zIndexRange={[19, 0]}>
             <button type="button" className="plot-sign is-mist" onClick={() => onMist(l.id)}>
@@ -458,6 +460,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         </Html>
       )}
       {signs &&
+        !guest &&
         GAME_SIGNS.map(({ id, at }) => (
           <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>
             <button type="button" className="plot-sign is-game" onClick={() => onGame(id)}>

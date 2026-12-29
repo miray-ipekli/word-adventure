@@ -14,7 +14,7 @@
 
 import { mergeVillage } from './village.js'
 
-export const SETTINGS = ['name', 'avatar', 'look', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang', 'light']
+export const SETTINGS = ['name', 'avatar', 'look', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang', 'light', 'closed']
 
 export function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

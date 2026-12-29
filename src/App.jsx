@@ -11,7 +11,7 @@ import {
   saveSession,
 } from './lib/storage.js'
 import { awardXp, mergeProgress, newProgress, publicFields } from './lib/progress.js'
-import { changePin, deleteProfile, keyFor, newProfileId, saveProgress, unlock, watchProfiles } from './lib/cloud.js'
+import { changePin, deleteProfile, keyFor, loadGifts, newProfileId, removeGift, saveProgress, unlock, watchProfiles } from './lib/cloud.js'
 import { withTimeout } from './lib/timeout.js'
 import { browserLang, LangRoot, langOf, withLang } from './lib/i18n.js'
 import { applyAnswer, discoverCard, focusCard, isStarred } from './lib/srs.js'
@@ -19,6 +19,7 @@ import { islandKey, legacyOpenCount } from './lib/islands.js'
 import { familyCards, newWins, recordWins } from './lib/family.js'
 import { finishGame } from './lib/games.js'
 import { did } from './lib/week.js'
+import { giftId, newGifts, receive } from './lib/visit.js'
 import { startVillage } from './lib/village.js'
 import { play, setSoundEnabled } from './lib/sound.js'
 import { playMusic, setMusicEnabled, trackFor } from './lib/music.js'
@@ -189,6 +190,31 @@ export default function App() {
     }
   }, [screen, playing, familyKnown, explorers, profile])
 
+  // ---- Presents from the family ----
+  // Looked for when the explorer comes to the island and when the game is shown again. What was collected and
+  // saved before is cleared away in the cloud.
+  const [presents, setPresents] = useState([])
+  const collector = useRef(null)
+  collector.current = async () => {
+    const { id } = profile
+    const ids = explorers.map((e) => e.id)
+    const docs = await loadGifts(id)
+    const { profile: now } = latest.current
+    if (now?.id !== id || !now.village) return
+    const fresh = newGifts(now, docs, ids)
+    if (!changes.current) for (const g of docs) if (now.village.gifts?.[giftId(g.from, g.day)]) removeGift(id, g).catch(() => {})
+    if (!fresh.length) return
+    updateProfile((p) => receive(p, newGifts(p, docs, ids)))
+    setPresents((list) => [...list, ...fresh])
+  }
+  useEffect(() => {
+    if (!familyKnown) return
+    const look = () => !document.hidden && collector.current().catch(() => {})
+    look()
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [familyKnown, profile?.id])
+
   const setCard = (wordId, fn) => updateProfile((p) => ({ ...p, cards: { ...p.cards, [wordId]: fn(p.cards[wordId]) } }))
   const changeSettings = (changes) => updateProfile((p) => ({ ...p, ...changes, settingsAt: Date.now() }))
 
@@ -247,6 +273,7 @@ export default function App() {
     saveSession(null)
     setSession(null)
     setProfile(null)
+    setPresents([])
     setPlaying(null)
     setScreen('profiles')
   }
@@ -363,6 +390,8 @@ export default function App() {
             family={familyCards(explorers, profile)}
             familyWon={familyWon}
             onFamilySeen={() => setFamilyWon(false)}
+            presents={presents}
+            onPresentsSeen={() => setPresents([])}
             onMark={markIsland}
             onFinishGame={(game, result) => updateProfile((p) => did(finishGame(p, game, result, prefs.deviceId), result.right ? { game: 1, right: result.right } : {}, prefs.deviceId))}
             onDid={(what) => updateProfile((p) => did(p, what, prefs.deviceId))}

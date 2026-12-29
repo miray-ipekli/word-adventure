@@ -108,6 +108,14 @@ Oyunların yerleri tamir edildikten sonra iki kez geliştirilir (80 ve 160 altı
 dalışta daha derin deniz, batık gemi ve dev inci (`DIVES`); kumsalda altın ve hazine sandıkları (`worthOf`); masada 10 ve 12 çiftlik turlar
 (`MORE_ROUNDS`). XP ve kurallar değişmez, rekor tektir. Adadaki görünümleri `Improved.jsx` çizer.
 
+## Ada ziyareti
+
+Aile görevi kartından ailedeki diğer adalar gezilir. Ziyaretçi hiçbir şeyi değiştiremez: eşyaya dokununca İngilizcesi okunur, üç kısa
+sorudan sonra hazır altı hediyeden biri bırakılır (her adaya günde bir). Ada sahibi 3 altın ve bir kalp, ziyaretçi 2 altın alır.
+Kurallar `src/lib/visit.js`, ekranlar `src/island/Visit.jsx`. Adanın görünüşü `islands/{id}` belgesinde paylaşılır (kelime, PIN ve hayvan
+isimleri olmadan), hediyeler `islands/{id}/gifts` altında bekler. Bunun için `firestore.rules` konsolda yayınlanmış olmalı.
+Ayarlar'dan ada ziyarete kapatılınca belge silinir.
+
 ## Haftanın teknesi
 
 Her pazartesi kıyıya yeni bir temayla bir tekne gelir: üç küçük görev (her biri 5 altın) ve yalnızca o hafta kazanılan bir ada eşyası.

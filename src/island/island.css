@@ -337,3 +337,19 @@
 .week-shelf { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin: 6px 0; padding: 0; list-style: none; }
 .week-shelf .decor-pic { width: 100%; }
 .week-shelf .is-missing .decor-pic { filter: brightness(0) opacity(0.22); }
+
+/* ---------- Visits ---------- */
+.visit-list { margin-top: 14px; }
+.visit-list h3 { margin: 0; font-family: var(--display); font-size: 1.15rem; }
+.visit-hearts { font-weight: 700; white-space: nowrap; }
+.visit-icon { font-size: 3rem; }
+.island-who.is-guest, .island-top p.island-purse { margin: 0; cursor: default; }
+.island-who.is-guest { max-width: 68vw; }
+.island-top p.island-purse { display: flex; align-items: center; padding: 6px 16px; }
+.visit-dock > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.visit-hint { margin: 0; padding: 7px 16px; border-radius: 999px; background: #fffdf6; font-family: var(--display); font-weight: 600; text-align: center; box-shadow: 0 3px 0 rgba(20, 60, 90, 0.25); }
+.island-card > .decor-pic { width: 104px; }
+.visit-choices { margin-top: 10px; }
+.visit-gifts { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.visit-gifts .meal-choice { display: grid; justify-items: center; gap: 2px; }
+.visit-gifts .meal-choice span:first-child { font-size: 1.9rem; }
