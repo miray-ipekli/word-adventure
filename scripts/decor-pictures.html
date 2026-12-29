@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Draws every decoration of the shop next to each other; decor-pictures.mjs takes the picture. -->
-<style>body { margin: 0; background: transparent } #root { width: 1152px; height: 1920px }</style>
+<style>body { margin: 0; background: transparent } #root { width: 1152px; height: 2112px }</style>
 <div id="root"></div>
 <script type="module">
   import { createElement as h, StrictMode, Suspense, useLayoutEffect, useRef } from 'react'
@@ -10,7 +10,7 @@
   import { ALL_DECOR } from '/src/lib/decor.js'
   import { Thing } from '/src/island/Decor.jsx'
 
-  const COLS = 6, ROWS = 10
+  const COLS = 6, ROWS = 11
   const eye = new THREE.Vector3(0.55, 0.6, 1).normalize()
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), eye).normalize()
   const up = new THREE.Vector3().crossVectors(eye, right)

@@ -127,6 +127,76 @@ export const MORE = {
   dog: () => [[egg(0.14, [0.95, 0.9, 1.45], 0, 0.24, -0.04), 0xb9793f], [egg(0.1, [0.95, 0.95, 0.9], 0, 0.22, 0.11), 0xfff3e0], ...[[-0.075, 0.09], [0.075, 0.09], [-0.075, -0.16], [0.075, -0.16]].flatMap(([x, z]) => [[tube(0.033, 0.033, 0.18, x, 0.1, z, 8), 0xb9793f], [egg(0.04, [1, 0.6, 1.2], x, 0.02, z + 0.015), 0xfff3e0]]), [new THREE.TorusGeometry(0.085, 0.018, 6, 16).rotateX(1.2).translate(0, 0.32, 0.13), RED], [ball(0.024, 0, 0.255, 0.21), YELLOW]],
   dogHead: () => [[egg(0.12, [1, 0.95, 0.95], 0, 0, 0), 0xb9793f], [egg(0.065, [1.05, 0.8, 1.2], 0, -0.035, 0.105), 0xfff3e0], [egg(0.024, [1.3, 0.9, 0.9], 0, -0.005, 0.18), INK], [egg(0.024, [0.9, 1.5, 0.4], 0, -0.095, 0.145), PINK], ...[-1, 1].map((s) => [egg(0.055, [0.55, 1.4, 0.9], s * 0.118, -0.01, 0), 0x7d4d25]), ...eyes(0.05, 0.035, 0.1, 0.019)],
   dogTail: () => [[new THREE.CylinderGeometry(0.014, 0.028, 0.18, 7).translate(0, 0.09, 0).rotateX(-0.7), 0xb9793f]],
+  // ---- Prizes of full shelves ----
+  watermill() {
+    const parts = [[box(0.62, 0.62, 0.62, -0.18, 0.36, -0.04), 0xf2d6a2], [box(0.68, 0.14, 0.68, -0.18, 0.07, -0.04), 0x9aa3ab], [new THREE.CylinderGeometry(0.3, 0.3, 0.62, 3).rotateX(Math.PI / 2).scale(1, 0.72, 1).translate(-0.18, 0.74, -0.04), 0xf2d6a2]]
+    for (const s of [-1, 1]) parts.push([new THREE.BoxGeometry(0.54, 0.055, 0.8).rotateZ(s * -0.72).translate(-0.18 + s * 0.19, 0.84, -0.04), 0xc9503a])
+    parts.push([box(0.19, 0.33, 0.02, -0.28, 0.3, 0.28), 0x7a4a2c], [ball(0.014, -0.22, 0.3, 0.295), YELLOW], [box(0.16, 0.16, 0.02, -0.03, 0.42, 0.28), 0x8fdcff], [box(0.2, 0.025, 0.04, -0.03, 0.33, 0.29), WHITE], [tube(0.07, 0.07, 0.02, -0.18, 0.78, 0.28, 14).rotateX(0), 0x8fdcff])
+    for (const x of [-0.45, 0.09]) parts.push([box(0.045, 0.62, 0.045, x, 0.37, 0.27), WOOD])
+    // the stream below the wheel, between stones, and the channel that brings the water
+    parts.push([box(0.3, 0.05, 1.16, 0.36, 0.03, 0), 0x4fc4ea], ...[-0.5, -0.25, 0.02, 0.28, 0.52].flatMap((z, i) => [[egg(0.075, [1, 0.7, 1.2], 0.55, 0.04, z), i % 2 ? 0x9aa3ab : 0xb4bcc2]]), [box(0.2, 0.03, 0.42, 0.36, 0.95, -0.36), WOOD], [box(0.14, 0.02, 0.42, 0.36, 0.97, -0.355), 0x4fc4ea], [box(0.035, 0.94, 0.035, 0.3, 0.47, -0.54), BARK], [box(0.035, 0.94, 0.035, 0.42, 0.47, -0.54), BARK])
+    parts.push([new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8).rotateZ(Math.PI / 2).translate(0.28, 0.48, 0), 0x6b7684])
+    return parts
+  },
+  millwheel() {
+    const parts = [[new THREE.CylinderGeometry(0.075, 0.075, 0.2, 12).rotateZ(Math.PI / 2), BARK]]
+    for (const x of [-0.08, 0.08]) parts.push([new THREE.TorusGeometry(0.36, 0.022, 6, 28).rotateY(Math.PI / 2).translate(x, 0, 0), WOOD])
+    for (let i = 0; i < 10; i++) parts.push([new THREE.BoxGeometry(0.17, 0.12, 0.018).translate(0, 0.37, 0).rotateX((i * Math.PI) / 5), LIGHT], [new THREE.BoxGeometry(0.03, 0.33, 0.022).translate(0, 0.18, 0).rotateX((i * Math.PI) / 5), WOOD])
+    return parts
+  },
+  train() {
+    const parts = [[box(1.2, 0.1, 0.5, 0, 0.05, -0.3), 0xd8cdb8], [box(1.2, 0.025, 0.06, 0, 0.11, -0.09), YELLOW], [box(0.5, 0.42, 0.28, -0.2, 0.31, -0.38), 0xf2d6a2], [box(0.12, 0.27, 0.02, -0.3, 0.235, -0.235), 0x7a4a2c], [box(0.15, 0.14, 0.02, -0.1, 0.33, -0.235), 0x8fdcff]]
+    parts.push([new THREE.BoxGeometry(1.22, 0.045, 0.34).rotateX(0.2).translate(0, 0.62, -0.18), RED], [new THREE.BoxGeometry(1.22, 0.045, 0.3).rotateX(-0.35).translate(0, 0.6, -0.47), 0xc9432f])
+    for (const x of [-0.54, 0.24, 0.54]) parts.push([tube(0.018, 0.022, 0.5, x, 0.35, -0.12, 8), WHITE])
+    parts.push([box(0.26, 0.025, 0.1, 0.38, 0.22, -0.4), WOOD], [box(0.26, 0.09, 0.02, 0.38, 0.3, -0.45), WOOD], [box(0.02, 0.1, 0.09, 0.28, 0.16, -0.4), INK], [box(0.02, 0.1, 0.09, 0.48, 0.16, -0.4), INK])
+    parts.push([new THREE.CylinderGeometry(0.075, 0.075, 0.03, 18).rotateX(Math.PI / 2).translate(0.24, 0.8, -0.18), WHITE], [new THREE.TorusGeometry(0.075, 0.014, 6, 20).translate(0.24, 0.8, -0.165), INK], [box(0.01, 0.05, 0.01, 0.24, 0.82, -0.16), INK], [box(0.035, 0.01, 0.01, 0.255, 0.8, -0.16), INK], [tube(0.012, 0.012, 0.12, 0.24, 0.69, -0.18, 6), INK])
+    return parts
+  },
+  // They drive towards +z.
+  engine() {
+    const parts = [[box(0.17, 0.05, 0.36, 0, 0.075, 0), INK], [new THREE.CylinderGeometry(0.07, 0.07, 0.2, 14).rotateX(Math.PI / 2).translate(0, 0.165, 0.07), RED], [new THREE.CylinderGeometry(0.074, 0.074, 0.02, 14).rotateX(Math.PI / 2).translate(0, 0.165, 0.17), YELLOW], [box(0.17, 0.19, 0.13, 0, 0.19, -0.1), RED], [box(0.21, 0.025, 0.18, 0, 0.3, -0.1), INK], [box(0.175, 0.07, 0.08, 0, 0.235, -0.1), 0x8fdcff], [tube(0.034, 0.022, 0.1, 0, 0.27, 0.11, 10), INK], [ball(0.026, 0, 0.25, 0.02), YELLOW], [ball(0.022, 0, 0.17, 0.185), 0xfff3b0], [cone(0.09, 0.07, 0, 0, 0, 4).rotateX(Math.PI / 2).scale(1, 0.5, 1).translate(0, 0.055, 0.2), YELLOW]]
+    for (const s of [-1, 1]) for (const z of [-0.11, 0.0, 0.11]) parts.push([new THREE.CylinderGeometry(0.042, 0.042, 0.025, 12).rotateZ(Math.PI / 2).translate(s * 0.09, 0.042, z), YELLOW])
+    return parts
+  },
+  ...Object.fromEntries([[1, BLUE], [2, 0x57b94c]].map(([n, c]) => [`wagon${n}`, () => [[box(0.17, 0.04, 0.27, 0, 0.075, 0), INK], [box(0.18, 0.09, 0.27, 0, 0.135, 0), c], [box(0.13, 0.03, 0.05, 0, 0.17, -0.05), LIGHT], ...[-1, 1].flatMap((s) => [-1, 1].flatMap((f) => [[box(0.014, 0.13, 0.014, s * 0.08, 0.24, f * 0.12), WHITE], [new THREE.CylinderGeometry(0.036, 0.036, 0.025, 12).rotateZ(Math.PI / 2).translate(s * 0.09, 0.036, f * 0.08), YELLOW]])), [box(0.21, 0.022, 0.31, 0, 0.31, 0), c], [box(0.03, 0.02, 0.08, 0, 0.08, 0.16), INK]]])),
+  fireworks() {
+    const parts = [[box(0.42, 0.16, 0.34, 0, 0.08, 0), RED], [box(0.44, 0.03, 0.36, 0, 0.16, 0), YELLOW], [box(0.05, 0.12, 0.35, 0, 0.08, 0), YELLOW]]
+    for (const [x, z, h, c, lean] of [[-0.13, -0.06, 0.3, BLUE, 0.12], [0, 0.05, 0.4, PINK, 0], [0.13, -0.05, 0.28, 0x57b94c, -0.12]]) {
+      const rocket = [[tube(0.045, 0.045, h * 0.62, 0, h * 0.75, 0, 12), c], [cone(0.06, 0.11, 0, h * 1.06 + 0.05, 0, 12), YELLOW], [tube(0.046, 0.046, 0.03, 0, h * 0.75, 0, 12), WHITE], [tube(0.009, 0.009, h, 0, h * 0.4, 0, 5), WOOD]]
+      for (const [g, color] of rocket) parts.push([g.rotateZ(lean).translate(x, 0.12, z), color])
+    }
+    return parts
+  },
+  rocket() {
+    const parts = [[tube(0.48, 0.52, 0.07, 0, 0.035, 0, 24), 0x9aa3ab], [new THREE.TorusGeometry(0.4, 0.022, 6, 28).rotateX(Math.PI / 2).translate(0, 0.075, 0), YELLOW]]
+    // the tower beside it
+    for (const x of [-0.42, -0.32]) for (const z of [-0.12, -0.02]) parts.push([box(0.022, 1.2, 0.022, x, 0.65, z), RED])
+    for (let i = 0; i < 6; i++) parts.push([box(0.12, 0.02, 0.12, -0.37, 0.2 + i * 0.2, -0.07), i % 2 ? WHITE : RED])
+    return parts
+  },
+  ship() {
+    const body = [[0, 1.12], [0.05, 1.05], [0.12, 0.88], [0.165, 0.65], [0.165, 0.4], [0.12, 0.16], [0, 0.16]].map(([x, y]) => new THREE.Vector2(x, y))
+    const parts = [[new THREE.LatheGeometry(body.slice(1), 20), 0xf4f7fa], [cone(0.13, 0.32, 0, 1.02, 0, 20), RED], [tube(0.17, 0.17, 0.045, 0, 0.42, 0, 20), RED], [new THREE.CylinderGeometry(0.075, 0.075, 0.03, 18).rotateX(Math.PI / 2).translate(0, 0.66, 0.155), 0x8fdcff], [new THREE.TorusGeometry(0.076, 0.017, 7, 20).translate(0, 0.66, 0.17), BLUE], [tube(0.08, 0.11, 0.08, 0, 0.13, 0, 14), 0x6b7684]]
+    for (let i = 0; i < 3; i++) {
+      const fin = new THREE.Shape([[0, 0], [0.17, -0.2], [0.17, -0.34], [0, -0.2]].map(([x, y]) => new THREE.Vector2(x, y)))
+      parts.push([new THREE.ExtrudeGeometry(fin, { depth: 0.03, bevelEnabled: false }).translate(0.12, 0.4, -0.015).rotateY((i * Math.PI * 2) / 3 + Math.PI / 6), RED])
+    }
+    return parts
+  },
+  pony() {
+    const parts = [[egg(0.16, [0.88, 0.92, 1.45], 0, 0.42, -0.04), 0xc98a52], [new THREE.CylinderGeometry(0.065, 0.1, 0.3, 10).rotateX(0.55).translate(0, 0.58, 0.2), 0xc98a52], [box(0.2, 0.05, 0.17, 0, 0.56, -0.05), RED], [egg(0.085, [1, 0.5, 1.1], 0, 0.59, -0.05), 0x7a4a2c]]
+    for (const x of [-0.085, 0.085]) for (const z of [0.12, -0.19]) parts.push([tube(0.042, 0.034, 0.3, x, 0.19, z, 8), 0xc98a52], [tube(0.038, 0.044, 0.07, x, 0.035, z, 8), 0x5a3a1e], [tube(0.038, 0.038, 0.05, x, 0.095, z, 8), WHITE])
+    for (let i = 0; i < 5; i++) parts.push([ball(0.05, 0, 0.55 + i * 0.05, 0.09 + i * 0.027), 0xfff0cf])
+    return parts
+  },
+  ponyHead: () => [[egg(0.092, [0.85, 0.95, 1.25], 0, 0, 0), 0xc98a52], [egg(0.066, [0.95, 0.85, 1.1], 0, -0.045, 0.11), 0xf0d3ae], [egg(0.03, [1, 2.2, 0.4], 0, 0.02, 0.105), WHITE], ...[-0.05, 0.05].flatMap((x) => [[cone(0.028, 0.09, x, 0.11, -0.03, 6), 0xc98a52], [ball(0.009, x * 0.45, -0.04, 0.182), 0x7a4a2c]]), [ball(0.045, 0, 0.1, 0.0), 0xfff0cf], [ball(0.036, 0.012, 0.075, 0.06), 0xfff0cf], ...eyes(0.066, 0.02, 0.06, 0.019)],
+  ponyTail: () => [[egg(0.045, [1, 2.1, 1], 0, -0.06, -0.03), 0xfff0cf], [egg(0.036, [1, 2, 1], 0, -0.17, -0.045), 0xfff0cf]],
+  snowglobe() {
+    const parts = [[tube(0.36, 0.42, 0.14, 0, 0.07, 0, 28), 0x8a4f2c], [tube(0.37, 0.37, 0.03, 0, 0.155, 0, 28), YELLOW], [box(0.2, 0.06, 0.02, 0, 0.075, 0.395), YELLOW], [new THREE.SphereGeometry(0.4, 24, 6, 0, 6.3, 1.98, 1.1).scale(1, 0.55, 1).translate(0, 0.38, 0), WHITE], [tube(0.34, 0.3, 0.06, 0, 0.2, 0, 28), WHITE]]
+    parts.push([box(0.17, 0.13, 0.13, -0.07, 0.29, 0), 0xb5653b], ...[-1, 1].map((s) => [new THREE.BoxGeometry(0.14, 0.025, 0.17).rotateZ(s * -0.7).translate(-0.07 + s * 0.05, 0.385, 0), WHITE]), [box(0.04, 0.07, 0.01, -0.09, 0.265, 0.068), 0x5a3a1e], [box(0.04, 0.04, 0.01, -0.03, 0.295, 0.068), 0xffe27a])
+    for (const [x, z, s] of [[0.13, 0.05, 1], [0.19, -0.09, 0.75], [-0.22, -0.08, 0.8]]) for (const k of [0, 1]) parts.push([cone(0.07 * s * (1 - k * 0.25), 0.13 * s, x, 0.23 + (0.08 + k * 0.08) * s, z, 9), k ? 0x3fae74 : 0x2f9a63])
+    return parts
+  },
   // ---- Winter ----
   snowman: () => [[ball(0.3, 0, 0.24, 0), WHITE], [ball(0.21, 0, 0.64, 0), WHITE], [ball(0.15, 0, 0.93, 0), WHITE], [new THREE.ConeGeometry(0.032, 0.16, 8).rotateX(Math.PI / 2).translate(0, 0.93, 0.19), 0xff8a2a], ...eyes(0.055, 0.98, 0.135, 0.02), [new THREE.TorusGeometry(0.145, 0.04, 8, 18).rotateX(Math.PI / 2).translate(0, 0.8, 0), RED], [box(0.07, 0.2, 0.03, 0.08, 0.68, 0.2), RED], [tube(0.1, 0.11, 0.17, 0, 1.13, 0, 14), INK], [tube(0.18, 0.18, 0.025, 0, 1.05, 0, 16), INK], ...[0.56, 0.68].map((y) => [ball(0.022, 0, y, 0.205), INK]), ...[-1, 1].map((s) => [new THREE.CylinderGeometry(0.012, 0.018, 0.32, 5).rotateZ(s * -1).translate(s * 0.3, 0.76, 0), BARK])],
   sled: () => [...[-0.16, 0.16].flatMap((z) => [[box(0.66, 0.03, 0.03, 0, 0.03, z), RED], [new THREE.TorusGeometry(0.09, 0.016, 6, 10, Math.PI / 1.5).rotateZ(-Math.PI / 2 + 0.05).translate(0.33, 0.12, z), RED], [box(0.03, 0.14, 0.03, -0.18, 0.1, z), RED], [box(0.03, 0.14, 0.03, 0.16, 0.1, z), RED]]), ...[-0.14, 0, 0.14].map((z) => [box(0.66, 0.03, 0.11, -0.02, 0.18, z), z ? LIGHT : WOOD]), [box(0.2, 0.17, 0.2, -0.16, 0.28, 0), BLUE], [box(0.21, 0.172, 0.045, -0.16, 0.28, 0), YELLOW], [box(0.045, 0.172, 0.21, -0.16, 0.28, 0), YELLOW], [ball(0.035, -0.19, 0.39, 0), YELLOW], [ball(0.035, -0.13, 0.39, 0), YELLOW]],

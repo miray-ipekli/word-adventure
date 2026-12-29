@@ -339,7 +339,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <SkyDome />
         <Ground onTap={placing && onSpot} />
         <Sea onTap={placing && onSpot} />
-        <Decorations items={decor} hidden={(d) => inTheWay(d, visited, game)} onTap={calm && !placing ? onDecor : null} />
+        <Decorations items={decor} busy={!calm} hidden={(d) => inTheWay(d, visited, game)} onTap={calm && !placing ? onDecor : null} />
         <WildThings chosen={active?.startsWith('wild-') ? active.slice(5) : null} items={wild} cleared={cleared} hidden={(w) => inTheWay(w, visited, game)} onTap={calm && !placing ? onWild : null} />
         {placing && <Ghost key={placing.kind} {...placing} r={decorKind(placing.kind).r} />}
         {['tree_single_A', 'tree_single_B', 'rock_single_C', 'palm'].map((k) => (

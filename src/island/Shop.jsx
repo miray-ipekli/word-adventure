@@ -1,7 +1,7 @@
 // The shop of decorations, the bar while one is being placed, and the card of one that stands on the island.
 // Their English names are words to learn too: a tap reads them aloud.
 import { useState } from 'react'
-import { ALL_DECOR, DECOR, DECOR_GROUPS, DECOR_MAX, decorKind, onSale, standing, stored } from '../lib/decor.js'
+import { ALL_DECOR, DECOR, DECOR_GROUPS, DECOR_MAX, decorKind, onSale, shelf, standing, stored } from '../lib/decor.js'
 import { useT } from '../lib/i18n.js'
 import { play } from '../lib/sound.js'
 import { Card, Coins } from './Island.jsx'
@@ -18,6 +18,25 @@ const Name = ({ d }) => (
   </>
 )
 
+// How far the shelf is, and what waits at its end.
+function Shelf({ prize, all, have, won }) {
+  const t = useT()
+  return (
+    <div className="shop-set">
+      <DecorPic kind={prize.id} />
+      <div>
+        {won ? t('Shelf complete! The prize is yours:') : t('Collect the whole shelf and get:')} <b lang="en">{prize.en}</b> <small lang="tr">{prize.tr}</small>
+        {!won && (
+          <>
+            <progress value={have.size} max={all} aria-hidden="true" />
+            <small>{t('{n} of {all} collected', { n: have.size, all })}</small>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function Shop({ profile, coins, onClose, onBuy, onTake, onSay }) {
   const t = useT()
   const [tab, setTab] = useState(DECOR_GROUPS[0].id)
@@ -26,6 +45,7 @@ export function Shop({ profile, coins, onClose, onBuy, onTake, onSay }) {
   const groups = DECOR_GROUPS.filter((g) => DECOR.some((d) => d.group === g.id && onSale(d)))
   const full = standing(profile).length >= DECOR_MAX
   const open = tab === 'stored' && !kept.length ? DECOR_GROUPS[0].id : tab
+  const set = open === 'stored' ? null : shelf(profile, open)
   const show = (id) => {
     play('tap')
     setNote(null)
@@ -57,6 +77,7 @@ export function Shop({ profile, coins, onClose, onBuy, onTake, onSay }) {
           {note}
         </p>
       )}
+      {set && <Shelf {...set} />}
       <ul className="shop-items">
         {open === 'stored'
           ? kept.map((x) => (
@@ -73,6 +94,11 @@ export function Shop({ profile, coins, onClose, onBuy, onTake, onSay }) {
                   <DecorPic kind={d.id} />
                   <Name d={d} />
                   <Coins n={d.price} />
+                  {set.have.has(d.id) && (
+                    <span className="shop-has" role="img" aria-label={t('You have this one.')}>
+                      ✓
+                    </span>
+                  )}
                 </button>
               </li>
             ))}

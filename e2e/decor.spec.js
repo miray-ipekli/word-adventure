@@ -50,7 +50,7 @@ test('what is too dear says how many coins are missing', async ({ page }) => {
   test.setTimeout(90_000)
   await signedIn(page, explorer(), { world: true })
   await menu(page, 'Decorate').click({ timeout: 40_000 })
-  await page.getByRole('button', { name: 'Fun', exact: true }).click()
+  await page.getByRole('button', { name: 'Big dreams', exact: true }).click()
   await card(page).getByRole('button', { name: /^fountain/ }).click()
   await expect(card(page)).toContainText(/Still missing: \d+ coins for fountain/)
   await expect(page.locator('.place-bar')).toHaveCount(0)

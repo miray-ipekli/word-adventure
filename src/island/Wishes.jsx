@@ -108,15 +108,21 @@ export function WishRows({ profile, wishes, onOpen }) {
   )
 }
 
-export function GiftCard({ topic, flat, onClose, onPut, onSay }) {
+export function GiftCard({ topic, ...props }) {
   const t = useT()
   const { name, gift } = RESIDENTS[topic]
-  const d = decorKind(gift)
+  return <PresentCard {...props} kind={gift} title={`🎁 ${t('A present from {name}', { name })}`} text={t('You are best friends now! Only {name} gives this present.', { name })} />
+}
+
+// Something for the island that cannot be bought.
+export function PresentCard({ kind, title, text, flat, onClose, onPut, onSay }) {
+  const t = useT()
+  const d = decorKind(kind)
   return (
-    <Card title={`🎁 ${t('A present from {name}', { name })}`} onClose={onClose}>
-      <p>{t('You are best friends now! Only {name} gives this present.', { name })}</p>
+    <Card title={title} onClose={onClose}>
+      <p>{text}</p>
       <div className="decor-head">
-        <DecorPic kind={gift} />
+        <DecorPic kind={kind} />
         <div>
           <h2 lang="en">
             {d.en}{' '}

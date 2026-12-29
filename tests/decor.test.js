@@ -64,7 +64,7 @@ test('two devices: everything bought stays and the latest move wins', () => {
 
 test('an unknown decoration from a newer version is kept but not shown', () => {
   const p = rich(10)
-  p.village = { ...p.village, decor: { z: { kind: 'rocket', price: 3, at: 1, x: 0, z: 0, turn: 0, out: true, moved: 1 } } }
+  p.village = { ...p.village, decor: { z: { kind: 'submarine', price: 3, at: 1, x: 0, z: 0, turn: 0, out: true, moved: 1 } } }
   assert.equal(decorOf(p).length, 0)
   assert.equal(coinsOf(p), 7)
 })

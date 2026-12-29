@@ -217,11 +217,21 @@
 @media (prefers-reduced-motion: reduce) { .island-over { animation: none; } }
 
 /* ---------- The shop ---------- */
-.decor-pic { display: block; width: 72px; aspect-ratio: 1; margin: 0 auto; background: url('../assets/decor.webp') calc(var(--col) * 20%) calc(var(--row) * 11.111%) / 600% 1000%; }
+.decor-pic { display: block; width: 72px; aspect-ratio: 1; margin: 0 auto; background: url('../assets/decor.webp') calc(var(--col) * 20%) calc(var(--row) * 10%) / 600% 1100%; }
 .is-shop h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .shop-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .shop-tabs button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; border: 2px solid #ead9b0; border-radius: 999px; background: #fffdf6; color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 0.95rem; cursor: pointer; }
 .shop-tabs button[aria-pressed='true'] { background: #ffc83c; border-color: #e0a31c; }
+.shop-set { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 0 10px; margin: 0 0 10px; padding: 6px 12px 6px 6px; border-radius: 16px; background: #fff3cf; line-height: 1.25; }
+.shop-set .decor-pic { width: 56px; }
+.shop-set b { font-family: var(--display); font-weight: 600; }
+.shop-set small { display: block; color: var(--ink-soft); font-size: 0.85rem; }
+.shop-set progress { display: block; width: 100%; height: 10px; margin-top: 4px; border: 0; border-radius: 999px; overflow: hidden; background: #fff; appearance: none; }
+.shop-set progress::-webkit-progress-bar { background: #fff; }
+.shop-set progress::-webkit-progress-value { border-radius: 999px; background: #1fa85a; }
+.shop-set progress::-moz-progress-bar { border-radius: 999px; background: #1fa85a; }
+.shop-items button { position: relative; }
+.shop-has { position: absolute; top: 5px; right: 5px; width: 22px; border-radius: 50%; background: #17804a; color: #fff; font-size: 0.8rem; font-weight: 700; line-height: 22px; text-align: center; }
 .shop-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 0; padding: 0 0 4px; list-style: none; max-height: min(46vh, 380px); overflow-y: auto; }
 .shop-items button { display: grid; justify-items: center; width: 100%; height: 100%; align-content: start; gap: 1px; padding: 6px 4px 8px; border: 2px solid #ead9b0; border-radius: 16px; background: #fff; color: var(--ink); cursor: pointer; line-height: 1.2; }
 .shop-items button:hover { background: #fff6dd; }

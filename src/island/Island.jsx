@@ -17,7 +17,7 @@ import { weekStatus } from '../lib/family.js'
 import { canPlay, gameWords, rewardsLeft } from '../lib/games.js'
 import { langOf, useT } from '../lib/i18n.js'
 import { buildExam, CASTLE_STARS, chestProgress, islandState, passMark, TOWER_STAGE } from '../lib/islands.js'
-import { buyDecor, decorKind, moveDecor, standing, stored, storeDecor } from '../lib/decor.js'
+import { buyDecor, DECOR_GROUPS, decorKind, fullShelves, givePrizes, moveDecor, PRIZES, standing, stored, storeDecor } from '../lib/decor.js'
 import { popElement } from '../lib/juice.js'
 import { MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
 import { canPlayMemory } from '../lib/memory.js'
@@ -41,7 +41,7 @@ import { Pay, WildCard } from './Wild.jsx'
 import { isRepaired, repair, REPAIRS } from '../lib/places.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import { GAME_SPOTS } from './terrain.js'
-import { GiftCard, WishBox, WishRows } from './Wishes.jsx'
+import { GiftCard, PresentCard, WishBox, WishRows } from './Wishes.jsx'
 import './island.css'
 
 const SAY_MS = 3200
@@ -294,6 +294,26 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   useEffect(() => {
     if (quiet && fresh.length) update((p) => earnPieces(p))
   }, [fresh.join(), quiet])
+
+  // ---- A shelf of the shop is complete ----
+  const full = fullShelves(profile)
+  const [prizes, setPrizes] = useState([]) // their cards are still to be shown
+  useEffect(() => {
+    if (!quiet || !full.length) return
+    update((p) => givePrizes(p))
+    setPrizes((list) => [...new Set([...list, ...full])])
+  }, [full.join(), quiet])
+  useEffect(() => {
+    if (!quiet || !prizes.length || (active && !active.startsWith('placed-'))) return
+    const show = setTimeout(() => {
+      setActive(`prize-${prizes[0]}`)
+      setPrizes((list) => list.slice(1))
+      play('fanfare')
+      react('cheer')
+    }, 1200)
+    return () => clearTimeout(show)
+  }, [prizes.join(), quiet, active])
+
   const [told, setTold] = useState(() => readTold(profile.id))
   const wear = newPieces(profile, told)
   const tellAll = () => {
@@ -720,6 +740,12 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       const topic = active.slice(5)
       const kept = keptOf(RESIDENTS[topic].gift)
       return <GiftCard topic={topic} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
+    }
+    if (active?.startsWith('prize-')) {
+      const set = active.slice(6)
+      const { id } = PRIZES.find((p) => p.set === set)
+      const kept = keptOf(id)
+      return <PresentCard kind={id} title={`🏆 ${t('Shelf complete!')}`} text={t('You collected everything on the shelf “{name}”. Only collectors get this, it is not for sale.', { name: t(DECOR_GROUPS.find((g) => g.id === set).name) })} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
     }
     if (active === 'quests') return <Quests profile={profile} wishes={wishes} wild={flat ? null : wild.length} onWild={() => {
           const here = aim.current?.() ?? { x: 0, z: 0 }

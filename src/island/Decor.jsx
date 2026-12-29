@@ -10,6 +10,7 @@ import { bump } from './bumps.js'
 import { decorKind } from '../lib/decor.js'
 import { BULBS, MORE } from './more-shapes.js'
 import { heightAt } from './terrain.js'
+import { trainWay } from './train.js'
 
 export const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
 const tube = (top, bottom, h, y, sides = 10) => new THREE.CylinderGeometry(top, bottom, h, sides).translate(0, y, 0)
@@ -347,6 +348,7 @@ const PETS = {
   duck: { head: [0, 0.39, 0.15] },
   cat: { head: [0, 0.4, 0.05], tail: [0, 0.05, -0.12] },
   dog: { head: [0, 0.42, 0.18], tail: [0, 0.3, -0.22] },
+  pony: { head: [0, 0.76, 0.3], tail: [0, 0.48, -0.26] },
 }
 const looks = (t) => Math.sin(t * 0.5) * Math.max(0, Math.sin(t * 0.23)) * 0.8
 function Pet({ kind }) {
@@ -392,6 +394,160 @@ function Ferris() {
   )
 }
 
+// ---- The prizes of full shelves ----
+const LOCO = ['engine', 'wagon1', 'wagon2']
+const GAP = 0.33
+const SPEED = 0.5
+let track
+const rails = () => (track ??= Object.assign(new THREE.CatmullRomCurve3(trainWay().map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal'), { arcLengthDivisions: 900 }))
+const [front, back] = [new THREE.Vector3(), new THREE.Vector3()]
+// The train of the station drives along the paths.
+function Train() {
+  const cars = useRef([])
+  useFrame(({ clock }) => {
+    const length = rails().getLength()
+    cars.current.forEach((car, i) => {
+      const at = clock.elapsedTime * SPEED - i * GAP
+      const on = (s) => ((s / length) % 1 + 1) % 1
+      rails().getPointAt(on(at + 0.11), front)
+      rails().getPointAt(on(at - 0.11), back)
+      const x = (front.x + back.x) / 2
+      const z = (front.z + back.z) / 2
+      car.position.set(x, heightAt(x, z) + 0.01, z)
+      car.rotation.y = Math.atan2(front.x - back.x, front.z - back.z)
+    })
+  })
+  return LOCO.map((name, i) => (
+    <group key={name} ref={(o) => o && (cars.current[i] = o)}>
+      <Painted name={name} />
+      {i === 0 && <Motes kind="smoke" at={PUFF} />}
+    </group>
+  ))
+}
+const PUFF = [[0, 0.32, 0.11]]
+const Parked = () => LOCO.map((name, i) => <Painted key={name} name={name} position={[0.36 - i * 0.35, 0, 0.14]} rotation-y={Math.PI / 2} />)
+
+// Three rockets rise one after the other and burst into coloured stars.
+const STARS = 26
+const SHELLS = [[2.6, 0.5, 0.35], [0.4, 1.5, 2.8], [2.8, 1.8, 0.3]].map((c, i) => ({ color: new THREE.Color(...c), x: (i - 1) * 0.75, y: 2.5 + (i % 2) * 0.5, beat: i / 3 }))
+const RAYS = Array.from({ length: STARS }, (_, i) => {
+  const y = 1 - (2 * i + 1) / STARS
+  const r = Math.sqrt(1 - y * y)
+  return [Math.cos(i * 2.4) * r, y, Math.sin(i * 2.4) * r]
+})
+const star = new THREE.Object3D()
+function Bursts() {
+  const ref = useRef()
+  useLayoutEffect(() => SHELLS.forEach((s, k) => RAYS.forEach((_, i) => ref.current.setColorAt(k * STARS + i, s.color))), [])
+  useFrame(({ clock }) => {
+    SHELLS.forEach((s, k) => {
+      const t = (clock.elapsedTime / 6.5 + s.beat) % 1
+      const rise = Math.min(1, t / 0.16)
+      const open = Math.min(1, Math.max(0, (t - 0.16) / 0.26))
+      const far = 0.95 * (1 - (1 - open) ** 3)
+      RAYS.forEach(([x, y, z], i) => {
+        star.position.set(s.x * rise + x * far, 0.4 + (s.y - 0.4) * rise + y * far - open * open * 0.35, z * far)
+        star.scale.setScalar(open >= 1 ? 0 : open > 0 ? 1 - open ** 3 : i ? 0 : 1.2)
+        star.updateMatrix()
+        ref.current.setMatrixAt(k * STARS + i, star.matrix)
+      })
+    })
+    ref.current.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <instancedMesh ref={ref} args={[null, null, SHELLS.length * STARS]} frustumCulled={false}>
+      <icosahedronGeometry args={[0.065, 0]} />
+      <meshBasicMaterial />
+    </instancedMesh>
+  )
+}
+
+// It waits on its pad, flies up now and then and comes back.
+const flight = (t) => {
+  const k = t % 18
+  const ease = (x) => x * x * (3 - 2 * x)
+  return k < 9 ? 0 : k < 12 ? ease((k - 9) / 3) : k < 14 ? 1 : ease((18 - k) / 4)
+}
+function Ship() {
+  const flame = useRef()
+  return (
+    <Moving
+      position={[0.04, 0.07, 0]}
+      move={(o, t) => {
+        const up = flight(t)
+        o.position.y = 0.07 + up * 3.4
+        o.rotation.y = up * 2
+        flame.current.visible = up > 0
+        flame.current.scale.set(1, 1 + Math.sin(t * 23) * 0.25, 1)
+      }}
+    >
+      <Painted name="ship" />
+      <group ref={flame} visible={false} position-y={0.1}>
+        {[[[2.8, 0.7, 0.1], 0.09, 0.42], [[3.4, 2.2, 0.6], 0.05, 0.26]].map(([color, r, h]) => (
+          <mesh key={r} position-y={-h / 2} rotation-x={Math.PI}>
+            <coneGeometry args={[r, h, 10]} />
+            <meshBasicMaterial color={color} />
+          </mesh>
+        ))}
+      </group>
+    </Moving>
+  )
+}
+
+// Snow falls inside, and northern lights glow above the little house.
+const FLAKES = Array.from({ length: 34 }, (_, i) => ({ a: i * 2.4, r: 0.33 * Math.sqrt((i + 0.5) / 34), beat: (i * 0.37) % 1 }))
+let ribbon
+const auroraShape = () =>
+  (ribbon ??= (() => {
+    const g = new THREE.PlaneGeometry(0.56, 0.17, 24, 1)
+    const { position } = g.attributes
+    const colors = new Float32Array(position.count * 4)
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i)
+      const low = position.getY(i) < 0
+      position.setZ(i, Math.sin(x * 14) * 0.05)
+      const k = x / 0.56 + 0.5
+      const edge = Math.sin(k * Math.PI)
+      colors.set(low ? [0.1, 1.2, 0.6, 0.85 * edge] : [0.5 + 0.4 * k, 0.3, 1.2, 0], i * 4)
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 4))
+    return g
+  })())
+function Globe() {
+  const snow = useRef()
+  const move = (t) => {
+    FLAKES.forEach((f, i) => {
+      const k = (t * 0.13 + f.beat) % 1
+      const y = 0.88 - k * 0.62
+      const room = Math.min(1, Math.sqrt(Math.max(0, 0.15 - (y - 0.55) ** 2)) / 0.36)
+      spot.makeTranslation(Math.cos(f.a + k * 1.5) * f.r * room, y, Math.sin(f.a + k * 1.5) * f.r * room)
+      snow.current.setMatrixAt(i, spot)
+    })
+    snow.current.instanceMatrix.needsUpdate = true
+  }
+  useLayoutEffect(() => move(0), [])
+  useFrame(({ clock }) => !still() && move(clock.elapsedTime))
+  return (
+    <>
+      <instancedMesh ref={snow} args={[null, null, FLAKES.length]} frustumCulled={false}>
+        <icosahedronGeometry args={[0.011, 0]} />
+        <meshBasicMaterial color="#ffffff" />
+      </instancedMesh>
+      {[[0, 0.7, -0.08], [1.1, 0.64, -0.12]].map(([turn, y, z]) => (
+        <Moving key={turn} position={[0, y, z]} move={(o, t) => ((o.rotation.y = turn + Math.sin(t * 0.5 + turn) * 0.3), (o.scale.y = 1 + Math.sin(t * 0.9 + turn) * 0.2))}>
+          <mesh geometry={auroraShape()}>
+            <meshBasicMaterial vertexColors transparent depthWrite={false} side={THREE.DoubleSide} />
+          </mesh>
+        </Moving>
+      ))}
+      <mesh position-y={0.55} renderOrder={3}>
+        <sphereGeometry args={[0.42, 28, 20]} />
+        <meshStandardMaterial color="#cfeeff" roughness={0.05} metalness={0.1} transparent opacity={0.22} depthWrite={false} />
+      </mesh>
+    </>
+  )
+}
+
 const PACK = {
   palm: ['palm', 1],
   plant: ['bush', 1.7],
@@ -407,8 +563,9 @@ const PACK = {
   taxi: ['car_taxi', 1.15],
 }
 
-// One decoration, standing at (0, 0, 0).
-export function Thing({ kind }) {
+// One decoration, standing at (0, 0, 0). `live` is one on the island: its train is on the way and its
+// fireworks fill the sky, which would not fit into a picture of the shop.
+export function Thing({ kind, live = false }) {
   if (PACK[kind]) return <Model name={PACK[kind][0]} scale={PACK[kind][1]} />
   if (kind === 'swing')
     return (
@@ -444,6 +601,18 @@ export function Thing({ kind }) {
           <Painted name="ride" />
         </Moving>
       )}
+      {kind === 'watermill' && (
+        <>
+          <Moving position={[0.36, 0.48, 0]} move={(o, t) => (o.rotation.x = t * 0.9)}>
+            <Painted name="millwheel" />
+          </Moving>
+          <Motes kind="spray" at={SPLASH} />
+        </>
+      )}
+      {kind === 'train' && !live && <Parked />}
+      {kind === 'fireworks' && live && !still() && <Bursts />}
+      {kind === 'rocket' && <Ship />}
+      {kind === 'snowglobe' && <Globe />}
       {kind === 'beehive' &&
         [0, 1, 2].map((i) => (
           <Moving key={i} position={[0.3, 0.5, 0]} move={(o, t) => o.position.set(Math.cos(t * 1.3 + i * 2.1) * 0.34, 0.5 + Math.sin(t * 2.7 + i) * 0.1, Math.sin(t * 1.3 + i * 2.1) * 0.34)}>
@@ -476,10 +645,11 @@ export function Thing({ kind }) {
   )
 }
 
+const SPLASH = [[0.36, 0.1, 0.2]]
 const groundAt = (x, z) => Math.max(0, heightAt(x, z))
 
 // Unseen, but it catches the taps: a finger would miss a thin lamp or go between the planks of a bench.
-const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9, icecream: 1.2, signpost: 1.1, clock: 1.4, globe: 1, robot: 1, easel: 1, birdhouse: 1.3, camera: 1.2, appletree: 1.3, beehive: 0.75, treehouse: 2.2, carousel: 1.6, ferris: 2.4, snowman: 1.2, xmastree: 1.5 }
+const TALL = { lamp: 1.3, flag: 1.3, palm: 1.6, tree: 1.2, swing: 1.1, balloon: 2.4, umbrella: 1.2, boat: 1.4, fountain: 1, gazebo: 1, sunflower: 0.9, icecream: 1.2, signpost: 1.1, clock: 1.4, globe: 1, robot: 1, easel: 1, birdhouse: 1.3, camera: 1.2, appletree: 1.3, beehive: 0.75, treehouse: 2.2, carousel: 1.6, ferris: 2.4, snowman: 1.2, xmastree: 1.5, watermill: 1.1, train: 0.8, rocket: 1.3, pony: 0.9, snowglobe: 1 }
 const area = new THREE.Object3D()
 export function TapAreas({ items, onTap }) {
   const ref = useRef()
@@ -512,8 +682,9 @@ export function TapAreas({ items, onTap }) {
 
 // What stands on the island; a tap opens its card. All things of a kind that does not move are drawn in
 // one step, so a full island stays quick.
-const MOVING = ['swing', 'balloon', 'boat', 'campfire', 'fountain', 'beehive', 'carousel', 'ferris', 'xmastree', ...Object.keys(PETS)]
-export function Decorations({ items, hidden, onTap }) {
+const MOVING = ['swing', 'balloon', 'boat', 'campfire', 'fountain', 'beehive', 'carousel', 'ferris', 'xmastree', 'watermill', 'train', 'fireworks', 'rocket', 'snowglobe', ...Object.keys(PETS)]
+export function Decorations({ items, hidden, busy, onTap }) {
+  const drives = !busy && !still() && items.some((d) => d.kind === 'train')
   const shown = items.filter((d) => !hidden(d))
   const key = shown.map((d) => d.id).join()
   const { moving, kinds } = useMemo(() => {
@@ -526,9 +697,10 @@ export function Decorations({ items, hidden, onTap }) {
       {kinds.map(([kind, list]) => (PACK[kind] ? <ModelCopies key={kind} name={PACK[kind][0]} items={list} /> : <Copies key={kind} geometry={shape(kind)} material={material()} items={list} />))}
       {moving.map((d) => (
         <group key={d.id} position={[d.x, groundAt(d.x, d.z), d.z]} rotation-y={d.turn}>
-          <Thing kind={d.kind} />
+          <Thing kind={d.kind} live={d.kind === 'train' ? drives : !busy} />
         </group>
       ))}
+      {drives && <Train />}
       {items.length > 0 && <TapAreas key={items.length} items={items} onTap={onTap} />}
     </>
   )
