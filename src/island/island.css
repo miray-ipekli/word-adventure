@@ -313,3 +313,12 @@
 .pet-ideas .plot-sign[aria-pressed='true'] { background: #ffc83c; border-color: #e0a31c; }
 .pet-name { display: flex; gap: 8px; margin-bottom: 8px; }
 .pet-name .input { flex: 1; min-width: 0; }
+
+/* ---------- Better places of the mini games ---------- */
+.crate-word.is-gold { background: linear-gradient(#fff6cf, #ffe08a); border-color: #e0a51d; }
+.crate-word.is-treasure { background: linear-gradient(#f4ecff, #dcc6ff); border-color: #9b6bf0; }
+.crate-word.is-lost { background: #e3f4fa; }
+@media (min-aspect-ratio: 1/1) {
+  .table-slot .memory-board.pairs-10 { grid-template-columns: repeat(5, 1fr); }
+  .table-slot .memory-board.pairs-12 { grid-template-columns: repeat(6, 1fr); }
+}

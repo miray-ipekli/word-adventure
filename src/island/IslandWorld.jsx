@@ -22,6 +22,7 @@ import { WildThings } from './Wild.jsx'
 import { now } from './daylight.js'
 import { Daylight, Fireflies, Pools } from './Daylight.jsx'
 import Pip3D from './Pip3D.jsx'
+import { BetterBeach, BetterPier, BetterTable } from './Improved.jsx'
 import { ARCH, beachSpot, BENCHES, BIG, CASTLE, DEEP, heightAt, hides, HOME, LANDS, nature as plants, pierSpot, plotById, PLOTS, PROPS, TABLE, shore, tableView, visitSpot, WRECK } from './terrain.js'
 
 const SKY = '#a9e2f5'
@@ -124,7 +125,7 @@ function Camera({ controls, visit, game, under, scene, look, wide }) {
     const now = { eye: camera.position.clone(), look: c.target.clone(), shift: [...shift.current] }
     let to
     if (busy) {
-      home.current ??= { eye: now.eye, look: now.look }
+      home.current ??= { eye: now.eye, look: now.look, wish: look }
       to = goal(visit, game, size)
     } else if (first.current) {
       const far = tall ? 42 : wide ? 30 : 23
@@ -132,10 +133,11 @@ function Camera({ controls, visit, game, under, scene, look, wide }) {
       now.eye = at(1.15, far * 1.7)
       now.look = new THREE.Vector3(tall ? -0.35 : 0, 0, tall ? 0.4 : 1.2)
       to = { eye: at(0.25, far), look: now.look, shift: [0, 0] }
-    } else if (home.current) {
-      to = { ...home.current, shift: [0, 0] }
+    } else if (home.current && home.current.wish === look) {
+      to = { eye: home.current.eye, look: home.current.look, shift: [0, 0] }
       home.current = null
     } else if (look) {
+      home.current = null // a look that was asked for during a game goes before the way back
       const land = look.at ?? LANDS.find((l) => l.id === look.id) ?? { x: 0, z: 0 }
       const dist = look.near ? (tall ? 6.5 : 5) : look.at ? (tall ? 19 : 13) : tall ? 33 : 21
       const at = new THREE.Vector3(land.x, 0, land.z + 0.6)
@@ -292,7 +294,7 @@ const WISHING = { current: { talking: true } }
 // `open` lists the lands without mist, `look` ({ id, n }) sends the camera to one of them.
 // `visit` is the id of the plot (or 'castle') where a lesson, story or scene is going on, or null for the view
 // of the whole island. `flags` holds the ids of the plots whose exam was passed.
-// `broken` lists the mini games whose place is not repaired yet.
+// `places` holds the level of the place of every mini game: 0 is not repaired yet, 2 and 3 are improved.
 // `hungry` are the animals that did not eat today, `joy` ({ id, at }) the one that has just got a bite.
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
 // the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
@@ -302,7 +304,7 @@ const WISHING = { current: { talking: true } }
 // function that gives the middle of the view.
 // `hero` is the look of the explorer's character (look.js); it stands at the plot `heroAt`, or strolls at home.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, broken, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, places, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -336,7 +338,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <SkyLight />
         <Film under={under} />
         <Ready onReady={onReady} />
-        {game === 'dive' && <Undersea scene={scene} stage={stage} moment={moment} shown={under} />}
+        {game === 'dive' && <Undersea scene={scene} stage={stage} moment={moment} shown={under} place={places.dive || 1} />}
         <group visible={!under}>
         <SkyDome />
         <Ground onTap={placing && onSpot} />
@@ -355,8 +357,10 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         {BENCHES.map((b) => (
           <Bench key={b.x} {...b} />
         ))}
-        <Pier broken={broken.includes('dive')} />
-        {game !== 'falling' && <BeachPile broken={broken.includes('falling')} />}
+        <Pier broken={!places.dive} />
+        <BetterPier level={places.dive} visible={calm || game === 'dive'} />
+        <BetterTable level={places.memory} visible={calm} />
+        {game !== 'falling' && <BeachPile broken={!places.falling} />}
         <Model name="wreck" visible={game !== 'dive'} position={[WRECK.x, 0.02, WRECK.z]} rotation-y={WRECK.turn} scale={1.12} />
         <Model name="arch" position={[ARCH.x, -0.1, ARCH.z]} rotation-y={ARCH.turn} scale={1.05} />
         <Motes kind="spray" at={SPRAY} />
@@ -408,7 +412,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         {hero && !game && <Hero look={hero} at={standing} route={HERO_WAY} moment={moment} onTap={calm && !placing ? onHero : null} />}
         {host && <Resident key={visit} name={host} at={spot.resident} turn={spot.turn} moment={moment} scene={scene} />}
         {host && <Talk key={`talk-${visit}`} spot={spot} onSlot={onSlot} />}
-        <Games game={game} scene={scene} onSlot={onSlot} onGame={(id) => calm && onGame(id)} />
+        <Games game={game} calm={calm} level={places.falling} scene={scene} onSlot={onSlot} onGame={(id) => calm && onGame(id)} />
         <IslandPip spot={spot} game={game} stage={stage} onTap={onPip} moment={moment}>
           {!calm && !under && moment.say && (
             <Html position={[0.1, 1.12, 0]} center zIndexRange={[20, 0]}>
@@ -446,7 +450,8 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         GAME_SIGNS.map(({ id, at }) => (
           <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>
             <button type="button" className="plot-sign is-game" onClick={() => onGame(id)}>
-              <span aria-hidden="true">{broken.includes(id) ? '🔧' : GAME_ICONS[id]}</span> {t(GAME_NAMES[id])}
+              <span aria-hidden="true">{places[id] ? GAME_ICONS[id] : '🔧'}</span> {t(GAME_NAMES[id])}
+              {places[id] > 1 && <span className="sign-level">{'★'.repeat(places[id])}</span>}
             </button>
           </Html>
         ))}
@@ -468,13 +473,14 @@ function Talk({ spot, onSlot }) {
 }
 
 // The picnic table and the beach. Their size depends on the shape of the screen.
-function Games({ game, scene, onSlot, onGame }) {
+function Games({ game, calm, level, scene, onSlot, onGame }) {
   const { width, height } = useThree((s) => s.size)
   const view = useMemo(() => tableView(width, height), [width, height])
   return (
     <>
       <PicnicTable view={view} playing={game === 'memory'} onSlot={onSlot} onTap={() => onGame('memory')} />
       <TableBenches view={view} />
+      <BetterBeach level={level} spot={beachSpot(game === 'falling' && width < height)} visible={calm || game === 'falling'} />
       {game === 'falling' && <Crates scene={scene} spot={beachSpot(width < height)} onLabel={onSlot} />}
     </>
   )

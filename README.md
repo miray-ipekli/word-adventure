@@ -104,6 +104,10 @@ saklanır ve cihazlar arasında birleşir.
 - Düşen kelimeler (`FallingWords.jsx`, çizimler `FallingScene.jsx`, hızlar `src/lib/falling.js`): İngilizce kelimeli sandık paraşütle iner,
   suya değmeden 3 Türkçe anlamdan doğrusu seçilir. 3 can var, her 5 doğruda hız artar (9 saniyeden 3,8 saniyeye).
 
+Oyunların yerleri tamir edildikten sonra iki kez geliştirilir (80 ve 160 altın, `src/lib/places.js`). Seviye 2 ve 3 her oyuna yeni bir şey katar:
+dalışta daha derin deniz, batık gemi ve dev inci (`DIVES`); kumsalda altın ve hazine sandıkları (`worthOf`); masada 10 ve 12 çiftlik turlar
+(`MORE_ROUNDS`). XP ve kurallar değişmez, rekor tektir. Adadaki görünümleri `Improved.jsx` çizer.
+
 ## 3D ada
 
 Oyunun ana ekranı `Island.jsx`: dersler, hikâyeler, sınavlar ve mini oyunlar burada oynanır. Kelimelerim, albüm, konuşma ve ayarlar adanın üstünde açılır.

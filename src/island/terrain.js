@@ -1,5 +1,7 @@
 // The shape of the island: one function for the height, used by the ground, the sea, and everything
 // that stands on it. No Three.js here, so it can be tested on its own.
+import { DIVES } from '../lib/games.js'
+
 export const SIZE = 48 // the square of ground that is drawn, with its middle at z = MIDDLE
 export const MIDDLE = -4
 export const PLATEAU = 0.62 // height of the grass
@@ -240,16 +242,16 @@ export function tableView(width, height, fov = 38) {
 }
 
 // Treasure dive: the start is at the end of the pier; the sea below it is a place of its own.
-export const DEEP = { y: -60, bottom: 15, meters: 120 }
-export const diveLevel = (depth) => -DEEP.bottom * Math.min(1, depth / DEEP.meters)
+export const DEEP = { y: -60, bottom: { 1: 15, 2: 22, 3: 31 } } // by the level of the pier
+export const diveLevel = (depth, level = 1) => -DEEP.bottom[level] * Math.min(1, depth / DIVES[level].meters)
 export function pierSpot(tall = false) {
   const f = [Math.sin(PIER.turn), Math.cos(PIER.turn)]
   const at = (ahead) => ({ x: PIER.x + f[0] * ahead, z: PIER.z + f[1] * ahead })
   return { camera: at(tall ? 7.5 : 6.5), look: at(1.9), sign: at(1) }
 }
 
-// Where the mini games are that have to be repaired first.
-export const GAME_SPOTS = { falling: beachSpot().pile, dive: { ...pierSpot().sign, y: 0.45 } }
+// Where the mini games are, for the camera and the sparkles when one is repaired or improved.
+export const GAME_SPOTS = { falling: beachSpot().pile, dive: { ...pierSpot().sign, y: 0.45 }, memory: { x: TABLE.x, z: TABLE.z } }
 
 // Plants and rocks keep clear of the beach of the crates and of the picnic table.
 export function clearOfGames(x, z) {

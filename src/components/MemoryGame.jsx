@@ -11,6 +11,7 @@ import { useT } from '../lib/i18n.js'
 import { usePip } from './Companion.jsx'
 import Confetti from './Confetti.jsx'
 import Parrot from './Parrot.jsx'
+import PlaceLevel from './PlaceLevel.jsx'
 import WordPicture, { preloadPictures } from './WordPicture.jsx'
 
 const SHOW_MISS = 1500 // a wrong pair turns back after this, or as soon as another card is tapped
@@ -37,7 +38,8 @@ function Stars({ count }) {
 // `world`: the game is played on the 3D island, which draws Pip and the scene. The game tells it what
 // happens through world.react(mood, say).
 // The cards are laid into world.slot, on top of the 3D table.
-export default function MemoryGame({ profile, soundOn, onFinish, onExit, world }) {
+// `place`: how good the table is ({ level, onImprove }).
+export default function MemoryGame({ profile, soundOn, onFinish, onExit, world, place }) {
   const t = useT()
   const [phase, setPhase] = useState('ready') // ready → play → between → play … → done
   const [total, setTotal] = useState(START) // finished rounds only
@@ -69,7 +71,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit, world }
 
   const prepareGame = () => {
     words.current = gameWords(profile)
-    sizes.current = roundSizes(words.current)
+    sizes.current = roundSizes(words.current, place?.level)
     prepare(START)
   }
 
@@ -250,6 +252,7 @@ export default function MemoryGame({ profile, soundOn, onFinish, onExit, world }
               {left ? t.plural(left, '{n} more mini game gives XP today.', '{n} more mini games give XP today.') : t("Today's XP games are done. Now play for your record!")}
               {best > 0 && ` ${t('Your record: {n}', { n: best })}`}
             </p>
+            <PlaceLevel place={place} />
             <button type="button" className="btn btn-primary" onClick={start} aria-disabled={waiting} autoFocus>
               {waiting ? t('Shuffling…') : t('Start')}
             </button>

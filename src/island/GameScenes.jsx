@@ -1,10 +1,11 @@
 // The three mini games as places on the island. The rules live in the game components; these scenes
-// only read `scene.current`, which the games write: { depth, at, crate, caught }.
+// only read `scene.current`, which the games write: { depth, at, crate, caught, worth }.
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { DIVES } from '../lib/games.js'
 import { DEEP, diveLevel, heightAt, random, TABLE } from './terrain.js'
 import { Bench, Box, Model, paint } from './Things.jsx'
 import Pip3D from './Pip3D.jsx'
@@ -15,6 +16,7 @@ const helper = new THREE.Object3D()
 // ---------- Falling words ----------
 
 const CRATE = 0.85
+const WOODEN = [0xdca05c, 0xa8692f]
 const PILE = 14
 
 // Where the caught crates end up: rows of three, two and one, then a second pile behind it.
@@ -56,6 +58,7 @@ export function Crates({ scene, spot, onLabel }) {
   const ring = useRef()
   const label = useRef()
   const pile = useRef()
+  const kinds = useRef()
   const was = useRef({ state: null, since: 0, from: new THREE.Vector3() })
   const base = { x: spot.pile.x, y: heightAt(spot.pile.x, spot.pile.z), z: spot.pile.z }
   const place = (n, out = new THREE.Vector3()) => {
@@ -73,6 +76,7 @@ export function Crates({ scene, spot, onLabel }) {
     const { state, since, from } = was.current
     const ago = t - since
     crate.current.visible = !!state
+    kinds.current.children.forEach((c) => (c.visible = c.userData.worth === (s.worth ?? 1)))
     ring.current.visible = state === 'lost' && ago > 0.3 && ago < 1.5
     // The one that is still in the air is not on the pile yet.
     const lying = s.caught - (state === 'caught' ? 1 : 0)
@@ -105,7 +109,11 @@ export function Crates({ scene, spot, onLabel }) {
     <>
       <group ref={crate} visible={false} rotation-y={spot.turn}>
         <group ref={sway}>
-          <Cube />
+          <group ref={kinds}>
+            <Cube userData={PLAIN} />
+            <Cube userData={GOLD} colors={[0xffcf3d, 0xc98a10]} shine={0.35} />
+            <Cube userData={TREASURE} colors={[0x9b6bf0, 0xffcf3d]} shine={0.3} />
+          </group>
           <group ref={chute} position-y={1.62}>
             <Chute />
           </group>
@@ -131,26 +139,31 @@ export function Crates({ scene, spot, onLabel }) {
   )
 }
 
+// What a crate is worth decides how it looks (falling.js).
+const PLAIN = { worth: 1 }
+const GOLD = { worth: 2 }
+const TREASURE = { worth: 5 }
+
 // A wooden crate with darker edges, standing on its bottom.
-function Cube() {
+function Cube({ colors: [side, edge] = WOODEN, shine = 0, ...props }) {
   const geometry = useMemo(() => {
     const c = CRATE
-    const parts = [paint(new THREE.BoxGeometry(c * 0.94, c * 0.94, c * 0.94), 0xdca05c)]
+    const parts = [paint(new THREE.BoxGeometry(c * 0.94, c * 0.94, c * 0.94), side)]
     for (const a of [-1, 1])
       for (const b of [-1, 1]) {
         const h = (c / 2) * 0.94
-        parts.push(paint(new THREE.BoxGeometry(c, 0.1, 0.1).translate(0, a * h, b * h), 0xa8692f))
-        parts.push(paint(new THREE.BoxGeometry(0.1, c, 0.1).translate(a * h, 0, b * h), 0xa8692f))
-        parts.push(paint(new THREE.BoxGeometry(0.1, 0.1, c).translate(a * h, b * h, 0), 0xa8692f))
+        parts.push(paint(new THREE.BoxGeometry(c, 0.1, 0.1).translate(0, a * h, b * h), edge))
+        parts.push(paint(new THREE.BoxGeometry(0.1, c, 0.1).translate(a * h, 0, b * h), edge))
+        parts.push(paint(new THREE.BoxGeometry(0.1, 0.1, c).translate(a * h, b * h, 0), edge))
       }
     const g = mergeGeometries(parts).translate(0, c / 2, 0)
     g.computeVertexNormals()
     return g
-  }, [])
+  }, [side, edge])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.9} />
+    <mesh geometry={geometry} castShadow receiveShadow {...props}>
+      <meshStandardMaterial vertexColors roughness={shine ? 0.35 : 0.9} emissive="#ffb020" emissiveIntensity={shine * 0.5} />
     </mesh>
   )
 }
@@ -195,6 +208,7 @@ export function TableBenches({ view }) {
 
 const SHALLOW = new THREE.Color('#43c3dc')
 const DARK = new THREE.Color('#0d3f7a')
+const ABYSS = new THREE.Color('#0a1f52') // the deep sea of the best pier
 const now = new THREE.Color()
 
 const FISH = [
@@ -301,7 +315,7 @@ function Bubbles({ level }) {
   )
 }
 
-function Weeds() {
+function Weeds({ bottom }) {
   const ref = useRef()
   const items = useMemo(() => {
     const rnd = random(5)
@@ -324,7 +338,7 @@ function Weeds() {
   useEffect(() => () => geometry.dispose(), [geometry])
   useFrame(({ clock }) => {
     items.forEach((w, i) => {
-      helper.position.set(w.x, -DEEP.bottom - 0.75, w.z)
+      helper.position.set(w.x, -bottom - 0.75, w.z)
       helper.rotation.set(0, w.turn * 0.15, Math.sin(clock.elapsedTime * 0.9 + w.turn) * 0.14)
       helper.scale.set(1, w.h, 1)
       helper.updateMatrix()
@@ -361,16 +375,16 @@ function Coral({ x, y, z, color, size = 1 }) {
 }
 
 // The chest opens when Pip reaches the seabed.
-function Chest({ level }) {
+function Chest({ level, bottom }) {
   const lid = useRef()
   const gold = useRef()
   useFrame((_, dt) => {
-    const open = level.current < -DEEP.bottom + 0.6
+    const open = level.current < -bottom + 0.6
     lid.current.rotation.x = damp(lid.current.rotation.x, open ? -1.25 : -0.12, 3, Math.min(dt, 0.1))
     gold.current.intensity = damp(gold.current.intensity, open ? 9 : 0, 3, Math.min(dt, 0.1))
   })
   return (
-    <group position={[0.95, -DEEP.bottom - 0.72, -0.55]} rotation-y={-0.35}>
+    <group position={[0.95, -bottom - 0.72, -0.55]} rotation-y={-0.35}>
       <Box color="#a8642e" size={[1.05, 0.5, 0.66]} position={[0, 0.25, 0]} />
       <mesh position={[0, 0.49, 0]} scale={[0.46, 0.13, 0.27]}>
         <sphereGeometry args={[1, 18, 10]} />
@@ -391,7 +405,80 @@ function Chest({ level }) {
   )
 }
 
-const LEDGES = Array.from({ length: 13 }, (_, i) => {
+// The ship that went down, on a shelf of rock behind the way down.
+function SunkenShip({ y }) {
+  return (
+    <group position={[0.4, y - 0.5, -5.2]}>
+      <Model name="rock_single_A" position={[-0.5, -2.1, -0.4]} rotation-y={0.6} scale={9} />
+      <Model name="rock_single_C" position={[1.9, -1.9, 0]} rotation-y={2.1} scale={7} />
+      <Model name="wreck" position={[0, -0.2, 0.2]} rotation={[0.08, 0.5, 0.14]} scale={1.5} />
+      <mesh position={[-1.1, -0.42, 1.5]} scale={[0.42, 0.16, 0.3]}>
+        <sphereGeometry args={[1, 18, 10]} />
+        <meshStandardMaterial color="#ffcf3d" emissive="#c98a10" emissiveIntensity={0.6} roughness={0.35} />
+      </mesh>
+      <pointLight position={[-1.4, 0.9, 3.4]} color="#ffe2a0" intensity={5} distance={7} />
+    </group>
+  )
+}
+
+// A shell as big as Pip, open, with a pearl that glows.
+function Pearl({ y }) {
+  const pearl = useRef()
+  useFrame(({ clock }) => {
+    pearl.current.material.emissiveIntensity = 0.5 + Math.sin(clock.elapsedTime * 1.8) * 0.2
+  })
+  const half = (tilt) => (
+    <mesh rotation-x={tilt} scale={[0.78, 0.26, 0.66]}>
+      <sphereGeometry args={[1, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+      <meshStandardMaterial color="#ff9ec4" roughness={0.5} side={THREE.DoubleSide} />
+    </mesh>
+  )
+  return (
+    <group position={[-1.35, y - 0.55, -1.5]} rotation-y={0.35}>
+      <Model name="rock_single_A" position={[-0.7, -1.35, -0.7]} rotation-y={1.4} scale={5.5} />
+      {half(0)}
+      <group position={[0, 0.06, -0.5]} rotation-x={-1.15}>
+        <group position-z={0}>{half(Math.PI)}</group>
+      </group>
+      <mesh ref={pearl} position={[0, 0.12, 0.02]}>
+        <sphereGeometry args={[0.27, 24, 18]} />
+        <meshStandardMaterial color="#fff6ff" emissive="#c9e8ff" roughness={0.15} />
+      </mesh>
+      <pointLight position={[0, 0.8, 0.7]} color="#d6ecff" intensity={3} distance={5} />
+    </group>
+  )
+}
+
+// Small lights that hang in the water of the deep sea.
+function Glow({ from, to }) {
+  const ref = useRef()
+  const items = useMemo(() => {
+    const rnd = random(23)
+    return Array.from({ length: 90 }, () => ({ x: (rnd() - 0.5) * 10, y: from + rnd() * (to - from), z: -4.5 + rnd() * 4.5, r: 0.02 + rnd() ** 2 * 0.045, phase: rnd() * 6 }))
+  }, [from, to])
+  useLayoutEffect(() => {
+    items.forEach((p, i) => ref.current.setColorAt(i, now.set(['#7ff6ff', '#9dffb8', '#d9a6ff'][i % 3])))
+    ref.current.instanceColor.needsUpdate = true
+  }, [items])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    items.forEach((p, i) => {
+      helper.position.set(p.x + Math.sin(t * 0.3 + p.phase) * 0.3, p.y + Math.sin(t * 0.5 + p.phase) * 0.25, p.z)
+      helper.scale.setScalar(p.r * (0.7 + 0.5 * Math.sin(t * 1.6 + p.phase * 3)))
+      helper.updateMatrix()
+      ref.current.setMatrixAt(i, helper.matrix)
+    })
+    ref.current.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
+      <sphereGeometry args={[1, 8, 6]} />
+      <meshBasicMaterial toneMapped={false} fog={false} />
+    </instancedMesh>
+  )
+}
+
+const LEDGES = Array.from({ length: 26 }, (_, i) => {
   const rnd = random(40 + i)
   const side = i % 2 ? 1 : -1
   return { y: -0.4 - i * 1.22, side, x: side * (3.1 + rnd() * 0.7), z: -2.4 - rnd() * 1.4, size: 4.2 + rnd() * 2.4, turn: rnd() * 6, coral: ['#ff7a8a', '#ffb347', '#c7a0ff', '#ff9ec4'][i % 4] }
@@ -408,8 +495,12 @@ function beam() {
   return t
 }
 
-// The sea below the pier: posts and sunlight at the top, a chest on the sand at the bottom.
-export function Undersea({ scene, stage, moment, shown }) {
+// The sea below the pier: posts and sunlight at the top, a chest on the sand at the bottom. `place` is the level
+// of the pier: it decides how deep the sea is and what lies on the way.
+export function Undersea({ scene, stage, moment, shown, place }) {
+  const bottom = DEEP.bottom[place]
+  const [wreck, pearl] = ['wreck', 'pearl'].map((id) => DIVES[place].finds.find((f) => f.id === id)).map((f) => f && diveLevel(f.at, place))
+  const deepest = pearl ? ABYSS : DARK
   const pip = useRef()
   const rays = useRef()
   const level = useRef(0)
@@ -428,13 +519,13 @@ export function Undersea({ scene, stage, moment, shown }) {
   }, [shown, set])
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
-    level.current = damp(level.current, diveLevel(scene.current.depth), 2.4, Math.min(dt, 0.1))
+    level.current = damp(level.current, diveLevel(scene.current.depth, place), 2.4, Math.min(dt, 0.1))
     scene.current.level = level.current
     const y = level.current
     pip.current.position.set(Math.sin(t * 0.7) * 0.12, y + Math.sin(t * 1.3) * 0.07, 0)
     pip.current.rotation.z = Math.sin(t * 0.8) * 0.08
     if (set.fog) {
-      now.copy(SHALLOW).lerp(DARK, Math.min(1, -y / DEEP.bottom))
+      now.copy(SHALLOW).lerp(deepest, Math.min(1, -y / bottom))
       set.background.copy(now)
       set.fog.color.copy(now)
     }
@@ -471,26 +562,36 @@ export function Undersea({ scene, stage, moment, shown }) {
       {Array.from({ length: 9 }, (_, i) => (
         <Box key={i} color={i % 2 ? '#c98f55' : '#d79e63'} size={[0.46, 0.1, 3]} position={[(i - 4) * 0.5, 2.9, -2]} />
       ))}
-      {LEDGES.map((l, i) => (
+      {LEDGES.filter((l) => l.y > -bottom - 0.2).map((l, i) => (
         <group key={i}>
           <Model name={i % 3 ? 'rock_single_A' : 'rock_single_C'} position={[l.x, l.y, l.z]} rotation-y={l.turn} scale={l.size} />
           <Coral x={l.x - l.side * 0.55} y={l.y + 0.25} z={l.z + 0.75} color={l.coral} size={0.8} />
         </group>
       ))}
-      {FISH.map(([body, fin, y, z, speed, size], i) => (
+      {[...FISH, ...FISH.map(([a, b, y, ...rest]) => [a, b, y - 15.4, ...rest])].filter((f) => f[2] > -bottom).map(([body, fin, y, z, speed, size], i) => (
         <Fish key={i} {...{ body, fin, y, z, speed, size }} phase={i * 3.7} />
       ))}
       <Jelly x={-1.9} y={-7.4} z={-1.8} color="#c58bff" phase={0} />
       <Jelly x={2} y={-10.6} z={-2.2} color="#ff9ed2" phase={2} />
+      {wreck && <SunkenShip y={wreck} />}
+      {pearl && (
+        <>
+          <Pearl y={pearl} />
+          <Glow from={-bottom - 0.5} to={pearl + 2.5} />
+          <Jelly x={2.1} y={pearl - 2.2} z={-1.9} color="#7ff6ff" phase={1} />
+          <Jelly x={-2.2} y={pearl - 5.5} z={-2.2} color="#9dffb8" phase={3} />
+          <Jelly x={1.6} y={pearl - 8.4} z={-2.6} color="#d9a6ff" phase={5} />
+        </>
+      )}
       <Bubbles level={level} />
-      <mesh position={[0, -DEEP.bottom - 0.75, -3]} rotation-x={-Math.PI / 2}>
+      <mesh position={[0, -bottom - 0.75, -3]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[44, 22]} />
         <meshStandardMaterial color="#e2c88f" roughness={1} />
       </mesh>
-      <Weeds />
-      <Coral x={-1.55} y={-DEEP.bottom - 0.75} z={-0.6} color="#ff7a8a" size={1.25} />
-      <Coral x={2.3} y={-DEEP.bottom - 0.75} z={-1.3} color="#ffb347" size={1.5} />
-      <Chest level={level} />
+      <Weeds bottom={bottom} />
+      <Coral x={-1.55} y={-bottom - 0.75} z={-0.6} color="#ff7a8a" size={1.25} />
+      <Coral x={2.3} y={-bottom - 0.75} z={-1.3} color="#ffb347" size={1.5} />
+      <Chest level={level} bottom={bottom} />
     </group>
   )
 }

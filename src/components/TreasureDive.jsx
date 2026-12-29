@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AIR, AIR_LOSS, bestOf, gameWords, gameXp, METERS, nextRound, rewardsLeft, treasureFor } from '../lib/games.js'
+import { AIR, AIR_LOSS, bestOf, DIVES, foundAt, gameWords, gameXp, nextRound, rewardsLeft, treasureFor } from '../lib/games.js'
 import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
 import { centerOf, flyCoins } from '../lib/juice.js'
 import { playMusic, playStinger, trackFor } from '../lib/music.js'
@@ -10,18 +10,23 @@ import { usePip } from './Companion.jsx'
 import Confetti from './Confetti.jsx'
 import DiveSea from './DiveSea.jsx'
 import Parrot from './Parrot.jsx'
+import PlaceLevel from './PlaceLevel.jsx'
 
 const TICK = 100
 const SHOW_RIGHT = 450
 const SHOW_WRONG = 1500 // long enough to read the right answer; the air waits meanwhile
 const LOW_AIR = 10
+const SHOW_FIND = 1500
+const FINDS = { wreck: 'You found the sunken ship!', pearl: 'You found the giant pearl!' }
+
 const START = { air: AIR, right: 0, treasure: 0, combo: 0, missed: [], recent: [] }
 
 // Treasure dive: Pip dives for a minute of air. Tap the bubble that means the word at the top;
 // right answers go deeper and collect treasure, wrong ones cost a little air.
+// `place`: how good the pier is ({ level, onImprove }).
 // `world`: the game is played on the 3D island, which draws Pip and the scene. The game tells it what
 // happens through world.react(mood, say) and world.scene.current.
-export default function TreasureDive({ profile, soundOn, onFinish, onExit, world }) {
+export default function TreasureDive({ profile, soundOn, onFinish, onExit, world, place }) {
   const t = useT()
   const [phase, setPhase] = useState('ready') // ready → play → done
   const [game, setGame] = useState(START)
@@ -36,7 +41,10 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
   const stage = mascotStage(strongCount(profile)).id
   const left = rewardsLeft(profile)
   const best = bestOf(profile, 'dive')
-  const depth = game.right * METERS
+  const level = place?.level || 1
+  const dive = DIVES[level]
+  const depth = game.right * dive.step
+  const [find, setFind] = useState(null)
   const seconds = Math.ceil(game.air)
 
   useEffect(() => () => {
@@ -53,6 +61,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
   const ask = (recent, again) => {
     const next = nextRound(words.current, { recent, again, bothWays: profile.level !== 'beginner' })
     setPicked(null)
+    setFind(null)
     setRound(next)
     if (soundOn && next.from === 'en') speak(next.word.en)
   }
@@ -103,7 +112,8 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
     const { word, from } = round
     const correct = opt.id === word.id
     const combo = correct ? game.combo + 1 : 0
-    const loot = correct ? treasureFor(combo) : 0
+    const treasure = correct ? foundAt(level, game.right + 1) : null
+    const loot = correct ? treasureFor(combo) + (treasure?.worth ?? 0) : 0
     const recent = [...game.recent, word.id]
     const missed = correct ? game.missed : [...game.missed.filter((m) => m.word.id !== word.id), { word, at: recent.length }]
     const after = {
@@ -119,9 +129,10 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
     setGame(after)
     if (correct) {
       const tier = comboMilestone(combo)
-      play(tier ? `combo${tier}` : 'correct')
-      flyCoins(centerOf(el), treasureRef.current, loot * 2)
-      pipReact(tier ? 'cheer' : 'happy')
+      play(treasure ? 'fanfare' : tier ? `combo${tier}` : 'correct')
+      flyCoins(centerOf(el), treasureRef.current, Math.min(12, loot * 2))
+      pipReact(tier || treasure ? 'cheer' : 'happy')
+      if (treasure) setFind(treasure)
       if (soundOn && from === 'tr') speak(word.en)
     } else {
       play('wrong')
@@ -129,7 +140,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
     }
     // A missed word gets another chance a few bubbles later.
     const again = missed.find((m) => recent.length - m.at === 3)?.word
-    later.current = setTimeout(() => (after.air > 0 ? ask(recent, again) : finish(after)), correct ? SHOW_RIGHT : SHOW_WRONG)
+    later.current = setTimeout(() => (after.air > 0 ? ask(recent, again) : finish(after)), treasure ? SHOW_FIND : correct ? SHOW_RIGHT : SHOW_WRONG)
   }
 
   useEffect(() => {
@@ -150,7 +161,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
 
   return (
     <div className="screen dive-screen">
-      {!world && <DiveSea depth={depth} />}
+      {!world && <DiveSea depth={depth} bottom={dive.meters} />}
 
       <header className="dive-top">
         <button type="button" className="icon-btn" onClick={onExit} aria-label={t('Leave the dive')}>
@@ -189,6 +200,7 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
               {left ? t.plural(left, '{n} more mini game gives XP today.', '{n} more mini games give XP today.') : t("Today's XP games are done. Now play for your record!")}
               {best > 0 && ` ${t('Your record: {n}', { n: best })}`}
             </p>
+            <PlaceLevel place={place} />
             <button type="button" className="btn btn-primary" onClick={start} autoFocus>
               {t('Dive!')}
             </button>
@@ -198,6 +210,11 @@ export default function TreasureDive({ profile, soundOn, onFinish, onExit, world
 
       {phase === 'play' && round && (
         <main className="dive-play">
+          {find && (
+            <p className="game-find" role="status">
+              <span aria-hidden="true">{find.id === 'wreck' ? '⚓' : '🐚'}</span> {t(FINDS[find.id])} <b className="tabular">+{find.worth}</b>
+            </p>
+          )}
           <div className="dive-ask">
             {diver}
             <div className="dive-prompt sticker" aria-live="polite">

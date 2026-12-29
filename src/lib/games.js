@@ -11,7 +11,16 @@ const MAX_XP = 30
 // ---- Treasure dive ----
 export const AIR = 60 // seconds of air at the start
 export const AIR_LOSS = 3 // seconds lost with a wrong bubble
-export const METERS = 5 // deeper with every right bubble
+
+// A better pier: the sea is deeper, every right bubble takes Pip further down (`step` meters), and there is
+// something to find on the way. The seabed is always about as many right answers away.
+export const DIVES = {
+  1: { step: 5, meters: 120, finds: [] },
+  2: { step: 8, meters: 180, finds: [{ id: 'wreck', at: 80, worth: 10 }] },
+  3: { step: 12, meters: 270, finds: [{ id: 'wreck', at: 84, worth: 10 }, { id: 'pearl', at: 156, worth: 20 }] },
+}
+// What Pip reaches with this right answer, or undefined.
+export const foundAt = (level, right) => DIVES[level].finds.find((f) => right * DIVES[level].step >= f.at && (right - 1) * DIVES[level].step < f.at)
 
 // Treasure for a right answer: more from the 3rd and the 6th in a row.
 export const treasureFor = (combo) => (combo >= 6 ? 3 : combo >= 3 ? 2 : 1)

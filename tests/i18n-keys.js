@@ -20,7 +20,7 @@ const STR = String.raw`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"`
 const unquote = (s) => s.slice(1, -1).replace(/\\(.)/g, '$1')
 
 // Tables of labels that the components pass through t() when they show them.
-const TABLES = ['PRAISE', 'STEPS', 'FILTERS', 'STATUS_LABEL', 'TIER_LABEL', 'GOALS', 'SYNC_LABEL', 'OFFLINE_MSG', 'ACTIONS', 'LIGHTS', 'BROKEN', 'PET_STAGES']
+const TABLES = ['PRAISE', 'STEPS', 'FILTERS', 'STATUS_LABEL', 'TIER_LABEL', 'GOALS', 'SYNC_LABEL', 'OFFLINE_MSG', 'ACTIONS', 'LIGHTS', 'BROKEN', 'BETTER', 'FINDS', 'PET_STAGES']
 
 export function literalKeys() {
   const keys = new Set()

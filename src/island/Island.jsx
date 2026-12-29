@@ -40,7 +40,8 @@ import { clearWild, foundBelow, growWild, WILD_HOURS, wildKind, wildOf } from '.
 import { Pay, WildCard } from './Wild.jsx'
 import { feed, FOOD, hungryPets, isPet, namePet, petName, petStage } from '../lib/pets.js'
 import { callPet, MealCard, NameCard, PetState } from './Pets.jsx'
-import { isRepaired, repair, REPAIRS } from '../lib/places.js'
+import { improve, isRepaired, levelOf, repair, REPAIRS, UPGRADES } from '../lib/places.js'
+import { MORE_ROUNDS, mostPairs } from '../lib/memory.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import { GAME_SPOTS } from './terrain.js'
 import { GiftCard, PresentCard, WishBox, WishRows } from './Wishes.jsx'
@@ -71,6 +72,15 @@ const BROKEN = {
   memory: 'The picnic table waits for company. Put up your first building, then you can play cards here.',
   falling: 'The storm left a mess on the beach. Tidy it up, and you can catch the falling crates here.',
   dive: 'The pier is broken. Repair it, and you can dive for treasure from here.',
+}
+// What a better place brings to its game.
+const BETTER = {
+  dive2: 'Lanterns light up the pier. You dive deeper, and a sunken ship with 10 extra treasure waits at 80 meters.',
+  dive3: 'A diving hut stands next to the pier. You dive down to the glowing deep sea, where a giant pearl brings 20 extra treasure.',
+  falling2: 'Flags fly over the beach. Every fifth crate is golden and counts twice.',
+  falling3: 'A crane helps on the beach. Every tenth crate is a treasure crate and counts five times.',
+  memory2: 'Lights shine above the table. There is a fourth round with 10 pairs.',
+  memory3: 'A striped roof keeps the sun away. There is a fifth round with 12 pairs.',
 }
 
 const SCENES = { story: StoryTower, roleplay: RolePlay }
@@ -182,7 +192,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     if (familyWon && !run) setActive('family')
   }, [familyWon, !run])
 
-  const later = (ms, fn) => timers.current.push(setTimeout(fn, ms))
+  const later = (ms, fn) => timers.current.push(setTimeout(fn, ms)) && timers.current.at(-1)
   const tell = (what) => {
     setNews(what)
     clearTimeout(newsTimer.current)
@@ -394,6 +404,16 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     react('cheer')
   }
 
+  const better = (game) => {
+    if (improve(profile, game) === profile) return
+    update((p) => improve(p, game))
+    setCleared((list) => [...list.slice(-3), { id: `better-${game}-${levelOf(profile, game)}`, kind: 'repair', ...GAME_SPOTS[game], at: 0 }])
+    setActive(`improved-${game}`)
+    popElement(purse.current)
+    play('fanfare')
+    react('cheer')
+  }
+
   // ---- Decorations ----
   const decor = useMemo(() => standing(profile).map((d) => (isPet(d.kind) ? { ...d, stage: petStage(profile, d.id), name: petName(profile, d.id) } : d)), [profile.village?.decor, profile.village?.fed, profile.village?.pets])
   // ---- Animals ----
@@ -449,6 +469,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   // ---- Playing ----
   const words = gameWords(profile)
   const canGame = { dive: canPlay(words), falling: canPlay(words), memory: canPlayMemory(words) }
+  const dipping = useRef([])
   const openGame = (game) => {
     if (run || placing) return
     if (!isRepaired(profile, game)) {
@@ -460,17 +481,25 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     setActive(null)
     setRun({ game })
     if (game !== 'dive' || flat) return
-    later(DIP, () => setSplash((n) => n + 1))
-    later(DIP + SPLASH, () => setUnder(true))
+    dipping.current = [later(DIP, () => setSplash((n) => n + 1)), later(DIP + SPLASH, () => setUnder(true))]
   }
-  const closeGame = () => {
+  // `next` is the card that opens on the island afterwards.
+  const closeGame = (next = null) => {
+    dipping.current.forEach(clearTimeout) // who leaves on the way to the pier does not go under
     setMoment((m) => ({ ...m, say: null }))
-    if (!under) return setRun(null)
-    setSplash((n) => n + 1)
-    later(SPLASH, () => {
+    const back = () => {
       setUnder(false)
       setRun(null)
-    })
+      if (next) setActive(next)
+    }
+    if (!under) return back()
+    setSplash((n) => n + 1)
+    later(SPLASH, back)
+  }
+  const improvePlace = (game) => {
+    play('tap')
+    setLook({ at: GAME_SPOTS[game] })
+    closeGame(`better-${game}`)
   }
   // A session at a place: 'island' at the building of a topic, 'exam' at the castle, all others at home.
   const startSession = (kind, where, topicId) => {
@@ -523,7 +552,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     onMist: (id) => pick(`mist-${id}`),
     active,
     onGame: openGame,
-    broken: Object.keys(GAMES).filter((id) => !isRepaired(profile, id)),
+    places: Object.fromEntries(Object.keys(GAMES).map((id) => [id, levelOf(profile, id)])),
     onPlot: pick,
     onPip: () => {
       play('chirp')
@@ -581,7 +610,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       {run ? (
         <div className={flat ? 'flat-stage' : 'in-world'}>
           {Game ? (
-            <Game profile={profile} soundOn={sound.on} world={world} onFinish={(result) => onFinishGame(run.game, result)} onExit={closeGame} />
+            <Game profile={profile} soundOn={sound.on} world={world} onFinish={(result) => onFinishGame(run.game, result)} onExit={() => closeGame()} place={{ level: levelOf(profile, run.game), onImprove: () => improvePlace(run.game) }} />
           ) : Scene ? (
             <Scene profile={profile} topicId={run.topicId} actions={actions} world={world} onDone={() => finished(run.kind === 'story' ? 'storyAt' : 'roleplayAt')} onExit={leave} />
           ) : (
@@ -706,6 +735,35 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       return (
         <Card title={`🎉 ${t('Good as new!')}`} onClose={close}>
           <p>{t('This place is open now. Play here as often as you like.')}</p>
+          <button type="button" className="btn btn-primary btn-block" onClick={() => openGame(game)}>
+            <span aria-hidden="true">{GAME_ICONS[game]}</span> {t('Play now')}
+          </button>
+        </Card>
+      )
+    }
+    if (active?.startsWith('better-')) {
+      const game = active.slice(7)
+      const next = levelOf(profile, game) + 1
+      const need = game === 'memory' ? MORE_ROUNDS[next] : 0
+      const known = need ? mostPairs(words) : 0
+      if (!UPGRADES[next]) return null
+      return (
+        <Card title={`${GAME_ICONS[game]} ${t(GAME_NAMES[game])} · ${t('Level {n}', { n: next })}`} onClose={close}>
+          <p>{t(BETTER[game + next])}</p>
+          {known < need ? (
+            <p className="island-need">{t('You need {n} words with a picture for this round. You know {m} so far.', { n: need, m: known })}</p>
+          ) : (
+            <Pay label={t('Improve it:')} price={UPGRADES[next]} coins={coins} onPay={() => better(game)} onEarn={() => pick('quests')} />
+          )}
+        </Card>
+      )
+    }
+    if (active?.startsWith('improved-')) {
+      const game = active.slice(9)
+      const level = levelOf(profile, game)
+      return (
+        <Card title={`🎉 ${t(GAME_NAMES[game])} · ${t('Level {n}', { n: level })}`} onClose={close}>
+          <p>{t(BETTER[game + level])}</p>
           <button type="button" className="btn btn-primary btn-block" onClick={() => openGame(game)}>
             <span aria-hidden="true">{GAME_ICONS[game]}</span> {t('Play now')}
           </button>

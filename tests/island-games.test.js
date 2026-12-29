@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { DIVES } from '../src/lib/games.js'
 import { beachSpot, clearOfGames, DEEP, diveLevel, heightAt, PLATEAU, PLOTS, scatter, shore, TABLE, tableView } from '../src/island/terrain.js'
 
 test('Pip and the caught crates are on the sand, the falling crate is over the water', () => {
@@ -33,6 +34,8 @@ test('no tree or rock is left in the places of the games', () => {
 test('the dive goes down with every right answer and ends on the seabed', () => {
   assert.equal(Math.abs(diveLevel(0)), 0)
   assert.ok(diveLevel(60) < diveLevel(55))
-  assert.equal(diveLevel(DEEP.meters), -DEEP.bottom)
-  assert.equal(diveLevel(500), -DEEP.bottom)
+  for (const level of [1, 2, 3]) {
+    assert.equal(diveLevel(DIVES[level].meters, level), -DEEP.bottom[level])
+    assert.equal(diveLevel(900, level), -DEEP.bottom[level])
+  }
 })

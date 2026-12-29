@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { bestOf, gameWords, gameXp, nextRound, rewardsLeft } from '../lib/games.js'
-import { CHOICES, fallSeconds, LIVES, speedOf } from '../lib/falling.js'
+import { CHOICES, fallSeconds, LIVES, speedOf, worthOf } from '../lib/falling.js'
 import { comboMilestone, MASCOT_NAME, mascotStage, strongCount } from '../lib/mascot.js'
 import { centerOf, flyCoins } from '../lib/juice.js'
 import { playMusic, playStinger, trackFor } from '../lib/music.js'
@@ -12,19 +12,30 @@ import { usePip } from './Companion.jsx'
 import Confetti from './Confetti.jsx'
 import { Boat, FallingSky, Parachute } from './FallingScene.jsx'
 import Parrot from './Parrot.jsx'
+import PlaceLevel from './PlaceLevel.jsx'
 import WordPicture, { preloadPictures } from './WordPicture.jsx'
 
 const SHOW_RIGHT = 650
 const SHOW_WRONG = 1900 // long enough to read the right meaning
 const LATE = 'late' // picked when the crate reached the water without an answer
-const START = { lives: LIVES, right: 0, combo: 0, missed: [], recent: [] }
+const START = { lives: LIVES, right: 0, score: 0, combo: 0, missed: [], recent: [] }
+
+function CrateWorth({ n }) {
+  const t = useT()
+  return (
+    <span className="crate-worth">
+      <span aria-hidden="true">{n > 2 ? '💎' : '⭐'}</span> {t('Counts {n} times', { n })}
+    </span>
+  )
+}
 
 // Falling words: crates with an English word come down by parachute. Tap the meaning before the
 // crate reaches the water. Three lives, and the crates get faster with every five caught.
 // `world`: the game is played on the 3D island, which draws Pip and the scene. The game tells it what
 // happens through world.react(mood, say) and world.scene.current.
 // The word is drawn into world.slot, which hangs on the 3D crate.
-export default function FallingWords({ profile, soundOn, onFinish, onExit, world }) {
+// `place`: how good the beach is ({ level, onImprove }).
+export default function FallingWords({ profile, soundOn, onFinish, onExit, world, place }) {
   const t = useT()
   const [phase, setPhase] = useState('ready') // ready → play → done
   const [game, setGame] = useState(START)
@@ -60,8 +71,9 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
     const next = again || !upcoming.current ? draw(recent, again) : upcoming.current
     upcoming.current = draw([...recent, next.word.id])
     setPicked(null)
-    setRound(next)
-    if (world) Object.assign(world.scene.current, { crate: 'fall', at: 0 })
+    const worth = worthOf(recent.length + 1, place?.level)
+    setRound({ ...next, worth })
+    if (world) Object.assign(world.scene.current, { crate: 'fall', at: 0, worth })
     if (soundOn) speak(next.word.en)
   }
 
@@ -76,18 +88,18 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
     ask([])
   }
 
-  const finish = ({ right }) => {
+  const finish = ({ right, score }) => {
     stopSpeaking()
-    setResult({ xp: gameXp(profile, right), record: right > best, best: Math.max(best, right) })
+    setResult({ xp: gameXp(profile, right), record: score > best, best: Math.max(best, score) })
     setPhase('done')
-    onFinish({ score: right, right })
+    onFinish({ score, right })
     if (world) world.scene.current.crate = null
     if (right) world?.react('cheer')
     if (right && !playStinger('win')) play('fanfare')
   }
 
   // Moves the crate; `at` runs from 0 (clouds) to 1 (water).
-  const place = (at) => {
+  const moveCrate = (at) => {
     if (world) {
       world.scene.current.at = at
       return
@@ -99,27 +111,27 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
   const running = phase === 'play' && !picked
   const choose = (id, el) => {
     if (!running) return
-    const { word } = round
+    const { word, worth } = round
     const correct = id === word.id
     const combo = correct ? game.combo + 1 : 0
     const recent = [...game.recent, word.id]
     const missed = correct ? game.missed : [...game.missed.filter((m) => m.word.id !== word.id), { word, at: recent.length }]
-    const after = { lives: game.lives - (correct ? 0 : 1), right: game.right + (correct ? 1 : 0), combo, recent, missed }
+    const after = { lives: game.lives - (correct ? 0 : 1), right: game.right + (correct ? 1 : 0), score: game.score + (correct ? worth : 0), combo, recent, missed }
     setPicked(id)
     setGame(after)
     if (world) Object.assign(world.scene.current, { crate: correct ? 'caught' : 'lost', caught: after.right })
     if (correct) {
       const tier = comboMilestone(combo)
       const faster = speedOf(after.right) > speed
-      play(tier ? `combo${tier}` : 'correct')
-      flyCoins(centerOf(crate.current ?? el), counter.current, 3)
-      pipReact(tier || faster ? 'cheer' : 'happy', faster ? t('Faster!') : null)
+      play(worth > 1 ? 'fanfare' : tier ? `combo${tier}` : 'correct')
+      flyCoins(centerOf(crate.current ?? el), counter.current, 2 + worth)
+      pipReact(tier || faster || worth > 1 ? 'cheer' : 'happy', faster ? t('Faster!') : null)
     } else {
       play('wrong')
       pipReact('oops')
       if (!world) {
         crate.current.style.transition = 'transform 0.35s ease-in'
-        place(1)
+        moveCrate(1)
       }
     }
     // A missed word gets another chance a few crates later.
@@ -138,7 +150,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
       const now = performance.now()
       at = Math.min(1, at + Math.min(0.25, (now - last) / 1000) / seconds)
       last = now
-      place(at)
+      moveCrate(at)
       if (at < 1) frame = requestAnimationFrame(step)
       else landed.current()
     })
@@ -159,6 +171,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
     <Parrot key={pip.n} stage={stage} mood={mood} label={t('{name} the parrot', { name: MASCOT_NAME })} />
   )
   const caught = picked && picked === round?.word.id
+  const prize = { 2: 'is-gold', 5: 'is-treasure' }[round?.worth] ?? ''
   const longest = round ? Math.max(6, ...round.word.en.split(' ').map((s) => s.length)) : 0
 
   return (
@@ -178,9 +191,9 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
               ))}
             </span>
             <span className="falling-speed tabular">{t('Speed {n}', { n: speed })}</span>
-            <span className="session-xp" ref={counter} aria-label={t.plural(game.right, '{n} crate caught', '{n} crates caught')}>
+            <span className="session-xp" ref={counter} aria-label={t('{n} points', { n: game.score })}>
               <span className="coin" aria-hidden="true" />
-              <span className="tabular">{game.right}</span>
+              <span className="tabular">{game.score}</span>
             </span>
           </>
         )}
@@ -196,6 +209,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
               {left ? t.plural(left, '{n} more mini game gives XP today.', '{n} more mini games give XP today.') : t("Today's XP games are done. Now play for your record!")}
               {best > 0 && ` ${t('Your record: {n}', { n: best })}`}
             </p>
+            <PlaceLevel place={place} />
             <button type="button" className="btn btn-primary" onClick={start} autoFocus>
               {t('Start')}
             </button>
@@ -216,7 +230,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
               <Boat />
             </div>}
             {!world && <div
-              className={`falling-crate ${caught ? 'is-caught' : picked ? 'is-lost' : ''}`}
+              className={`falling-crate ${prize} ${caught ? 'is-caught' : picked ? 'is-lost' : ''}`}
               key={game.recent.length - (picked ? 1 : 0)}
               ref={crate}
             >
@@ -224,6 +238,7 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
                 <Parachute />
                 {picked && <WordPicture word={round.word} eager />}
                 <div className="falling-box" aria-live="polite">
+                  {round.worth > 1 && <CrateWorth n={round.worth} />}
                   <strong lang="en" style={{ '--len': longest }}>
                     {round.word.en}
                   </strong>
@@ -232,7 +247,8 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
             </div>}
             {world?.slot &&
               createPortal(
-                <div className={`crate-word ${caught ? 'is-caught' : picked ? 'is-lost' : ''}`} key={game.recent.length - (picked ? 1 : 0)} ref={crate}>
+                <div className={`crate-word ${prize} ${caught ? 'is-caught' : picked ? 'is-lost' : ''}`} key={game.recent.length - (picked ? 1 : 0)} ref={crate}>
+                  {round.worth > 1 && <CrateWorth n={round.worth} />}
                   {picked && <WordPicture word={round.word} eager />}
                   <strong lang="en" aria-live="polite">
                     {round.word.en}
@@ -272,6 +288,12 @@ export default function FallingWords({ profile, soundOn, onFinish, onExit, world
                 <strong className="tabular">{game.right}</strong>
                 <span>{t('Crates')}</span>
               </div>
+              {game.score > game.right && (
+                <div className="stat stat-mastered">
+                  <strong className="tabular">{game.score}</strong>
+                  <span>{t('Points')}</span>
+                </div>
+              )}
               <div className="stat stat-learning">
                 <strong className="tabular">{speed}</strong>
                 <span>{t('Speed')}</span>

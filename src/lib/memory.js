@@ -4,6 +4,8 @@ import { pictureOf } from '../data/pictures.js'
 import { confusable, MIN_WORDS, shuffle } from './games.js'
 
 export const ROUNDS = [4, 6, 8] // pairs in each round
+export const MORE_ROUNDS = { 2: 10, 3: 12 } // one more round with every level of the table
+const roundsAt = (level) => [...ROUNDS, ...Object.keys(MORE_ROUNDS).filter((l) => l <= level).map((l) => MORE_ROUNDS[l])]
 export const POINTS_PER_PAIR = 10
 const POINTS_PER_SPARE_MOVE = 5
 
@@ -21,11 +23,15 @@ function pick(words, count) {
 
 export const canPlayMemory = (words) => pick(words, MIN_WORDS).length >= MIN_WORDS
 
+// How many pairs these words are enough for.
+export const mostPairs = (words, limit = MORE_ROUNDS[3]) => pick(words, limit).length
+
 // The rounds of a game. With few words the later rounds shrink, and a round that would not be
 // bigger than the one before is left out.
-export function roundSizes(words) {
-  const most = pick(words, Math.max(...ROUNDS)).length
-  return [...new Set(ROUNDS.map((n) => Math.min(n, most)))]
+export function roundSizes(words, level = 1) {
+  const rounds = roundsAt(level)
+  const most = mostPairs(words, Math.max(...rounds))
+  return [...new Set(rounds.map((n) => Math.min(n, most)))]
 }
 
 // One board: every word as a picture card and a word card, shuffled. Words that were not on an

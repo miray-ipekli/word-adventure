@@ -1,7 +1,5 @@
 import { memo } from 'react'
 
-const BOTTOM = 120 // meters at which the seabed is in full view
-
 function Fish({ body, fin, className }) {
   return (
     <svg className={`dive-fish ${className}`} viewBox="0 0 64 36">
@@ -65,9 +63,9 @@ function Seabed() {
 }
 
 // The sea behind the dive: one tall picture, bright at the top and dark at the seabed, that slides
-// up as Pip goes deeper.
-export default memo(function DiveSea({ depth }) {
-  const d = Math.min(1, depth / BOTTOM)
+// up as Pip goes deeper. At `bottom` meters the seabed is in full view.
+export default memo(function DiveSea({ depth, bottom }) {
+  const d = Math.min(1, depth / bottom)
   return (
     <div className="dive-sea" aria-hidden="true">
       <div className="dive-world" style={{ transform: `translateY(${-d * (200 / 3)}%)` }}>
