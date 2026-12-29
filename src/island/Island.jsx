@@ -38,6 +38,8 @@ import { plotById } from './terrain.js'
 import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
 import { clearWild, foundBelow, growWild, WILD_HOURS, wildKind, wildOf } from './wild.js'
 import { Pay, WildCard } from './Wild.jsx'
+import { feed, FOOD, hungryPets, isPet, petStage } from '../lib/pets.js'
+import { MealCard, PetState } from './Pets.jsx'
 import { isRepaired, repair, REPAIRS } from '../lib/places.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import { GAME_SPOTS } from './terrain.js'
@@ -393,7 +395,26 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   }
 
   // ---- Decorations ----
-  const decor = useMemo(() => standing(profile), [profile.village?.decor])
+  const decor = useMemo(() => standing(profile).map((d) => (isPet(d.kind) ? { ...d, stage: petStage(profile, d.id) } : d)), [profile.village?.decor, profile.village?.fed])
+  // ---- Animals ----
+  const [joy, setJoy] = useState(null)
+  const canFeed = canPlay(gameWords(profile))
+  const waitingPets = new Set(hungryPets(profile, day).map((d) => d.id))
+  const hungry = decor.filter((d) => waitingPets.has(d.id))
+  const openMeal = (id) => {
+    if (!canFeed) return pick('few-words')
+    const d = decor.find((x) => x.id === id)
+    setLook({ at: { x: d.x, z: d.z + 0.15 }, near: true })
+    pick(`meal-${id}`)
+  }
+  const fed = (id) => {
+    const d = decor.find((x) => x.id === id)
+    update((p) => feed(p, id))
+    setJoy({ id, at: performance.now() })
+    setCleared((list) => [...list.slice(-3), { id: `fed-${id}-${day}`, kind: 'repair', x: d.x, z: d.z, at: 0 }])
+    later(200, () => play(petStage(feed(profile, id), id) > d.stage ? 'fanfare' : 'coin'))
+    popElement(purse.current)
+  }
   const others = useMemo(() => (placing ? decor.filter((d) => d.id !== placing.id) : decor), [decor, placing?.id])
   const fits = !!placing && canPlace(placing.kind, placing.x, placing.z, { open, others: [...others, ...wild] })
   // Only something wild is in the way there.
@@ -403,7 +424,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
     const from = old?.out ? old : (cleared.findLast((c) => Date.now() - c.at < 60_000) ?? aim.current?.() ?? { x: 0, z: 0 }) // where room was made
     const spot = old?.out ? old : (freeSpot(kind, from.x, from.z, { open, others: [...decor, ...wild] }) ?? { x: from.x, z: from.z })
     setActive(null)
-    setPlacing({ id: old?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind, isNew: !old, x: spot.x, z: spot.z, turn: old?.turn ?? 0 })
+    setPlacing({ id: old?.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 5), kind, stage: old ? petStage(profile, old.id) : 0, isNew: !old, x: spot.x, z: spot.z, turn: old?.turn ?? 0 })
     setLook({ at: { x: spot.x, z: spot.z } })
   }
   const putDown = () => {
@@ -536,6 +557,9 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             onSlot={setSlot}
             decor={others}
             onDecor={(id) => pick(`decor-${id}`)}
+            hungry={canFeed ? hungry.slice(0, 12) : []}
+            joy={joy}
+            onFeed={openMeal}
             wild={wild}
             cleared={cleared}
             onWild={(id) => pick(`wild-${id}`)}
@@ -625,7 +649,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             </p>
           )}
           {placing && <PlaceBar {...placing} fits={fits} overgrown={overgrown} onTurn={() => setPlacing((p) => ({ ...p, turn: (p.turn + Math.PI / 4) % (Math.PI * 2) }))} onPut={putDown} onCancel={() => (setPlacing(null), placing.isNew && setActive('shop'))} />}
-          {!active && !placing && <Dock profile={profile} wishes={Object.keys(wished).length} family={family} flat={flat} ready={ready} open={flat ? [] : open} onLand={(id) => setLook({ id })} onCard={pick} onOpen={onOpen} />}
+          {!active && !placing && <Dock profile={profile} wishes={Object.keys(wished).length + (canFeed ? hungry.length : 0)} family={family} flat={flat} ready={ready} open={flat ? [] : open} onLand={(id) => setLook({ id })} onCard={pick} onOpen={onOpen} />}
           {cards()}
         </>
       )}
@@ -732,6 +756,28 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             play('tap')
             close()
           }}
+        >
+          {isPet(d.kind) && <PetState profile={profile} pet={d} onFeed={() => openMeal(d.id)} />}
+        </DecorCard>
+      )
+    }
+    if (active?.startsWith('meal-')) {
+      const pet = decor.find((x) => x.id === active.slice(5))
+      if (!pet) return null
+      const next = hungry.find((x) => x.id !== pet.id)
+      return (
+        <MealCard
+          key={pet.id}
+          profile={profile}
+          pet={pet}
+          onSay={(text) => sound.on && speak(text)}
+          onBite={() => setJoy({ id: pet.id, at: performance.now() })}
+          onFed={() => fed(pet.id)}
+          next={next && { kind: next.kind, go: () => openMeal(next.id) }}
+          onClose={() => {
+            setLook({ at: { x: pet.x, z: pet.z } })
+            close()
+          }}
         />
       )
     }
@@ -747,7 +793,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       const kept = keptOf(id)
       return <PresentCard kind={id} title={`🏆 ${t('Shelf complete!')}`} text={t('You collected everything on the shelf “{name}”. Only collectors get this, it is not for sale.', { name: t(DECOR_GROUPS.find((g) => g.id === set).name) })} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
     }
-    if (active === 'quests') return <Quests profile={profile} wishes={wishes} wild={flat ? null : wild.length} onWild={() => {
+    if (active === 'quests') return <Quests profile={profile} wishes={wishes} pets={decor.filter((d) => isPet(d.kind)).length} hungry={hungry} onFeed={openMeal} wild={flat ? null : wild.length} onWild={() => {
           const here = aim.current?.() ?? { x: 0, z: 0 }
           const [w] = [...wild].sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z))
           setLook({ at: { x: w.x, z: w.z } })
@@ -986,7 +1032,7 @@ function Me({ profile, sound, music, sync, onClose, onLang, onSwitch, onSettings
 }
 
 // Everything that is not tied to a topic: the daily review, tricky and starred words.
-function Quests({ profile, wishes, wild, onWild, onVisit, onClose, onSession, onWords, onTry }) {
+function Quests({ profile, wishes, pets, hungry, onFeed, wild, onWild, onVisit, onClose, onSession, onWords, onTry }) {
   const t = useT()
   const due = dueCount(profile)
   const tricky = trickyWords(profile)
@@ -1040,6 +1086,20 @@ function Quests({ profile, wishes, wild, onWild, onVisit, onClose, onSession, on
           starred.length,
           t('Practice {n} starred', { n: starred.length }),
           'starred',
+        )}
+        {pets > 0 && (
+          <li>
+            <span aria-hidden="true">{FOOD[hungry[0]?.kind] ?? '💛'}</span>
+            <div>
+              <strong>{t('Feed the animals')}</strong>
+              <span className="muted">{hungry.length ? t.plural(hungry.length, '{n} animal is hungry.', '{n} animals are hungry.') : t('All of them are full and happy.')}</span>
+            </div>
+            {hungry.length > 0 && (
+              <button type="button" className="btn btn-small" onClick={() => onFeed(hungry[0].id)}>
+                {t('Feed it')}
+              </button>
+            )}
+          </li>
         )}
         {wild !== null && (
           <li>

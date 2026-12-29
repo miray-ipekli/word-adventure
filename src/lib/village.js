@@ -6,6 +6,7 @@
 //   built  the buildings they put up, with the price paid and the place they chose
 //   decor  the decorations they bought (see decor.js); missing until the first one
 //   games  the places of mini games that were repaired (see places.js)
+//   fed    the days on which every animal ate (see pets.js)
 //   wild   what grows wild on the island and was cleared (see island/wild.js)
 //
 // The coins themselves are not saved. They follow from the XP, which only grows and is counted per device,
@@ -16,6 +17,8 @@ import { bestBox, wordsFor } from './srs.js'
 
 export const XP_PER_COIN = 5 // two coins for a right answer, about 17 for a lesson
 export const PRICES = [0, 30, 45, 60, 75, 90] // the first building is a present; the last price stays
+export const FED_COINS = 2 // for a meal of an animal
+export const GROWS = [{ times: 3, coins: 10 }, { times: 10, coins: 25 }] // so many meals until it is young, and grown up
 export const GIFT_MAX = PRICES[1] + PRICES[2] + PRICES[3]
 
 export function startVillage(profile, now = Date.now()) {
@@ -37,7 +40,9 @@ export function coinsOf(profile) {
   const repaired = Object.values(village.games ?? {}).reduce((sum, g) => sum + g.price, 0)
   const cleared = Object.values(village.wild?.cleared ?? {}).reduce((sum, n) => sum + n, 0)
   const thanks = Object.values(village.friends ?? {}).flatMap(Object.values).reduce((sum, n) => sum + n, 0)
-  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised - spent - worn - cleared - repaired)
+  const meals = Object.values(village.fed ?? {}).map(Object.values)
+  const fed = meals.flat().reduce((sum, n) => sum + n, 0) + meals.reduce((sum, m) => sum + GROWS.reduce((s, g) => s + (m.length >= g.times ? g.coins : 0), 0), 0)
+  return Math.max(0, giftOf(village) + coinsFor(Math.max(0, totalXp(profile) - village.from)) + thanks + raised + fed - spent - worn - cleared - repaired)
 }
 
 // An exam that was passed at any level, also in the time of the old map.
@@ -180,11 +185,12 @@ export function mergeVillage(a, b) {
   const built = { ...a.built }
   for (const [id, mine] of Object.entries(b.built)) if (!built[id] || mine.price < built[id].price || (mine.price === built[id].price && mine.at < built[id].at)) built[id] = mine
   const out = { at: first.at, from: first.from, built }
-  if (a.friends || b.friends) {
-    out.friends = { ...a.friends }
-    for (const [topic, days] of Object.entries(b.friends ?? {})) {
-      out.friends[topic] = { ...out.friends[topic] }
-      for (const [day, coins] of Object.entries(days)) out.friends[topic][day] = Math.max(out.friends[topic][day] ?? 0, coins)
+  for (const field of ['friends', 'fed']) {
+    if (!a[field] && !b[field]) continue
+    out[field] = { ...a[field] }
+    for (const [id, days] of Object.entries(b[field] ?? {})) {
+      out[field][id] = { ...out[field][id] }
+      for (const [day, coins] of Object.entries(days)) out[field][id][day] = Math.max(out[field][id][day] ?? 0, coins)
     }
   }
   if (a.steps || b.steps) {

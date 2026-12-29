@@ -351,14 +351,26 @@ const PETS = {
   pony: { head: [0, 0.76, 0.3], tail: [0, 0.48, -0.26] },
 }
 const looks = (t) => Math.sin(t * 0.5) * Math.max(0, Math.sin(t * 0.23)) * 0.8
-function Pet({ kind }) {
+const PET_SIZE = [0.6, 0.8, 1] // baby, young, grown up
+const HOP = 900 // ms
+// `joy` is the moment of its last bite: it hops then.
+function Pet({ kind, stage, joy = 0 }) {
   const { head, tail } = PETS[kind]
+  const ref = useRef()
+  const size = useRef(PET_SIZE[stage])
+  useFrame((_, delta) => {
+    size.current = still() ? PET_SIZE[stage] : THREE.MathUtils.damp(size.current, PET_SIZE[stage], 3, Math.min(delta, 0.1))
+    const k = (performance.now() - joy) / HOP
+    ref.current.scale.setScalar(size.current)
+    ref.current.position.y = k < 1 && !still() ? Math.abs(Math.sin(k * Math.PI * 2)) * 0.16 * (1 - k * 0.5) : 0
+  })
   return (
-    <>
+    <group ref={ref} scale={PET_SIZE[stage]}>
       <Moving move={(o, t) => o.scale.set(1, 1 + Math.sin(t * 2.4) * 0.018, 1)}>
         <Painted name={kind} />
+        {stage === 2 && <Painted name={`${kind}Collar`} />}
       </Moving>
-      <Moving position={head} move={(o, t) => o.rotation.set(Math.sin(t * 1.1) * 0.08, looks(t), Math.sin(t * 0.7) * 0.08)}>
+      <Moving scale={[1.22, 1.1, 1][stage]} position={head} move={(o, t) => o.rotation.set(Math.sin(t * 1.1) * 0.08, looks(t), Math.sin(t * 0.7) * 0.08)}>
         <Painted name={`${kind}Head`} />
       </Moving>
       {tail && (
@@ -366,7 +378,7 @@ function Pet({ kind }) {
           <Painted name={`${kind}Tail`} />
         </Moving>
       )}
-    </>
+    </group>
   )
 }
 
@@ -564,8 +576,8 @@ const PACK = {
 }
 
 // One decoration, standing at (0, 0, 0). `live` is one on the island: its train is on the way and its
-// fireworks fill the sky, which would not fit into a picture of the shop.
-export function Thing({ kind, live = false }) {
+// fireworks fill the sky, which would not fit into a picture of the shop. `stage` and `joy` are for animals.
+export function Thing({ kind, live = false, stage = 2, joy }) {
   if (PACK[kind]) return <Model name={PACK[kind][0]} scale={PACK[kind][1]} />
   if (kind === 'swing')
     return (
@@ -591,7 +603,7 @@ export function Thing({ kind, live = false }) {
         <Painted name="boat" />
       </Moving>
     )
-  if (PETS[kind]) return <Pet kind={kind} />
+  if (PETS[kind]) return <Pet kind={kind} stage={stage} joy={joy} />
   if (kind === 'ferris') return <Ferris />
   return (
     <>
@@ -683,7 +695,7 @@ export function TapAreas({ items, onTap }) {
 // What stands on the island; a tap opens its card. All things of a kind that does not move are drawn in
 // one step, so a full island stays quick.
 const MOVING = ['swing', 'balloon', 'boat', 'campfire', 'fountain', 'beehive', 'carousel', 'ferris', 'xmastree', 'watermill', 'train', 'fireworks', 'rocket', 'snowglobe', ...Object.keys(PETS)]
-export function Decorations({ items, hidden, busy, onTap }) {
+export function Decorations({ items, hidden, busy, joy, onTap }) {
   const drives = !busy && !still() && items.some((d) => d.kind === 'train')
   const shown = items.filter((d) => !hidden(d))
   const key = shown.map((d) => d.id).join()
@@ -697,7 +709,7 @@ export function Decorations({ items, hidden, busy, onTap }) {
       {kinds.map(([kind, list]) => (PACK[kind] ? <ModelCopies key={kind} name={PACK[kind][0]} items={list} /> : <Copies key={kind} geometry={shape(kind)} material={material()} items={list} />))}
       {moving.map((d) => (
         <group key={d.id} position={[d.x, groundAt(d.x, d.z), d.z]} rotation-y={d.turn}>
-          <Thing kind={d.kind} live={d.kind === 'train' ? drives : !busy} />
+          <Thing kind={d.kind} live={d.kind === 'train' ? drives : !busy} stage={d.stage} joy={joy?.id === d.id ? joy.at : 0} />
         </group>
       ))}
       {drives && <Train />}
@@ -707,7 +719,7 @@ export function Decorations({ items, hidden, busy, onTap }) {
 }
 
 // The decoration that is being placed, on a ring that is green where it fits and red where it does not.
-export function Ghost({ kind, x, z, turn, r, fits }) {
+export function Ghost({ kind, x, z, turn, r, fits, stage }) {
   const ref = useRef()
   useFrame(({ clock }) => {
     if (!still()) ref.current.position.y = 0.05 + Math.abs(Math.sin(clock.elapsedTime * 3)) * 0.06
@@ -716,7 +728,7 @@ export function Ghost({ kind, x, z, turn, r, fits }) {
   return (
     <group position={[x, groundAt(x, z), z]}>
       <group ref={ref} rotation-y={turn}>
-        <Thing kind={kind} />
+        <Thing kind={kind} stage={stage} />
       </group>
       <mesh rotation-x={-Math.PI / 2} position-y={0.04} renderOrder={5}>
         <ringGeometry args={[size, size + 0.09, 36]} />

@@ -134,7 +134,7 @@ export function PlaceBar({ kind, isNew, fits, overgrown, onTurn, onPut, onCancel
   )
 }
 
-export function DecorCard({ kind, onClose, onMove, onStore, onSay }) {
+export function DecorCard({ kind, children, onClose, onMove, onStore, onSay }) {
   const t = useT()
   const d = decorKind(kind)
   return (
@@ -151,6 +151,7 @@ export function DecorCard({ kind, onClose, onMove, onStore, onSay }) {
           <span lang="tr">{d.tr}</span>
         </div>
       </div>
+      {children}
       <div className="pip-stages">
         <button type="button" className="plot-sign" onClick={onMove}>
           <span aria-hidden="true">✋</span> {t('Move')}

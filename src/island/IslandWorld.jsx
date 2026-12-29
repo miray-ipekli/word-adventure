@@ -14,6 +14,7 @@ import Hero from './Hero.jsx'
 import { LAND_NAMES } from './buildings.js'
 import { GAME_ICONS, GAME_NAMES } from './FlatIsland.jsx'
 import Winter from './Winter.jsx'
+import { FOOD } from '../lib/pets.js'
 import { Decorations, Ghost } from './Decor.jsx'
 import { decorKind } from '../lib/decor.js'
 import { inTheWay } from './placing.js'
@@ -136,7 +137,7 @@ function Camera({ controls, visit, game, under, scene, look, wide }) {
       home.current = null
     } else if (look) {
       const land = look.at ?? LANDS.find((l) => l.id === look.id) ?? { x: 0, z: 0 }
-      const dist = look.at ? (tall ? 19 : 13) : tall ? 33 : 21
+      const dist = look.near ? (tall ? 6.5 : 5) : look.at ? (tall ? 19 : 13) : tall ? 33 : 21
       const at = new THREE.Vector3(land.x, 0, land.z + 0.6)
       to = { eye: at.clone().add(new THREE.Vector3(0, Math.sin(OVERVIEW) * dist, Math.cos(OVERVIEW) * dist)), look: at, shift: [0, 0] }
     } else return
@@ -292,6 +293,7 @@ const WISHING = { current: { talking: true } }
 // `visit` is the id of the plot (or 'castle') where a lesson, story or scene is going on, or null for the view
 // of the whole island. `flags` holds the ids of the plots whose exam was passed.
 // `broken` lists the mini games whose place is not repaired yet.
+// `hungry` are the animals that did not eat today, `joy` ({ id, at }) the one that has just got a bite.
 // `game` is the mini game that is open ('dive', 'falling', 'memory'), `under` tells that the dive is below
 // the water, and `scene` holds what the game shows. `stage` is how grown Pip is.
 // `wild` is what grows wild (wild.js), `cleared` the places where something has just gone.
@@ -300,7 +302,7 @@ const WISHING = { current: { talking: true } }
 // function that gives the middle of the view.
 // `hero` is the look of the explorer's character (look.js); it stands at the plot `heroAt`, or strolls at home.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
-export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, broken, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
+export default function IslandWorld({ plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, broken, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -339,7 +341,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
         <SkyDome />
         <Ground onTap={placing && onSpot} />
         <Sea onTap={placing && onSpot} />
-        <Decorations items={decor} busy={!calm} hidden={(d) => inTheWay(d, visited, game)} onTap={calm && !placing ? onDecor : null} />
+        <Decorations items={decor} busy={!calm} joy={joy} hidden={(d) => inTheWay(d, visited, game)} onTap={calm && !placing ? onDecor : null} />
         <WildThings chosen={active?.startsWith('wild-') ? active.slice(5) : null} items={wild} cleared={cleared} hidden={(w) => inTheWay(w, visited, game)} onTap={calm && !placing ? onWild : null} />
         {placing && <Ghost key={placing.kind} {...placing} r={decorKind(placing.kind).r} />}
         {['tree_single_A', 'tree_single_B', 'rock_single_C', 'palm'].map((k) => (
@@ -432,6 +434,15 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
           </Html>
         ))}
       {signs &&
+        !placing &&
+        hungry.filter((d) => active !== `meal-${d.id}`).map((d) => (
+          <Html key={d.id} position={[d.x, heightAt(d.x, d.z) + (d.kind === 'pony' ? 1.1 : 0.75) * [0.7, 0.85, 1][d.stage] + 0.25, d.z]} center zIndexRange={[18, 0]}>
+            <button type="button" className="pet-sign" aria-label={t('Feed it: {name}', { name: t.lang === 'tr' ? decorKind(d.kind).tr : decorKind(d.kind).en })} onClick={() => onFeed(d.id)}>
+              {FOOD[d.kind]}
+            </button>
+          </Html>
+        ))}
+      {signs &&
         GAME_SIGNS.map(({ id, at }) => (
           <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>
             <button type="button" className="plot-sign is-game" onClick={() => onGame(id)}>
@@ -439,7 +450,7 @@ export default function IslandWorld({ plots, open, look, onMist, active, visit, 
             </button>
           </Html>
         ))}
-      <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={calm ? 6 : 1} maxDistance={open.length > 1 ? 58 : 46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear(open)} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
+      <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={calm ? 4.5 : 1} maxDistance={open.length > 1 ? 58 : 46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear(open)} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
       <Camera controls={controls} visit={visited} game={game} under={under} scene={scene} look={look} wide={open.length > 1} />
       <Meter />
     </Canvas>
