@@ -76,6 +76,15 @@ export async function signedIn(page, data = explorer(), { world = false } = {}) 
 // A sign on the island (a building, the castle, a game).
 export const sign = (page, name) => page.locator('.plot-sign', { hasText: name }).first()
 export const menu = (page, name) => page.locator('.island-menu').getByRole('button', { name })
+
+// The card album, speaking and the family quest: on a phone they are behind "More".
+export async function openExtra(page, name) {
+  const more = menu(page, 'More')
+  await expect(menu(page, 'My words')).toBeVisible()
+  if (!(await more.isVisible())) return menu(page, name).click()
+  await more.click()
+  await card(page).getByRole('button', { name }).click()
+}
 export const card = (page) => page.locator('.island-card')
 
 // Starts a session from the quest card: 'Review 1 word', …

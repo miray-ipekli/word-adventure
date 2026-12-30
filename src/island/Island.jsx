@@ -970,6 +970,18 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
       const kept = keptOf(id)
       return <PresentCard kind={id} title={`🏆 ${t('Shelf complete!')}`} text={t('You collected everything on the shelf “{name}”. Only collectors get this, it is not for sale.', { name: t(DECOR_GROUPS.find((g) => g.id === set).name) })} flat={flat || !kept} onClose={close} onPut={() => hold(kept.kind, kept)} onSay={(text) => sound.on && speak(text)} />
     }
+    if (active === 'more')
+      return (
+        <MoreCard
+          family={family}
+          onClose={close}
+          onCard={pick}
+          onOpen={(page) => {
+            close()
+            onOpen(page)
+          }}
+        />
+      )
     if (active === 'quests') return <Quests profile={profile} week={week} onWeek={() => pick('week')} wishes={wishes} pets={decor.filter((d) => isPet(d.kind)).length} hungry={hungry} onFeed={openMeal} wild={flat ? null : wild.length} onWild={() => {
           const here = aim.current?.() ?? { x: 0, z: 0 }
           const [w] = [...wild].sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z))
@@ -1101,19 +1113,43 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   }
 }
 
+// These have no room in the menu of a phone. There they are in the card behind "More".
+function extraItems(t, family, onCard, onOpen) {
+  const week = weekStatus(family)
+  return [
+    ['🖼️', t('Card album'), null, () => onOpen('album')],
+    ['🎙️', t('Speaking'), null, () => onOpen('speak')],
+    ['🏴‍☠️', t('Family quest'), week.goal ? `${Math.min(100, Math.floor((week.total / week.goal) * 100))}%` : null, () => onCard('family')],
+  ]
+}
+
+function MoreCard({ family, onCard, onOpen, onClose }) {
+  const t = useT()
+  return (
+    <Card title={t('More')} onClose={onClose}>
+      <div className="more-items">
+        {extraItems(t, family, onCard, onOpen).map(([icon, name, badge, go]) => (
+          <button key={name} type="button" className="plot-sign" onClick={go}>
+            <span aria-hidden="true">{icon}</span> {name}
+            {badge && <span className="sign-level tabular">{badge}</span>}
+          </button>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
 // The buttons at the bottom: the lands to fly to, and everything that is not a place on the island.
 function Dock({ profile, wishes, family, flat, ready, open, onLand, onCard, onOpen }) {
   const t = useT()
   const due = dueCount(profile)
-  const week = weekStatus(family)
   const items = [
     ['📋', t('Quests'), due + wishes || null, () => onCard('quests')],
     // placing something needs the 3D island, finished loading
     ...(flat || !ready ? [] : [['🛒', t('Decorate'), null, () => onCard('shop')]]),
     ['📒', t('My words'), null, () => onOpen('words')],
-    ['🖼️', t('Card album'), null, () => onOpen('album')],
-    ['🎙️', t('Speaking'), null, () => onOpen('speak')],
-    ['🏴‍☠️', t('Family quest'), week.goal ? `${Math.min(100, Math.floor((week.total / week.goal) * 100))}%` : null, () => onCard('family')],
+    ...extraItems(t, family, onCard, onOpen).map((item) => [...item, 'is-extra']),
+    ['☰', t('More'), null, () => onCard('more'), 'is-more'],
   ]
   return (
     <div className="island-dock">
@@ -1127,8 +1163,8 @@ function Dock({ profile, wishes, family, flat, ready, open, onLand, onCard, onOp
         </nav>
       )}
       <nav className="island-menu" aria-label={t('Menu')}>
-        {items.map(([icon, name, badge, go]) => (
-          <button key={name} type="button" onClick={go}>
+        {items.map(([icon, name, badge, go, kind]) => (
+          <button key={name} type="button" className={kind} onClick={go}>
             <span aria-hidden="true">{icon}</span>
             <small>{name}</small>
             {badge && <b className="tabular">{badge}</b>}

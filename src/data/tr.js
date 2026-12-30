@@ -305,6 +305,7 @@ export default {
 
   // ---- Card album ----
   'Card album': 'Kart albümü',
+  More: 'Daha fazla',
   'Album pages': 'Albüm sayfaları',
   'Discover a word to get its card. Remember it on more days and it turns silver, then gold.':
     'Kelimeyi keşfedince kartını alırsın. Farklı günlerde hatırladıkça kart önce gümüş, sonra altın olur.',

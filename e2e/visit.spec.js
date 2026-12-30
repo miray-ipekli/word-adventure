@@ -1,7 +1,7 @@
 import { DECOR } from '../src/lib/decor.js'
 import { todayKey } from '../src/lib/progress.js'
 import { viewOf } from '../src/lib/visit.js'
-import { card, expect, explorer, menu, SETTLED, sign, signedIn, test } from './fixtures.js'
+import { card, expect, explorer, menu, openExtra, SETTLED, sign, signedIn, test } from './fixtures.js'
 
 test.use({ launchOptions: { args: ['--ignore-gpu-blocklist', '--use-angle=d3d11'] } })
 
@@ -41,7 +41,7 @@ async function answer(page, right = true) {
 test('visiting an island of the family, and leaving a present after three questions', async ({ page }) => {
   await cloud(page)
   await signedIn(page)
-  await menu(page, 'Family quest').click()
+  await openExtra(page, 'Family quest')
   const rows = card(page).locator('.visit-list li')
   await expect(rows.nth(0)).toContainText('Defne')
   await expect(rows.nth(0)).toContainText('3 buildings')
@@ -60,7 +60,7 @@ test('visiting an island of the family, and leaving a present after three questi
   await page.getByRole('button', { name: 'Back to my island' }).click()
   await expect(menu(page, 'Quests')).toBeVisible()
   expect(Object.keys((await saved(page)).village.visits)).toEqual([`defne_${todayKey()}`])
-  await menu(page, 'Family quest').click()
+  await openExtra(page, 'Family quest')
   await page.getByRole('button', { name: 'Visit Defne' }).click()
   await expect(page.getByText('Present brought today')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Bring a present' })).toHaveCount(0)
@@ -100,7 +100,7 @@ test('in 3D: the camera shows the other island, and comes back to the own one', 
   await signedIn(page, explorer({ light: 'day' }), { world: true })
   await expect(sign(page, 'Farm')).toBeVisible({ timeout: 40_000 })
   const shot = (name) => page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-visit-${name}.png` })
-  await menu(page, 'Family quest').click()
+  await openExtra(page, 'Family quest')
   await expect(card(page)).toContainText('3 buildings')
   await shot('list')
   await page.getByRole('button', { name: 'Visit Defne' }).click()

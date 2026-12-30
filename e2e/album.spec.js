@@ -1,5 +1,5 @@
 import { ALL_ITEMS } from '../src/data/topics.js'
-import { expect, explorer, menu, quest, sign, signedIn, test } from './fixtures.js'
+import { expect, explorer, menu, openExtra, quest, sign, signedIn, test } from './fixtures.js'
 
 const words = ALL_ITEMS.filter((w) => w.topic === 'animals' && w.level === 'beginner')
 const cards = Object.fromEntries(
@@ -9,7 +9,7 @@ const loaded = (img) => img.evaluate((el) => el.decode().then(() => el.naturalWi
 
 test('the album shows found cards by tier and keeps the others hidden', async ({ page }, testInfo) => {
   await signedIn(page, explorer({ cards }))
-  await menu(page, 'Card album').click()
+  await openExtra(page, 'Card album')
   await expect(page.locator('button.word-card')).toHaveCount(12)
   await expect(page.locator('.word-card.is-locked')).toHaveCount(words.length - 12)
   for (const tier of ['bronze', 'silver', 'gold']) await expect(page.locator(`.word-card.tier-${tier}`)).toHaveCount(4)
@@ -26,7 +26,7 @@ test('the album shows found cards by tier and keeps the others hidden', async ({
   await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-album-card.png` })
   await dialog.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Back to the island' }).click()
-  await expect(menu(page, 'Card album')).toBeVisible()
+  await expect(menu(page, 'My words')).toBeVisible()
 })
 
 test('a session shows the picture for a new word and after the answer, never in the question', async ({ page }, testInfo) => {

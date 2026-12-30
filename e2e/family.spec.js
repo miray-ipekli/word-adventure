@@ -1,6 +1,6 @@
 import { todayKey } from '../src/lib/progress.js'
 import { weekOf } from '../src/lib/family.js'
-import { expect, explorer, menu, shot, signedIn, test } from './fixtures.js'
+import { expect, explorer, openExtra, shot, signedIn, test } from './fixtures.js'
 
 const week = weekOf()
 const xp = (n) => ({ xpLog: { e2edevice1: { total: n, days: { [todayKey()]: n } } } })
@@ -23,7 +23,7 @@ test('the family reaches the goal together and finds a treasure once', async ({ 
   await shot(page, 'family-island', testInfo)
   await page.waitForTimeout(500)
   await page.reload()
-  await menu(page, 'Family quest').click()
+  await openExtra(page, 'Family quest')
   await expect(page.getByText('Family treasures: 1')).toBeVisible()
   await page.waitForTimeout(500)
   await expect(page.getByText('You did it together!')).toHaveCount(0)
@@ -31,7 +31,7 @@ test('the family reaches the goal together and finds a treasure once', async ({ 
 
 test('offline, this explorer alone does not win the week for the family', async ({ page }) => {
   await signedIn(page, explorer(xp(500)))
-  await menu(page, 'Family quest').click()
+  await openExtra(page, 'Family quest')
   await expect(page.locator('.family-total')).toHaveText('500 / 150 XP')
   await page.waitForTimeout(500)
   await expect(page.getByText('You did it together!')).toHaveCount(0)

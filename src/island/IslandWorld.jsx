@@ -7,6 +7,7 @@ import { Film, quality, SkyDome, SkyLight } from './Look.jsx'
 import { Butterflies, Motes } from './Particles.jsx'
 import { Bench, BeachPile, Building, Clouds, Extras, GROWN, Mist, Model, ModelCopies, Pier, Resident, Supplies, Walker } from './Things.jsx'
 import { Crates, PicnicTable, TableBenches, Undersea } from './GameScenes.jsx'
+import { Tag, TidySigns } from './Signs.jsx'
 import { useT } from '../lib/i18n.js'
 import { isWinter } from '../winter/season.js'
 import { PARTS, ROOF } from '../lib/village.js'
@@ -310,9 +311,9 @@ function Sign({ plot, lift: top, step, stage, level, icon, name, wish, active, o
   const t = useT()
   const lift = step === 0 ? 1 : stage < 2 ? 1.35 : stage < ROOF ? 2.25 : top * (level ? GROWN[level] / GROWN[3] : 1)
   return (
-    <Html position={[plot.x, heightAt(plot.x, plot.z) + lift, plot.z]} center zIndexRange={[20, 0]}>
+    <Tag at={[plot.x, heightAt(plot.x, plot.z) + lift, plot.z]} open={active}>
       <button type="button" className={`plot-sign ${step === 4 ? '' : 'is-empty'} ${active ? 'is-active' : ''}`} onClick={onTap}>
-        <span aria-hidden="true">{step === 4 ? icon : '🔨'}</span> {name}
+        <span aria-hidden="true">{step === 4 ? icon : '🔨'}</span> <span className="sign-name">{name}</span>
         {stage > 0 && <span className="sign-level">{stage < PARTS.length ? `${stage}/${PARTS.length}` : '★'}</span>}
         {wish && (
           <span className="sign-wish" role="img" aria-label={t('has a wish')}>
@@ -320,7 +321,7 @@ function Sign({ plot, lift: top, step, stage, level, icon, name, wish, active, o
           </span>
         )}
       </button>
-    </Html>
+    </Tag>
   )
 }
 
@@ -505,42 +506,43 @@ export default function IslandWorld({ guest, plots, open, look, onMist, active, 
       {signs &&
         !guest &&
         LANDS.filter((l) => !open.includes(l.id)).map((l) => (
-          <Html key={l.id} position={[l.x * 0.88, 2.6, l.z * 0.88]} center zIndexRange={[19, 0]}>
+          <Tag key={l.id} at={[l.x * 0.88, 2.6, l.z * 0.88]} z={19}>
             <button type="button" className="plot-sign is-mist" onClick={() => onMist(l.id)}>
-              <span aria-hidden="true">☁️</span> {t(LAND_NAMES[l.id])}
+              <span aria-hidden="true">☁️</span> <span className="sign-name">{t(LAND_NAMES[l.id])}</span>
             </button>
-          </Html>
+          </Tag>
         ))}
       {signs &&
         !placing &&
         hungry.filter((d) => ![`meal-${d.id}`, `name-${d.id}`].includes(active)).map((d) => (
-          <Html key={d.id} position={[d.x, heightAt(d.x, d.z) + (d.kind === 'pony' ? 1.1 : 0.75) * [0.6, 0.8, 1][d.stage] + 0.15, d.z]} center zIndexRange={[18, 0]}>
+          <Tag key={d.id} at={[d.x, heightAt(d.x, d.z) + (d.kind === 'pony' ? 1.1 : 0.75) * [0.6, 0.8, 1][d.stage] + 0.15, d.z]} z={18}>
             <button type="button" className="pet-sign" aria-label={t('Feed it: {name}', { name: d.name ?? (t.lang === 'tr' ? decorKind(d.kind).tr : decorKind(d.kind).en) })} onClick={() => onFeed(d.id)}>
               {FOOD[d.kind]}
             </button>
-          </Html>
+          </Tag>
         ))}
       {signs && week && (
-        <Html position={[MERCHANT.x, 2.65, MERCHANT.z]} center zIndexRange={[20, 0]}>
+        <Tag at={[MERCHANT.x, 2.65, MERCHANT.z]} open={active === 'week'}>
           <button type="button" className={`plot-sign is-week ${active === 'week' ? 'is-active' : ''}`} onClick={onWeek}>
-            <span aria-hidden="true">⛵</span> {t(week.theme.name)}
+            <span aria-hidden="true">⛵</span> <span className="sign-name">{t(week.theme.name)}</span>
             <span className="sign-level">{week.won ? '✓' : `${week.tasks.filter((x) => x.done).length}/3`}</span>
           </button>
-        </Html>
+        </Tag>
       )}
       {signs &&
         !guest &&
         GAME_SIGNS.map(({ id, at }) => (
-          <Html key={id} position={[at.x, at.y, at.z]} center zIndexRange={[20, 0]}>
+          <Tag key={id} at={[at.x, at.y, at.z]}>
             <button type="button" className="plot-sign is-game" onClick={() => onGame(id)}>
-              <span aria-hidden="true">{places[id] ? GAME_ICONS[id] : '🔧'}</span> {t(GAME_NAMES[id])}
+              <span aria-hidden="true">{places[id] ? GAME_ICONS[id] : '🔧'}</span> <span className="sign-name">{t(GAME_NAMES[id])}</span>
               {places[id] > 1 && <span className="sign-level">{'★'.repeat(places[id])}</span>}
             </button>
-          </Html>
+          </Tag>
         ))}
       <Controls controls={controls} open={open} calm={calm} />
       <Watch onLost={onLost} />
       <Camera controls={controls} visit={visited} game={game} under={under} scene={scene} look={look} wide={open.length > 1} />
+      {signs && <TidySigns />}
       <Meter />
     </Canvas>
   )

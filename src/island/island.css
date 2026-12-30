@@ -353,3 +353,21 @@
 .visit-gifts { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .visit-gifts .meal-choice { display: grid; justify-items: center; gap: 2px; }
 .visit-gifts .meal-choice span:first-child { font-size: 1.9rem; }
+
+/* ---------- On a phone ---------- */
+/* Round signs with only the icon; a red dot says that somebody has a wish. See Signs.jsx. */
+.sign-spot[data-small] .plot-sign { position: relative; justify-content: center; gap: 0; width: 44px; height: 44px; padding: 0; font-size: 1.3rem; }
+.sign-spot[data-small] :is(.sign-name, .sign-level) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sign-spot[data-small] .plot-sign > [aria-hidden] { line-height: 1; }
+.sign-spot[data-small] .sign-wish { position: absolute; top: -1px; right: -1px; width: 15px; height: 15px; margin: 0; border: 2px solid #fffdf6; font-size: 0; }
+.island-menu .is-more { display: none; }
+.more-items { display: grid; gap: 10px; }
+.more-items .plot-sign { min-height: 52px; padding: 6px 16px; gap: 12px; border: 2px solid #ead9b0; font-size: 1.05rem; }
+.more-items .sign-level { margin-left: auto; }
+@media (max-width: 560px) {
+  .island-menu { width: min(100%, 380px); }
+  .island-menu button { flex: 1 1 0; }
+  .island-menu small { white-space: nowrap; }
+  .island-menu .is-extra { display: none; }
+  .island-menu .is-more { display: grid; }
+}
