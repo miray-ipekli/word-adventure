@@ -47,6 +47,8 @@ export function glossParts(text, prefer = null) {
     else {
       const phrase = phrases.get(found[i].key)?.find((p) => starts(i, p.words) && joined(i, p.words.length))
       if (phrase) [count, tr] = [phrase.words.length, phrase.tr]
+      // the music group, not the list of a plane
+      else if (text.slice(found[i].at, found[i].end) === 'Manifest') tr = 'özel isim'
       else tr = meaningOf(found[i].key)
     }
     const { at } = found[i]

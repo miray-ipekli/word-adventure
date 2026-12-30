@@ -380,11 +380,11 @@ export const TOPICS = [
     },
   },
   {
-    id: 'music', name: 'Music & Manifest', icon: '🎤', color: '#E259C8',
+    id: 'music', name: 'Music', icon: '🎤', color: '#E259C8',
     words: {
       beginner: [
         ['music', 'müzik', 'I listen to music every day.'],
-        ['band', 'müzik grubu', 'Manifest is my favorite band.'],
+        ['band', 'müzik grubu', 'Manifest is a band with six singers.'],
         ['stage', 'sahne', 'The singers are on the stage.'],
         ['fan', 'hayran', 'I am a big fan of Manifest.'],
         ['loud', 'yüksek sesli', 'The music is very loud.'],
@@ -393,18 +393,18 @@ export const TOPICS = [
       intermediate: [
         ['concert', 'konser', 'We went to a Manifest concert.'],
         ['lyrics', 'şarkı sözleri', 'I know all the lyrics by heart.'],
-        ['album', 'albüm', 'Their new album is out.'],
-        ['choreography', 'koreografi', 'The choreography is hard to learn.'],
+        ['album', 'albüm', 'Manifestival is the first album by Manifest.'],
+        ['choreography', 'koreografi', 'I want to learn the choreography of a Manifest song.'],
         ['rehearsal', 'prova', 'They have a rehearsal before the show.'],
-        ['chart', 'müzik listesi', 'The song is number one on the chart.'],
+        ['chart', 'müzik listesi', 'Manifestival was number one on the chart.'],
       ],
       advanced: [
-        ['debut', 'ilk çıkış', 'The group made their debut on TV.'],
+        ['debut', 'ilk çıkış', 'Manifest made their debut in February 2025.'],
         ['catchy', 'akılda kalıcı', 'The chorus is really catchy.'],
         ['fandom', 'hayran kitlesi', 'Their fandom is growing fast.'],
         ['sold out', 'biletleri tükenmiş', 'The concert was sold out in minutes.'],
         ['music video', 'klip', 'The music video has millions of views.'],
-        ['perform', 'sahne almak', 'They perform in a different city each week.'],
+        ['perform', 'sahne almak', 'I want to see Manifest perform live.'],
       ],
     },
   },

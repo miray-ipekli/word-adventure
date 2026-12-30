@@ -20,7 +20,7 @@ export default {
   'Nature & Weather': 'Doğa & Hava',
   Animals: 'Hayvanlar',
   'Feelings & People': 'Duygular & İnsanlar',
-  'Music & Manifest': 'Müzik & Manifest',
+  Music: 'Müzik',
   'Sports & Health': 'Spor & Sağlık',
   'Movies & Series': 'Filmler & Diziler',
   'Shopping & Money': 'Alışveriş & Para',

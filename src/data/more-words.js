@@ -403,7 +403,7 @@ violin=keman=🎻=She plays the violin.
 trumpet=trompet=🎺=The trumpet is very loud.
 quiet=sessiz=🤫=This song is slow and quiet.
 night=gece=🌃=We dance all night.
-poster=poster, afiş=🖼️=I have a poster of my favorite singer.
+poster=poster, afiş=🖼️=I have a poster of Manifest in my room.
 microphone=mikrofon=🎤=He sings into the microphone.`,
   'music.intermediate': `
 melody=ezgi, melodi=🎵=I can't forget this melody.
@@ -412,7 +412,7 @@ composer=besteci=🎼=Mozart was a famous composer.
 award=ödül=🏆=The band won an award for this song.
 applause=alkış=👏=The applause lasted five minutes.
 record label=plak şirketi=💿=They signed with a big record label.
-performance=performans, gösteri=💃=Their performance was amazing.
+performance=performans, gösteri=💃=The dance performance by Manifest was amazing.
 volume=ses seviyesi=🔊=Please turn down the volume.
 duet=düet=👯=They sang a duet at the end.
 busker=sokak müzisyeni=🎸=A busker was playing near the station.
@@ -429,7 +429,7 @@ pitch=ses perdesi=🎚️=She can sing at a very high pitch.
 royalties=telif geliri=💰=The writer still earns royalties from the song.
 soundtrack=film müziği=🎞️=The soundtrack is better than the film.
 prodigy=harika çocuk=🧒=He was a child prodigy.
-discography=diskografi, albüm listesi=💽=I know their whole discography.
+discography=diskografi, albüm listesi=💽=I know the whole discography of Manifest.
 mesmerizing=büyüleyici=🌀=The dance was mesmerizing.`,
   'sports.beginner': `
 game=maç, oyun=🏟️=The game starts at three.
