@@ -495,8 +495,23 @@ function beam() {
   return t
 }
 
+// Lets the graphics card get everything under water ready in the background. It has to look like the dive for
+// that: with its fog and lights (they count although the sea is not shown), drawn into a picture of the film.
+let canvas = null
+function prepare(gl, set, camera, things) {
+  canvas ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  const [fog, to] = [set.fog, gl.getRenderTarget()]
+  set.fog = new THREE.Fog(SHALLOW.clone(), 9, 21)
+  gl.setRenderTarget(canvas)
+  gl.compileAsync(things, camera, set).catch(() => {}) // then it is made ready when it is first seen, as ever
+  gl.setRenderTarget(to)
+  set.fog = fog
+}
+
 // The sea below the pier: posts and sunlight at the top, a chest on the sand at the bottom. `place` is the level
 // of the pier: it decides how deep the sea is and what lies on the way.
+// It is made and prepared (see prepare) while the explorer is still on the island, and waits there unseen:
+// a first picture with a dozen new materials would stop the game just when Pip jumps in.
 export function Undersea({ scene, stage, moment, shown, place }) {
   const bottom = DEEP.bottom[place]
   const [wreck, pearl] = ['wreck', 'pearl'].map((id) => DIVES[place].finds.find((f) => f.id === id)).map((f) => f && diveLevel(f.at, place))
@@ -505,10 +520,18 @@ export function Undersea({ scene, stage, moment, shown, place }) {
   const rays = useRef()
   const level = useRef(0)
   const set = useThree((s) => s.scene)
+  const gl = useThree((s) => s.gl)
+  const camera = useThree((s) => s.camera)
+  const all = useRef()
   const light = useMemo(beam, [])
-  useEffect(() => () => light.dispose(), [light])
   useEffect(() => {
+    if (!shown) prepare(gl, set, camera, all.current)
+  }, [gl, set, camera, place])
+  useEffect(() => () => light.dispose(), [light])
+  // Before the next picture: one single picture of the island in this fog would have all its materials made anew.
+  useLayoutEffect(() => {
     if (!shown) return
+    level.current = 0
     const sky = set.background
     set.background = SHALLOW.clone()
     set.fog = new THREE.Fog(SHALLOW.clone(), 9, 21)
@@ -518,6 +541,7 @@ export function Undersea({ scene, stage, moment, shown, place }) {
     }
   }, [shown, set])
   useFrame(({ clock }, dt) => {
+    if (!shown) return
     const t = clock.elapsedTime
     level.current = damp(level.current, diveLevel(scene.current.depth, place), 2.4, Math.min(dt, 0.1))
     scene.current.level = level.current
@@ -533,6 +557,7 @@ export function Undersea({ scene, stage, moment, shown, place }) {
   })
   return (
     <group position-y={DEEP.y} visible={shown}>
+    <group ref={all}>
       <group ref={pip}>
         <Pip3D stage={stage} position={[0, -0.36, 0]} moment={moment} size={0.85} />
         <mesh>
@@ -592,6 +617,7 @@ export function Undersea({ scene, stage, moment, shown, place }) {
       <Coral x={-1.55} y={-bottom - 0.75} z={-0.6} color="#ff7a8a" size={1.25} />
       <Coral x={2.3} y={-bottom - 0.75} z={-1.3} color="#ffb347" size={1.5} />
       <Chest level={level} bottom={bottom} />
+    </group>
     </group>
   )
 }

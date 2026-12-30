@@ -1,6 +1,10 @@
+import { ALL_ITEMS } from '../src/data/topics.js'
 import { card, expect, explorer, sign, signedIn, test } from './fixtures.js'
 
 test.use({ launchOptions: { args: ['--ignore-gpu-blocklist', '--use-angle=d3d11'] } })
+
+const words = ALL_ITEMS.filter((w) => w.level === 'beginner' && w.kind === 'word').slice(0, 12)
+const cards = Object.fromEntries(words.map((w) => [w.id, { box: 2, due: Date.now() + 9e8, lapses: 0, right: 1, wrong: 0, focus: false, at: 1 }]))
 
 // How far the castle moves on the screen when the map is dragged; `during` happens while the finger is down.
 async function drag(page, dx, during) {
@@ -31,7 +35,7 @@ async function drag(page, dx, during) {
 const start = async (page) => {
   // a touch whose end nobody hears, like Safari does it now and then
   await page.addInitScript(() => window.addEventListener('pointerup', (e) => window.__deaf && e.stopImmediatePropagation(), true))
-  await signedIn(page, explorer({ light: 'day' }), { world: true })
+  await signedIn(page, explorer({ light: 'day', cards }), { world: true })
   await expect(sign(page, 'Castle')).toBeVisible({ timeout: 40_000 })
   await page.waitForTimeout(3000)
 }
@@ -71,6 +75,23 @@ test('after a lesson the map moves, also when it is touched while the camera fli
     expect(await drag(page, -60)).toBeLessThan(-25)
     expect(await drag(page, 60)).toBeGreaterThan(25)
   }
+})
+
+test('the sea is ready before the dive: nothing has to be made on the way in or out', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await start(page)
+  const programs = () => page.evaluate(() => window.__island.programs)
+  await page.waitForTimeout(4000)
+  const before = await programs()
+  await sign(page, 'Dive').click()
+  await expect(page.getByRole('button', { name: 'Dive!' })).toBeVisible()
+  await page.waitForTimeout(2500)
+  await page.getByRole('button', { name: 'Leave the dive' }).click()
+  await expect(sign(page, 'Castle')).toBeVisible()
+  await page.waitForTimeout(2500)
+  // it was 17 more when the island was drawn once in the fog of the sea
+  expect((await programs()) - before).toBeLessThan(6)
 })
 
 test('a lost picture comes back by itself, and the map moves', async ({ page }) => {

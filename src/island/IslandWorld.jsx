@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, events as pointerEvents } from '@react-three/fiber'
 import { Html, MapControls, PerformanceMonitor } from '@react-three/drei'
 import * as THREE from 'three'
@@ -298,7 +298,7 @@ function Meter() {
     s.n += 1
     const now = performance.now()
     if (now - s.from > 1000) {
-      window.__island = { fps: Math.round((s.n * 1000) / (now - s.from)), calls: gl.info.render.calls, triangles: gl.info.render.triangles, level: quality.level, dpr: gl.getPixelRatio() }
+      window.__island = { fps: Math.round((s.n * 1000) / (now - s.from)), calls: gl.info.render.calls, triangles: gl.info.render.triangles, programs: gl.info.programs.length, level: quality.level, dpr: gl.getPixelRatio() }
       window.__quality = quality
       seen.current = { n: 0, from: now }
     }
@@ -384,6 +384,13 @@ export default function IslandWorld({ guest, plots, open, look, onMist, active, 
   // Who has a wish waits at the door; the same person does not stroll around at that time.
   const asking = plots.filter((p) => p.wish).map((p) => ({ ...p, at: visitSpot(plotById(p.id)) }))
   const signs = ready && calm && !placing
+  // The sea below the pier is made ready together with the island; after the pier was repaired, a moment later.
+  const [deep, setDeep] = useState(!!places.dive)
+  useEffect(() => {
+    if (deep || !ready || !calm || !places.dive || guest) return
+    const timer = setTimeout(() => setDeep(true), 1500)
+    return () => clearTimeout(timer)
+  }, [deep, ready, calm, !places.dive, guest])
   aim.current = () => controls.current?.target ?? { x: 0, z: 0 }
   const pools = [
     ...PROPS.filter(([name]) => name === 'streetlight').map(([, x, z, turn, s]) => underLamp(x, z, turn, s)),
@@ -404,7 +411,7 @@ export default function IslandWorld({ guest, plots, open, look, onMist, active, 
         <SkyLight />
         <Film under={under} />
         <Ready onReady={onReady} />
-        {game === 'dive' && <Undersea scene={scene} stage={stage} moment={moment} shown={under} place={places.dive || 1} />}
+        {(game === 'dive' || deep) && <Undersea scene={scene} stage={stage} moment={moment} shown={under} place={places.dive || 1} />}
         <group visible={!under}>
         <SkyDome />
         <Ground onTap={placing && onSpot} />
