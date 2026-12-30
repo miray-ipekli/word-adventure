@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { checkTyped, distractors, gapSentence, QUESTION_LABEL } from '../lib/srs.js'
-import { caps, listen, matchWord, MIC_ERRORS, speak } from '../lib/speech.js'
+import { caps, listen, matchWord, MIC_ERRORS, speak, stopSpeaking } from '../lib/speech.js'
 import { play } from '../lib/sound.js'
 import { useT } from '../lib/i18n.js'
 import Glossed from './Glossed.jsx'
@@ -97,6 +97,8 @@ export function Question({ word, type: asked, profile, locked, onResult, onSwitc
   if (type === 'gap' && !gapSentence(word)) type = 'reverse'
   if (type === 'order' && !word.ex) type = profile.level === 'beginner' ? 'build' : 'type'
   const label = t(QUESTION_LABEL[type])
+  // the word, or the whole sentence without the gap
+  useReadAfter(locked, { reverse: word.en, build: word.en, type: word.en, gap: word.ex }[type])
   return (
     <div className="q-card">
       <span className="q-kicker">{label}</span>
@@ -117,6 +119,18 @@ export function Question({ word, type: asked, profile, locked, onResult, onSwitc
       {type === 'speak' && <SpeakQuestion word={word} locked={locked} onResult={onResult} onSkip={() => onSwitchType('type')} />}
     </div>
   )
+}
+
+// Reads the right English after the answer, when it was not to be heard before.
+function useReadAfter(answered, text) {
+  useEffect(() => {
+    if (!answered || !text) return
+    const timer = setTimeout(() => speak(text), 600) // after the sound for right or wrong
+    return () => {
+      clearTimeout(timer)
+      stopSpeaking()
+    }
+  }, [answered, text])
 }
 
 function ChoiceQuestion({ word, type, profile, locked, onResult }) {
@@ -264,6 +278,7 @@ export function SentenceBuilder({ sentence, locked, onResult }) {
   }, [tokens])
   const [placed, setPlaced] = useState([])
   const [done, setDone] = useState(false)
+  useReadAfter(done, sentence)
 
   const add = (tile) => {
     if (done || locked) return
