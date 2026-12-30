@@ -5,7 +5,7 @@ import { isSpecial } from '../lib/wardrobe.js'
 import { PICK_COUNT } from '../data/topics.js'
 import { play } from '../lib/sound.js'
 import { defaultLangForLevel, LangRoot, useT } from '../lib/i18n.js'
-import { Avatar, AvatarPicker, LangPicker, LangSwitch, LevelPicker, TopicPicker } from './Pickers.jsx'
+import { AvatarPicker, LangPicker, LangSwitch, LevelPicker, TopicPicker } from './Pickers.jsx'
 import { NewPin } from './PinPad.jsx'
 
 const STEPS = ['Explorer', 'Level', 'Topics', 'PIN']
@@ -76,13 +76,8 @@ function OnboardingSteps({ canCancel, busy, error, onCancel, onDone, step, setSt
 
         {step === 0 && (
           <section className="step">
-            <div className="step-head">
-              <Avatar avatar={form.avatar} color={form.color} size={84} />
-              <div>
-                <h2 className="title-lg">{t('Who is the explorer?')}</h2>
-                <p className="muted">{t('Each explorer has their own island, level and progress.')}</p>
-              </div>
-            </div>
+            <h2 className="title-lg">{t('Who is the explorer?')}</h2>
+            <p className="muted">{t('Each explorer has their own island, level and progress.')}</p>
             <label className="field">
               <span className="field-label">{t('Name')}</span>
               <input
@@ -95,8 +90,8 @@ function OnboardingSteps({ canCancel, busy, error, onCancel, onDone, step, setSt
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </label>
-            <span className="field-label">{t('Avatar')}</span>
-            <AvatarPicker avatar={form.avatar} look={form.look} color={form.color} onChange={(v) => setForm({ ...form, ...v })} />
+            <span className="field-label">{t('My character')}</span>
+            <AvatarPicker avatar={form.avatar} color={form.color} onChange={(v) => setForm({ ...form, ...v })} />
           </section>
         )}
 

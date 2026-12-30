@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useState } from 'react'
-import { changeLook, LOOK, LOOK_TABS, randomLook, readLook } from '../lib/look.js'
+import { changeLook, linesOf, LOOK, LOOK_TABS, randomLook, readLook } from '../lib/look.js'
 import { goalOf, owns, PRICED } from '../lib/wardrobe.js'
 import { play } from '../lib/sound.js'
 import { useT } from '../lib/i18n.js'
@@ -7,6 +7,9 @@ import HeroPicture from './HeroPicture.jsx'
 
 const LOOK_HATS = LOOK.find((l) => l.id === 'hat').parts
 const HeroStage = lazy(() => import('../island/HeroStage.jsx'))
+
+// What the small picture of a choice shows.
+const SHOWS = { mood: 'near', face: 'near', hair: 'hair', hat: 'face', back: 'back', shoes: 'feet' }
 
 // Without 3D the rest of the wardrobe still works.
 class Mirror extends Component {
@@ -19,7 +22,8 @@ class Mirror extends Component {
 
 // Dresses the explorer's own character. Every piece shows its English word, so the clothes teach too.
 // Special pieces only show when `profile` owns them; with `shop` the others can be tried on too.
-export default function Wardrobe({ look, onChange, profile, shop = false, start = 'hair' }) {
+// `big` puts the character in the middle, in front of the colour `stage`.
+export default function Wardrobe({ look, onChange, profile, shop = false, start = 'face', big = false, stage }) {
   const t = useT()
   const [tab, setTab] = useState(start)
   const now = readLook(look)
@@ -28,11 +32,11 @@ export default function Wardrobe({ look, onChange, profile, shop = false, start 
     onChange(text)
   }
   return (
-    <div className="wardrobe">
-      <div className="wardrobe-mirror">
+    <div className={`wardrobe ${big ? 'is-big' : ''}`}>
+      <div className="wardrobe-mirror" style={stage ? { '--stage': stage } : undefined}>
         <Mirror>
           <Suspense fallback={<div className="hero-stage" />}>
-            <HeroStage look={look} back={now.back} />
+            <HeroStage look={look} back={now.back} near={tab === 'face' || tab === 'hair'} />
           </Suspense>
         </Mirror>
         <button type="button" className="btn btn-small wardrobe-dice" onClick={() => set(randomLook(Math.random, (part) => owns(profile, part)))}>
@@ -48,7 +52,7 @@ export default function Wardrobe({ look, onChange, profile, shop = false, start 
           ))}
         </div>
         <div className="wardrobe-lines" role="tabpanel">
-          {LOOK.filter((line) => line.tab === tab).map((line) => (
+          {linesOf(tab).map((line) => (
             <div key={line.id} role="radiogroup" aria-label={t(line.name)}>
               <h3>{t(line.name)}</h3>
               <div className={line.colors ? 'wardrobe-colors' : 'wardrobe-parts'}>
@@ -65,7 +69,7 @@ export default function Wardrobe({ look, onChange, profile, shop = false, start 
                     <button key={item} type="button" role="radio" aria-checked={on} aria-label={`${t(line.name)} ${n + 1}`} className={`color-dot ${on ? 'is-on' : ''}`} style={{ background: item }} onClick={() => set(next)} />
                   ) : (
                     <button key={item} type="button" role="radio" aria-checked={on} aria-label={t(item)} className={`wardrobe-part ${on ? 'is-on' : ''} ${locked ? 'is-locked' : ''}`} onClick={() => set(next)}>
-                      <HeroPicture look={line.id === 'hair' ? changeLook(next, 'hat', 0) : next} kind={line.id === 'back' ? 'back' : ['hair', 'face', 'hat'].includes(line.id) ? 'face' : 'body'} />
+                      <HeroPicture look={line.id === 'hair' ? changeLook(next, 'hat', 0) : next} kind={SHOWS[line.id] ?? 'body'} />
                       <b lang="en">{item}</b>
                       {t(item) !== item && <small>{t(item)}</small>}
                       {locked && <span className="wardrobe-lock">{goal ? `🎯 ${goal.have}/${goal.need}` : `🪙 ${PRICED[part]}`}</span>}

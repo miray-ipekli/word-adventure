@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { PICK_COUNT } from '../data/topics.js'
 import { caps } from '../lib/speech.js'
 import { LangRoot, langOf, useT } from '../lib/i18n.js'
+import { lookOf } from '../lib/look.js'
 import { AvatarPicker, LangPicker, LevelPicker, TopicPicker } from './Pickers.jsx'
 import { NewPin } from './PinPad.jsx'
 
@@ -33,8 +34,7 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
   const t = useT()
   const [form, setForm] = useState({
     name: profile.name,
-    avatar: profile.avatar,
-    ...(profile.look ? { look: profile.look } : {}),
+    avatar: lookOf(profile),
     color: profile.color,
     level: profile.level,
     topics: profile.topics,
@@ -100,7 +100,7 @@ function SettingsPage({ profile, lang, onLang, onSave, onChangePin, onDelete, on
             <span className="field-label">{t('Name')}</span>
             <input id="settings-name" className="input" maxLength={20} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </label>
-          <AvatarPicker profile={profile} avatar={form.avatar} look={form.look} color={form.color} onChange={(v) => setForm({ ...form, ...v })} />
+          <AvatarPicker profile={profile} avatar={form.avatar} color={form.color} onChange={(v) => setForm({ ...form, ...v })} />
         </section>
 
         <section className="panel sticker">

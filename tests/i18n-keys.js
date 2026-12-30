@@ -12,7 +12,6 @@ import { PARTS } from '../src/lib/village.js'
 import { DECOR_GROUPS } from '../src/lib/decor.js'
 import { LOOK, LOOK_TABS } from '../src/lib/look.js'
 import { GOALS } from '../src/lib/wardrobe.js'
-import { AVATAR_GROUPS } from '../src/lib/storage.js'
 
 const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]))
 
@@ -56,7 +55,6 @@ export function dataKeys() {
     ...Object.values(GOALS).map((g) => g.text),
     ...LOOK.flatMap((l) => [l.name, ...(l.names ?? [])]),
     ...LOOK_TABS.map((x) => x.name),
-    ...AVATAR_GROUPS.map((g) => g.name),
     ...PIECES.map((p) => p.name),
     ...Object.values(BUILDINGS).map((b) => b.name),
     ...Object.values(LAND_NAMES),

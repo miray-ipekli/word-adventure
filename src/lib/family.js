@@ -5,6 +5,7 @@
 // Each explorer's public card carries `weeks` (their XP in the last few weeks) and `wins` (the won
 // weeks they know of). A won week is written down by whoever sees it first and then copied by the
 // others, so it stays won even when a late joiner raises the goal or an explorer is deleted.
+import { lookOf } from './look.js'
 import { todayKey } from './progress.js'
 
 export const XP_EACH = 150
@@ -67,7 +68,7 @@ const xpIn = (card, week) => {
 
 // Everyone's cards, with this explorer's own replaced by what is on this device right now.
 export function familyCards(cards, profile, day = todayKey()) {
-  const me = { id: profile.id, name: profile.name, avatar: profile.avatar, color: profile.color, ...familyFields(profile, day) }
+  const me = { id: profile.id, name: profile.name, avatar: lookOf(profile), color: profile.color, ...familyFields(profile, day) }
   return [me, ...cards.filter((c) => c.id !== profile.id)]
 }
 

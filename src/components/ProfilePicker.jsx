@@ -42,7 +42,7 @@ export default function ProfilePicker({ profiles, status, lang, onLang, onUnlock
                 setPicked(p)
               }}
             >
-              <Avatar avatar={p.avatar} color={p.color} size={72} />
+              <Avatar who={p} size={72} />
               <span className="profile-name">{p.name}</span>
               <span className="chip">{t(levelName(p.level))}</span>
               <span className="profile-meta">
@@ -101,7 +101,7 @@ function UnlockDialog({ profile, onUnlock, onClose }) {
   return (
     <Modal label={t('Enter PIN for {name}', { name: profile.name })} onClose={onClose}>
       <div className="unlock">
-        <Avatar avatar={profile.avatar} color={profile.color} size={84} />
+        <Avatar who={profile} size={84} />
         <h2 className="title-lg">{t('Hi {name}!', { name: profile.name })}</h2>
         <p className="muted">{t('Enter your PIN to continue your adventure.')}</p>
         <PinPad busy={busy || wait > 0} error={wait ? t('Too many tries. Wait {n} s.', { n: wait }) : error} onComplete={submit} />

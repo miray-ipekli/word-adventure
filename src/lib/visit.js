@@ -33,7 +33,7 @@ const GAMES = ['dive', 'falling', 'memory']
 export function viewOf(profile) {
   const places = layout(profile)
   return {
-    look: lookOf(profile) ?? '',
+    look: lookOf(profile),
     pip: mascotStage(strongCount(profile)).id,
     hearts: heartsOf(profile),
     open: openRegions(profile),

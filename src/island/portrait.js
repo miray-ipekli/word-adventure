@@ -1,10 +1,10 @@
-// Pictures of the explorer's character, taken from the real 3D model: the face for the avatar, and the
-// whole body for the wardrobe. One small renderer draws them one after another and goes away when idle.
+// Pictures of the explorer's character, taken from the real 3D model: the face for the avatar, and what
+// a choice changes for the wardrobe. One small renderer draws them one after another and goes away when idle.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { HERO, statue } from './hero.js'
 
-const FRAMES = { face: { w: 160, h: 160, y: 1.68, half: 0.69 }, body: { w: 120, h: 156, y: 1.15, half: 1.2 }, back: { w: 120, h: 156, y: 1.33, half: 1.4, turn: 2.65 } }
+const FRAMES = { face: { w: 160, h: 160, y: 1.68, half: 0.69 }, near: { w: 160, h: 160, y: 1.63, half: 0.5 }, hair: { w: 160, h: 160, y: 1.68, half: 0.8 }, feet: { w: 160, h: 160, y: 0.24, half: 0.4, turn: 0.5 }, body: { w: 120, h: 156, y: 1.15, half: 1.2 }, back: { w: 120, h: 156, y: 1.33, half: 1.4, turn: 2.65 } }
 const IDLE = 4000
 
 let stage = null

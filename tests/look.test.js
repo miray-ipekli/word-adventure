@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { changeLook, isLook, LOOK, LOOK_TABS, lookOf, randomLook, readLook, writeLook } from '../src/lib/look.js'
-import { mergeProgress, newProgress, publicFields } from '../src/lib/progress.js'
+import { changeLook, isLook, linesOf, LOOK, LOOK_TABS, lookOf, randomLook, readLook, writeLook } from '../src/lib/look.js'
+import { missingParts } from '../src/lib/wardrobe.js'
+import { newProgress, publicFields } from '../src/lib/progress.js'
 
 test('a look survives saving, and always fits the 16 characters of the database', () => {
   for (let i = 0; i < 300; i++) {
@@ -33,15 +34,31 @@ test('every part has a name, a tab, and a model in the file', () => {
   }
 })
 
-test('the character stays when an animal becomes the picture, and only the picture is public', () => {
+test('a character saved before moods and shoes keeps its looks', () => {
+  const old = readLook('@2214221316240')
+  assert.deepEqual([old.skin, old.hat, old.back, old.mood, old.shoes], [2, 2, 0, 0, 0])
+})
+
+test('every line is shown in exactly one tab', () => {
+  assert.deepEqual(LOOK_TABS.flatMap((x) => linesOf(x.id)).map((l) => l.id).sort(), LOOK.map((l) => l.id).sort())
+  for (const tab of LOOK_TABS) for (const line of linesOf(tab.id)) assert.equal(line.tab, tab.id)
+})
+
+test('whoever had an animal or a photo gets a character: the own one, or always the same ready-made one', () => {
   const look = randomLook()
   const base = newProgress({ id: 'x', name: 'M', avatar: look, color: '#fff', level: 'beginner', topics: [] }, 1)
   assert.equal(lookOf(base), look)
-  const animal = { ...base, avatar: '🦊', look, settingsAt: 5 }
-  assert.equal(lookOf(animal), look)
-  assert.equal(lookOf({ avatar: '🦊' }), null)
-  assert.equal(mergeProgress(base, animal).look, look)
-  assert.equal(mergeProgress(animal, base).look, look)
-  assert.equal('look' in publicFields(animal), false)
-  for (const v of Object.values(mergeProgress(base, { ...base }))) assert.notEqual(v, undefined)
+  assert.equal(lookOf({ ...base, avatar: '🦊', look }), look)
+  assert.equal(publicFields({ ...base, avatar: '🦊', look }).avatar, look, 'the family sees the character too')
+  const seen = new Set()
+  for (let i = 0; i < 200; i++) {
+    const ready = lookOf({ id: 'id' + i, avatar: 'mf:mina' })
+    assert.equal(ready, lookOf({ id: 'id' + i, avatar: '🦊' }))
+    assert.equal(ready.length, 1 + LOOK.length)
+    assert.equal(writeLook(readLook(ready)), ready)
+    assert.deepEqual(missingParts({}, ready), [], ready)
+    seen.add(ready)
+  }
+  assert.ok(seen.size > 6)
+  assert.ok(isLook(lookOf({})))
 })

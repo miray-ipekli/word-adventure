@@ -12,6 +12,7 @@
 // - the island keeps every building of both copies (see mergeVillage)
 // - mini games keep the best score, and today's rewarded games per device
 
+import { lookOf } from './look.js'
 import { mergeVillage } from './village.js'
 
 export const SETTINGS = ['name', 'avatar', 'look', 'color', 'level', 'topics', 'dailyGoal', 'micOn', 'lang', 'light', 'closed']
@@ -98,7 +99,7 @@ export function rankInfo(xp) {
 export function publicFields(p, now = Date.now()) {
   return {
     name: p.name,
-    avatar: p.avatar,
+    avatar: lookOf(p),
     color: p.color,
     level: p.level,
     rank: rankInfo(totalXp(p)).rank,

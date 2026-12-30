@@ -5,19 +5,19 @@ test.use({ launchOptions: { args: ['--ignore-gpu-blocklist', '--use-angle=d3d11'
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('word-adventure.cache.e2etest001')).data)
 const LOOK = '@2214221316240'
 
-test('without 3D the character can still be made, and an animal can stay the picture', async ({ page }) => {
+test('without 3D the character can still be changed, and it takes the place of an old animal picture', async ({ page }) => {
   await signedIn(page, explorer())
   await page.locator('.island-who').click()
   await card(page).getByRole('button', { name: 'My character' }).click()
+  await card(page).getByRole('radio', { name: 'Winking' }).click()
+  await card(page).getByRole('tab', { name: 'Hair' }).click()
   await card(page).getByRole('radio', { name: 'Braids' }).click()
   await card(page).getByRole('tab', { name: 'Clothes' }).click()
   await card(page).getByRole('radio', { name: 'Hoodie' }).click()
-  await card(page).getByLabel('Also use it as my profile picture').uncheck()
+  await card(page).getByRole('radio', { name: 'Wellies' }).click()
   await card(page).getByRole('button', { name: 'Save' }).click()
   await expect(card(page)).toHaveCount(0)
-  const p = await saved(page)
-  expect(p.avatar).toBe('🦊')
-  expect(p.look).toMatch(/^@...8.2/)
+  expect((await saved(page)).avatar).toMatch(/^@...8.2.{7}32$/)
 })
 
 test('in 3D: the character lives on the island, changes clothes and comes along to a lesson', async ({ page }, testInfo) => {
@@ -33,13 +33,16 @@ test('in 3D: the character lives on the island, changes clothes and comes along 
   await picture('island')
   await page.locator('.island-who').click()
   await card(page).getByRole('button', { name: 'My character' }).click()
-  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(9, { timeout: 20_000 })
+  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(13, { timeout: 20_000 }) // 8 moods, 5 things on the face
+  await picture('face')
+  await card(page).getByRole('tab', { name: 'Hair' }).click()
+  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(15, { timeout: 20_000 })
   await expect(card(page).locator('.hero-stage canvas')).toBeVisible()
   await page.waitForTimeout(1500)
   await picture('hair')
   await card(page).getByRole('tab', { name: 'Clothes' }).click()
   await card(page).getByRole('radio', { name: 'Dungarees' }).click()
-  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(10, { timeout: 20_000 })
+  await expect(card(page).locator('.wardrobe-part img')).toHaveCount(20, { timeout: 20_000 })
   await page.waitForTimeout(1200)
   await picture('clothes')
   await card(page).getByRole('button', { name: 'Save' }).click()
@@ -54,8 +57,10 @@ test('in 3D: the character lives on the island, changes clothes and comes along 
 test('a new explorer starts with an own character', async ({ page }, testInfo) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Create your explorer|New explorer/ }).first().click()
-  await expect(page.locator('.step-head img.hero-picture')).toBeVisible({ timeout: 20_000 })
-  await expect(page.locator('.wardrobe-part img')).toHaveCount(9, { timeout: 20_000 })
+  await expect(page.locator('.hero-stage canvas')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.wardrobe-part img')).toHaveCount(12, { timeout: 20_000 })
+  // only the own character is left: no animals and no photos
+  await expect(page.locator('.onboarding')).not.toContainText(/Animals|Manifest/)
   await page.waitForTimeout(1500)
   await page.screenshot({ path: `e2e/screenshots/${testInfo.project.name}-hero-new.png`, fullPage: true })
 })

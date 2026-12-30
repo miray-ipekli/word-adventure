@@ -57,7 +57,7 @@ export function VisitList({ profile, family, onVisit }) {
           const n = open ? Object.keys(view.plots).length : 0
           return (
             <li key={c.id}>
-              <Avatar avatar={c.avatar} color={c.color} size={40} />
+              <Avatar who={c} size={40} />
               <div>
                 <strong>{c.name}</strong>
                 <span className="muted">
@@ -220,7 +220,7 @@ export function Visit({ profile, guest, seen, onSeen, flat, onSay, onGave, onLea
     <>
       <header className="island-top">
         <p className="island-who is-guest">
-          <Avatar avatar={guest.avatar} color={guest.color} size={36} />
+          <Avatar who={guest} size={36} />
           <span>{t('Island of {name}', { name: guest.name })}</span>
         </p>
         <p className="island-purse">

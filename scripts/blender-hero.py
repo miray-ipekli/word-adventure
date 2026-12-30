@@ -1,5 +1,6 @@
 # Builds the parts of the explorer's own character (head, hair, clothes, hats ...).
-#   blender -b --factory-startup --python scripts/blender-hero.py -- public/models/hero.glb
+#   blender -b --factory-startup --python scripts/blender-hero.py -- hero-big.glb
+#   node scripts/pack-hero.mjs hero-big.glb public/models/hero.glb
 # Everything is modelled in the T-pose of the residents' skeleton (see src/island/hero.js, which puts the
 # chosen parts together, gives them their colours and ties them to the bones). A part is one object; its
 # materials are only names of colours ("skin", "hair", "top" ...). Vertex colours hold the soft shadows.
@@ -154,13 +155,22 @@ def melt(part, cuts=(), voxel=0.02, faces=1500, smooth=5):
     ob.data.materials.append(material(part.slots[0]))
     for p in ob.data.polygons:
         p.use_smooth, p.material_index = True, 0
+    ob.data.validate()
     return ob
+
+
+def jaw(p):
+    """The round cheeks and the smaller chin; p is a point from the middle of the head."""
+    t = max(0, -p.y / SIZE[1] - 0.15) / 0.85
+    cheek = 0.025 * math.exp(-((p.y + 0.14) / 0.12) ** 2)
+    return Vector((p.x * (1 - 0.15 * t * t + cheek), p.y, p.z * (1 - 0.05 * t * t + cheek * 0.5)))
 
 
 def on_head(x, y, out=1.0):
     """The point of the face at x, y (from the middle of the head)."""
     k = max(0, 1 - abs(x / SIZE[0]) ** ROUND - abs(y / SIZE[1]) ** ROUND) ** (1 / ROUND)
-    return Vector((HEAD[0] + x * out, HEAD[1] + y * out, HEAD[2] + SIZE[2] * k * out))
+    q = jaw(Vector((x, y, SIZE[2] * k)))
+    return Vector((HEAD[0] + q.x * out, HEAD[1] + q.y * out, HEAD[2] + q.z * out))
 
 
 def facing(x, y):
@@ -177,19 +187,123 @@ def scaled(k):
 def head():
     p = Part('head')
     p.ball(HEAD, SIZE, 'skin', ROUND, (32, 22))
+    for v in p.bm.verts:
+        q = jaw(Vector((v.co.x, v.co.z - HEAD[1], -v.co.y)))
+        v.co = swap((q.x, q.y + HEAD[1], q.z))
     p.up([(1.1, 0.12, 0.11), (1.3, 0.12, 0.11)], 'skin', 12)
     for s in (1, -1):
         p.ball((s * 0.475, 1.58, -0.01), (0.055, 0.085, 0.06), 'skin', seg=(12, 8))
-        at, q = on_head(s * 0.165, -0.035), facing(s * 0.165, -0.035)
-        p.ball(at, (0.068, 0.1, 0.022), 'ink', turn=q, seg=(16, 10))
-        p.ball(at + q @ Vector((0, -0.02, 0.012)), (0.048, 0.06, 0.016), 'eye', turn=q, seg=(14, 8))
-        p.ball(at + q @ Vector((0.017, 0.036, 0.02)), (0.021, 0.026, 0.009), 'white', turn=q, seg=(10, 6))
-        p.ball(at + q @ Vector((-0.016, -0.036, 0.024)), (0.009, 0.01, 0.006), 'white', turn=q, seg=(8, 6))
-        p.ball(on_head(s * 0.27, -0.165), (0.05, 0.032, 0.01), 'blush', turn=facing(s * 0.27, -0.165), seg=(14, 6))
-        p.tube([on_head(s * (0.10 + 0.045 * i), 0.1 + 0.022 * math.sin(i / 3 * math.pi), 1.012) for i in range(4)], [0.008, 0.015, 0.015, 0.008], 'brow', 6)
-    p.ball(on_head(0, -0.11), (0.032, 0.026, 0.03), 'skin', seg=(12, 8))
-    p.tube([on_head(-0.07 + 0.02 * i, -0.185 - 0.03 * math.sin(i / 7 * math.pi), 1.004) for i in range(8)], [0.006] + [0.0115] * 6 + [0.006], 'mouth', 6)
+        p.ball((s * 0.505, 1.58, 0.022), (0.022, 0.048, 0.034), 'blush', seg=(10, 6))
+        p.ball(fade('blush', on_head(s * 0.285, -0.155), facing(s * 0.285, -0.155), 0.075, 0.052), (0.075, 0.052, 0.004), 'blush', turn=facing(s * 0.285, -0.155), seg=(18, 12))
+    p.ball(on_head(0, -0.105), (0.029, 0.022, 0.024), 'skin', seg=(12, 8))
     return p.object()
+
+
+# Where a colour changes inside a shape: the middle of the shape, its direction and its size.
+FADES = {}
+
+
+def fade(slot, at, q, rx, ry):
+    FADES.setdefault(slot, []).append((swap(at), q.copy(), rx, ry))
+    return at
+
+
+EYE = (0.17, -0.04)
+
+
+# The slots that begin with "eye" are pressed flat when the character blinks (src/island/hero.js).
+def open_eye(p, s, k=1.0):
+    x, y = s * EYE[0], EYE[1]
+    at, q = on_head(x, y), facing(x, y)
+    def put(px, py, pz, r, slot, seg):
+        p.ball(at + q @ Vector((px, py, pz)), r, slot, turn=q, seg=seg)
+    put(0, 0, 0, (0.076 * k, 0.105 * k, 0.02), 'eyeInk', (20, 12))
+    iris = fade('eye', at + q @ Vector((0, -0.012, 0.009)), q, 0.06 * k, 0.083 * k)
+    p.ball(iris, (0.06 * k, 0.083 * k, 0.016), 'eye', turn=q, seg=(18, 12))
+    put(0, -0.004, 0.017, (0.031, 0.043, 0.012), 'eyeInk', (14, 8))
+    put(0.021, 0.042, 0.023, (0.024, 0.029, 0.009), 'eyeWhite', (12, 8))
+    put(-0.024, -0.044, 0.021, (0.012, 0.014, 0.007), 'eyeWhite', (8, 6))
+    # the lid with its lashes
+    lid = [math.radians(a) for a in (158, 135, 110, 85, 60, 35, 14)]
+    p.tube([at + q @ Vector((s * math.cos(a) * 0.08 * k, math.sin(a) * 0.109 * k, 0.012)) for a in lid], [0.005, 0.009, 0.0115, 0.013, 0.014, 0.013, 0.006], 'eyeInk', 6)
+    for a, l in ((38, 0.034), (17, 0.03)):
+        a = math.radians(a)
+        d = Vector((s * math.cos(a), math.sin(a), 0))
+        b = Vector((d.x * 0.08 * k, d.y * 0.109 * k, 0.012))
+        p.tube([at + q @ b, at + q @ (b + d * l * 0.6 + Vector((0, 0.003, 0))), at + q @ (b + d * l + Vector((0, 0.011, 0)))], [0.0095, 0.007, 0.002], 'eyeInk', 6)
+
+
+def closed_eye(p, s, up=1, w=0.074, h=0.05):
+    pts = []
+    for i in range(9):
+        a = i / 8 * math.pi
+        pts.append(on_head(s * EYE[0] + math.cos(a) * w, EYE[1] - 0.015 * up + up * math.sin(a) * h, 1.012))
+    p.tube(pts, [0.006, 0.012, 0.014, 0.015, 0.015, 0.015, 0.014, 0.012, 0.006], 'ink', 6)
+    if up < 0:
+        for x in (0.045, 0.072):
+            p.tube([on_head(s * (EYE[0] + x), EYE[1] - 0.02 - 0.4 * (0.074 - x), 1.012), on_head(s * (EYE[0] + x + 0.018), EYE[1] - 0.045 - 0.4 * (0.074 - x), 1.014)], [0.009, 0.003], 'ink', 6)
+
+
+def brow(p, s, up=0.0, tilt=0.0):
+    p.tube([on_head(s * (0.105 + 0.04 * i), 0.112 + up + tilt * (i / 4 - 0.5) + 0.02 * math.sin((i + 0.6) / 4.6 * math.pi), 1.014) for i in range(5)], [0.009, 0.016, 0.017, 0.014, 0.006], 'brow', 6)
+
+
+# A flat shape that lies on the face; `line` is its edge.
+def patch(p, line, slot, out):
+    cx, cy = sum(x for x, _ in line) / len(line), sum(y for _, y in line) / len(line)
+    p.faces([[on_head(cx + (x - cx) * k, cy + (y - cy) * k, o) for x, y in line] for k, o in ((1, out - 0.02), (1, out), (0.6, out), (0.2, out))], slot)
+
+
+def smile(p, w=0.078, deep=0.036, y=-0.19, lift=0.0):
+    p.tube([on_head(w * (i / 5 - 1), y - deep * math.sin(i / 10 * math.pi) + lift * (i / 10 - 0.3), 1.006) for i in range(11)], [0.0065] + [0.0115] * 9 + [0.0065], 'mouth', 6)
+
+
+def laugh(p, w=0.088, h=0.095, y=-0.165):
+    line = [(math.cos(a) * w, y - (0.012 * math.sin(a / 1) if a < math.pi else 0) - (abs(math.sin(a)) ** 0.8 * h if a > math.pi else 0)) for a in [i / 24 * TAU for i in range(24)]]
+    patch(p, line, 'mouthIn', 1.006)
+    patch(p, [(math.cos(i / 14 * TAU) * w * 0.52, y - h * 0.78 + math.sin(i / 14 * TAU) * h * 0.2) for i in range(14)], 'tongue', 1.012)
+    teeth = [(w * 0.8 * (i / 5 - 1), y - 0.011) for i in range(11)]
+    patch(p, teeth + [(x * 0.93, y - 0.03) for x, _ in teeth[::-1]], 'white', 1.014)
+    p.tube([on_head(x, yy, 1.008) for x, yy in line], 0.0075, 'mouth', 6, loop=True)
+
+
+def moods():
+    def one(name, eyes, mouth, brows=((0, 0), (0, 0))):
+        p = Part('mood_' + name)
+        for s, eye, (up, tilt) in zip((1, -1), eyes, brows):
+            eye(p, s)
+            brow(p, s, up, tilt)
+        mouth(p)
+        return p.object()
+    def happy(p, s): closed_eye(p, s, 1)
+    def asleep(p, s): closed_eye(p, s, -1, 0.07, 0.04)
+    def wide(p, s): open_eye(p, s, 1.09)
+    def oh(p):
+        ring = [(math.cos(i / 16 * TAU) * 0.036, -0.215 + math.sin(i / 16 * TAU) * 0.046) for i in range(16)]
+        patch(p, ring, 'mouthIn', 1.006)
+        patch(p, [(x * 0.66, -0.235 + (y + 0.215) * 0.42) for x, y in ring], 'tongue', 1.012)
+        p.tube([on_head(x, y, 1.008) for x, y in ring], 0.0105, 'mouth', 6, loop=True)
+    def cheeky(p):
+        smile(p, 0.082, 0.03, -0.185)
+        at, q = on_head(0.022, -0.238), facing(0.022, -0.238)
+        p.ball(at, (0.034, 0.038, 0.02), 'tongue', 2.4, (14, 8), q)
+        p.tube([at + q @ Vector((0, 0.024, 0.0195)), at + q @ Vector((0, -0.012, 0.021))], [0.003, 0.002], 'mouth', 5)
+    def smirk(p): smile(p, 0.066, 0.024, -0.2, 0.05)
+    def yawn(p):
+        ring = [(math.cos(i / 14 * TAU) * 0.022, -0.21 + math.sin(i / 14 * TAU) * 0.018) for i in range(14)]
+        patch(p, ring, 'mouthIn', 1.006)
+        p.tube([on_head(x, y, 1.008) for x, y in ring], 0.009, 'mouth', 6, loop=True)
+    both = (open_eye, open_eye)
+    return [
+        one('smile', both, smile),
+        one('grin', both, laugh, ((0.012, 0), (0.012, 0))),
+        one('laugh', (happy, happy), lambda p: laugh(p, 0.098, 0.112), ((0.025, -0.01), (0.025, -0.01))),
+        one('wink', (open_eye, happy), lambda p: laugh(p, 0.074, 0.07), ((0.02, 0), (-0.012, 0))),
+        one('surprised', (wide, wide), oh, ((0.045, -0.012), (0.045, -0.012))),
+        one('cheeky', both, cheeky, ((0.022, 0), (0.004, 0.012))),
+        one('cool', both, smirk, ((0.034, 0.012), (-0.006, 0.03))),
+        one('sleepy', (asleep, asleep), yawn, ((0.004, -0.03), (0.004, -0.03))),
+    ]
 
 
 def hands():
@@ -380,8 +494,9 @@ def dungarees():
 
 
 # ---- Hair ----
-def cap(p, k=1.09, back=0.0):
-    p.ball((0, HEAD[1] + 0.012, HEAD[2] - 0.012 - back), scaled(k), 'hair', ROUND, (28, 20))
+# Hair is made of single strands that lie over each other on a thin cap.
+def cap(p, k=1.045):
+    p.ball((0, HEAD[1] + 0.012, HEAD[2] - 0.012), scaled(k), 'hair', ROUND, (28, 20))
 
 
 def face_cut(w=0.4, top=0.21, low=-0.6, n=2.6):
@@ -399,86 +514,99 @@ def below(y, z=None):
     return p
 
 
-def lock(p, points, r):
-    n = len(points)
-    p.tube(points, [r * (0.55 + 0.45 * math.sin((i + 0.6) / n * math.pi)) if i < n - 1 else r * 0.12 for i in range(n)], 'hair', 10)
+def around(deg, y, out=1.08, keep=-0.05):
+    """A point on the hair: `deg` 0 is the front, 90 the left side, 180 the back; `y` from the middle of
+    the head. Below `keep` it hangs straight down."""
+    a = math.radians(deg)
+    q = power((math.sin(a), 0, math.cos(a)), ROUND)
+    r = max(0.0, 1 - abs(max(y, keep) / (SIZE[1] * out)) ** ROUND) ** (1 / ROUND)
+    high = y * (1 + 0.09 * max(0, y) / SIZE[1])  # a bit of volume on top
+    return Vector((q.x * SIZE[0] * out * r, HEAD[1] + high, q.z * SIZE[2] * out * r - 0.012))
 
 
-def fringe(p, side=1, n=5, low=0.13, w=0.3, r=0.085):
+def curve(points, n):
+    """n points on a soft line through the given ones."""
+    p = [Vector(x) for x in points]
+    p = [p[0] * 2 - p[1]] + p + [p[-1] * 2 - p[-2]]
+    out = []
     for i in range(n):
-        x = w * (i / (n - 1) * 2 - 1)
-        a = on_head(x * 0.45 + side * 0.1, 0.36, 1.05)
-        b = on_head(x * 0.85 + side * 0.03, 0.25, 1.07)
-        c = on_head(x - side * 0.05, low + 0.03 * abs(i - n / 2), 1.055)
-        lock(p, [a, (a + b) / 2 + Vector((0, 0.02, 0.02)), b, (b + c) / 2 + Vector((0, 0, 0.012)), c], r)
+        t = i / (n - 1) * (len(p) - 3)
+        k = min(int(t), len(p) - 4)
+        t -= k
+        a, b, c, d = p[k:k + 4]
+        out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out
 
 
-def hair_short():
-    p = Part('hair_short')
-    cap(p)
-    fringe(p, 1, 5, 0.17, 0.27)
-    return melt(p, [face_cut(0.41, 0.2), below(1.47)])
+def strand(p, points, wide, thick=None, rings=8, sides=8, root=0.55, tip=0.62, end=0.06, slot='hair'):
+    thick = thick or wide * 0.55
+    line = curve(points, rings)
+    out = []
+    for i, at in enumerate(line):
+        t = i / (rings - 1)
+        k = root + (1 - root) * math.sin(min(1, t / 0.45) * math.pi / 2)
+        if t > tip:
+            k *= max(end, (1 - ((t - tip) / (1 - tip)) ** 1.7))
+        along = (line[min(i + 1, rings - 1)] - line[max(i - 1, 0)]).normalized()
+        away = Vector((at.x, max(0, at.y - HEAD[1]), at.z + 0.012))
+        away = away - along * away.dot(along)
+        away = away.normalized() if away.length > 1e-4 else along.orthogonal().normalized()
+        side = along.cross(away)
+        out.append([tuple(at + side * math.cos(b / sides * TAU) * wide * k + away * math.sin(b / sides * TAU) * thick * (0.5 + 0.5 * k)) for b in range(sides)])
+    p.faces(out, slot)
 
 
-def hair_messy():
-    p = Part('hair_messy')
-    cap(p, 1.08)
-    fringe(p, -1, 5, 0.15, 0.3, 0.09)
-    for i in range(26):
-        a, h = i * 2.4, 0.12 + 0.88 * ((i * 0.618) % 1)
-        d = Vector((math.cos(a) * math.sqrt(1 - h * h * 0.96), h, math.sin(a) * math.sqrt(1 - h * h * 0.96)))
-        if d.z > 0.45 and d.y < 0.72:
-            continue
-        q = Vector((d.x * SIZE[0], d.y * SIZE[1], d.z * SIZE[2]))
-        side = Vector((d.z, 0.35, -d.x)) * 0.12
-        c = Vector(HEAD)
-        lock(p, [c + q * 0.95 - side, c + q * 1.13, c + q * 1.24 + side * 0.7, c + q * 1.3 + side * 1.6], 0.1)
-    return melt(p, [face_cut(0.413, 0.193), below(1.433)], faces=1900, smooth=4, voxel=0.023)
+CROWN = 0.455
 
 
-def hair_bob():
-    p = Part('hair_bob')
-    cap(p, 1.1)
-    for i in range(17):
-        a = math.pi * (0.86 + 1.28 * i / 16)
-        d = Vector((math.cos(a) * 0.5, 0, math.sin(a) * 0.46))
-        lock(p, [Vector((d.x * 0.9, 1.75, d.z * 0.9)), Vector((d.x, 1.55, d.z)), Vector((d.x * 1.04, 1.38, d.z * 1.04)), Vector((d.x * 0.95, 1.27, d.z * 0.95)), Vector((d.x * 0.8, 1.22, d.z * 0.8))], 0.1)
-    fringe(p, 0, 6, 0.12, 0.31, 0.08)
-    return melt(p, [face_cut(0.385, 0.19, -0.7), below(1.225)], faces=1700)
+# Strands from the crown down, side by side, from `a` to `b` degrees. `low` gives how far down each one goes.
+def shell(p, a, b, n, low, out=1.1, wide=0.1, tuck=0.0, twist=0.0, keep=-0.05):
+    for i in range(n):
+        d = a + (b - a) * i / (n - 1)
+        e = low(d) if callable(low) else low
+        o = out + (0.022 if i % 2 else 0)
+        ys = [CROWN, 0.41, 0.28, 0.1] + ([e] if e > -0.1 else [-0.1, (e - 0.1) / 2, e])
+        pts = [around(d + twist * j / len(ys), y, o - (0.03 if j == 0 else 0) - (tuck if y == e else 0), keep) for j, y in enumerate(ys)]
+        strand(p, pts, wide, rings=9 if e < -0.1 else 7)
 
 
-def hair_long():
-    p = Part('hair_long')
-    cap(p, 1.1)
-    for i in range(15):
-        a = math.pi * (0.95 + 1.1 * i / 14)
-        d = Vector((math.cos(a) * 0.5, 0, math.sin(a) * 0.45))
-        end = 0.78 + 0.05 * math.cos(i * 2.2)
-        lock(p, [Vector((d.x * 0.9, 1.75, d.z * 0.9)), Vector((d.x, 1.5, d.z)), Vector((d.x * 0.84, 1.25, d.z * 0.9 - 0.02)), Vector((d.x * 0.7, 1.05, d.z * 0.74 - 0.05)), Vector((d.x * 0.56, end + 0.05, d.z * 0.68 - 0.06))], 0.1)
-    for s in (1, -1):
-        for i in range(3):
-            x = 0.07 + i * 0.1
-            lock(p, [on_head(s * 0.02, 0.38, 1.05), on_head(s * x, 0.3, 1.08), on_head(s * (x + 0.1), 0.2, 1.08), on_head(s * min(0.4, x + 0.2), 0.04, 1.06)], 0.09)
-    return melt(p, [face_cut(0.375, 0.21, -0.75)], faces=2000)
+# Strands over the forehead: `tips` are the points (x, y) of the face where they end.
+def fringe(p, tips, part=0.0, wide=0.085, bend=0.0, top=0.4, out=1.085):
+    for i, (x, y) in enumerate(tips):
+        o = out + (0.018 if i % 2 else 0)
+        root = Vector((part + (x - part) * 0.12, HEAD[1] + top + 0.105, -0.08))
+        a = on_head(part + (x - part) * 0.55 - bend * 0.6, 0.35, o) + Vector((0, 0.032, 0))
+        b = on_head(part + (x - part) * 0.88 - bend, (0.345 + y) / 2 + 0.03, o + 0.012) + Vector((0, 0.012, 0))
+        strand(p, [root, a, b, on_head(x, y, o - 0.035)], wide, rings=8)
 
 
-def hair_ponytail():
-    p = Part('hair_ponytail')
-    cap(p, 1.075)
-    fringe(p, 1, 4, 0.18, 0.25, 0.08)
-    lock(p, [(0, 1.86, -0.4), (0, 1.93, -0.56), (0.01, 1.86, -0.72), (0.02, 1.66, -0.79), (0.0, 1.42, -0.74), (-0.03, 1.2, -0.63)], 0.17)
-    ob = melt(p, [face_cut(0.41, 0.21), below(1.44, -0.52)], faces=1700)
-    return with_band(ob, [((0, 1.885, -0.475), (0, 0.35, -1), 0.085)])
+# Strands that are combed from the edge of the hair to one point.
+def combed(p, to, degs, wide=0.085, out=1.075, more=()):
+    to = Vector(to)
+    for i, a in enumerate([around(d, hairline(d), out - 0.025) for d in degs] + list(more)):
+        rel = [(a.lerp(to, k) - Vector((0, HEAD[1], -0.012))) for k in (0.35, 0.7)]
+        mid = []
+        for k, v in enumerate(rel):
+            r = (abs(v.x / SIZE[0]) ** ROUND + abs(v.y / SIZE[1]) ** ROUND + abs(v.z / SIZE[2]) ** ROUND) ** (1 / ROUND)
+            mid.append(Vector((0, HEAD[1], -0.012)) + v * ((out + (0.02 if i % 2 else 0)) / r))
+        strand(p, [a, *mid, to], wide, rings=8, root=0.5, tip=0.75, end=0.4)
 
 
-def with_band(ob, bands):
-    p = Part('bands')
-    p.slot('trim')
-    for at, way, r in bands:
-        q = Vector((0, 0, 1)).rotation_difference(Vector(way).normalized())
-        p.tube([tuple(Vector(at) + q @ Vector((math.cos(i / 14 * TAU) * r, math.sin(i / 14 * TAU) * r, 0))) for i in range(14)], 0.034, 'trim', 8, loop=True)
-    o = p.object()
-    name = ob.name
+def hairline(d):
+    d = abs((d + 180) % 360 - 180)
+    return 0.27 if d < 40 else 0.27 - 0.24 * (d - 40) / 40 if d < 80 else 0.03 if d < 105 else 0.03 - 0.24 * min(1, (d - 105) / 35)
+
+
+# The strands on the cap, whose edge at the face is cut away.
+def finish(p, cuts=(), faces=560, k=1.05):
+    c = Part('cap')
+    cap(c, k)
+    ob = melt(c, list(cuts or [face_cut(0.49, 0.29), below(1.44)]) + [below(1.59, 0.0)], faces=faces, voxel=0.03, smooth=2)
+    return join(ob, p)
+
+
+def join(ob, p):
+    o, name = p.object(), p.name
     bpy.ops.object.select_all(action='DESELECT')
     o.select_set(True)
     ob.select_set(True)
@@ -488,41 +616,352 @@ def with_band(ob, bands):
     return ob
 
 
+def band(p, at, way, r, thick=0.03):
+    q = Vector((0, 0, 1)).rotation_difference(Vector(way).normalized())
+    p.tube([tuple(Vector(at) + q @ Vector((math.cos(i / 14 * TAU) * r, math.sin(i / 14 * TAU) * r, 0))) for i in range(14)], thick, 'trim', 8, loop=True)
+
+
+def bun(p, at, r, way=(0, 1, 0)):
+    at = Vector(at)
+    q = Vector((0, 0, 1)).rotation_difference(Vector(way).normalized())
+    p.ball(at, r * 0.86, 'hair', 2, (14, 10))
+    # wound up strands
+    for k, (h, w) in enumerate(((-0.5, 0.86), (-0.12, 1.06), (0.26, 0.96), (0.56, 0.66))):
+        p.tube([at + q @ Vector((math.cos(i / 16 * TAU + k) * r * w * 0.74, math.sin(i / 16 * TAU + k) * r * w * 0.74, r * h + r * 0.13 * math.sin(i / 16 * TAU))) for i in range(16)], r * 0.29, 'hair', 7, loop=True)
+    p.ball(at + q @ Vector((0, 0, r * 0.74)), r * 0.36, 'hair', 2, (10, 6))
+
+
+def short_sides(d):
+    d = abs((d + 180) % 360 - 180)
+    return 0.0 if d < 78 else 0.05 if d < 104 else -0.2 + 0.02 * math.sin(d)
+
+
+def hair_short():
+    p = Part('hair_short')
+    shell(p, 62, 298, 15, short_sides, 1.09, 0.1)
+    fringe(p, [(-0.4, 0.06), (0.4, 0.06), (-0.33, 0.17), (0.34, 0.15), (-0.2, 0.215), (0.24, 0.185), (-0.07, 0.22), (0.1, 0.2)], -0.12, 0.092, -0.05)
+    return finish(p)
+
+
+def hair_messy():
+    p = Part('hair_messy')
+    shell(p, 62, 298, 13, lambda d: short_sides(d) + 0.03 * math.sin(d * 7), 1.09, 0.105)
+    fringe(p, [(-0.41, 0.03), (0.41, 0.05), (-0.31, 0.12), (0.33, 0.17), (-0.17, 0.19), (0.2, 0.13), (0.02, 0.2)], 0.08, 0.09, 0.06)
+    for i in range(30):
+        a, h = i * 2.39996 + 0.4, 0.3 + 0.69 * ((i * 0.618) % 1)
+        d = Vector((math.cos(a) * math.sqrt(1 - h * h * 0.96), h, math.sin(a) * math.sqrt(1 - h * h * 0.96)))
+        if d.z > 0.45 and d.y < 0.75:
+            continue
+        q = power(d, ROUND)
+        q = Vector((q.x * SIZE[0], q.y * SIZE[1], q.z * SIZE[2]))
+        side = Vector((d.z, 0.45, -d.x)) * (0.1 if i % 3 else -0.1)
+        side.y = abs(side.y)
+        c = Vector((0, HEAD[1], -0.012))
+        strand(p, [c + q * 0.98 - side, c + q * 1.1 - side * 0.2, c + q * 1.17 + side * 0.8, c + q * 1.21 + side * 1.7], 0.09, 0.05, rings=7, tip=0.35)
+    return finish(p)
+
+
+def hair_bob():
+    p = Part('hair_bob')
+    for o, n in ((1.1, 15),):
+        shell(p, 58, 302, n, lambda d: -0.36 - 0.03 * math.cos(math.radians(d - 180)), o, 0.115, 0.13)
+    fringe(p, [(-0.38, 0.1), (0.38, 0.1), (-0.29, 0.155), (0.29, 0.155), (-0.18, 0.18), (0.18, 0.18), (-0.06, 0.185), (0.06, 0.19)], 0, 0.082, 0)
+    return finish(p, [face_cut(0.42, 0.29), below(1.42)])
+
+
+def long_sides(p, low, wave=0.0, n=15, wide=0.1):
+    for i in range(n):
+        d = 62 + 236 * i / (n - 1)
+        e = low + 0.05 * math.cos(i * 2.2)
+        o = 1.1 + (0.024 if i % 2 else 0)
+        pts = [around(d, CROWN, o - 0.03), around(d, 0.41, o), around(d, 0.27, o), around(d, 0.05, o)]
+        m = 6 if wave else 4
+        for j in range(1, m + 1):
+            t = j / m
+            y = 0.05 + (e - 0.05) * t
+            q = around(d, -0.05, o)
+            # over the shoulders to the back
+            r = 1 - 0.3 * min(1, t * 1.15) + (0.1 * t if wave else 0)
+            q = Vector((q.x * r, HEAD[1] + y, q.z * r - 0.05 * t))
+            if wave:
+                turn = math.radians(d)
+                q += Vector((math.cos(turn), 0, -math.sin(turn))) * wave * math.sin(j * 1.9 + i * 0.6) + Vector((math.sin(turn), 0, math.cos(turn))) * wave * 0.9 * math.cos(j * 1.9 + i * 0.6)
+            pts.append(q)
+        strand(p, pts, wide, rings=13 if wave else 11, tip=0.7)
+
+
+def hair_long():
+    p = Part('hair_long')
+    long_sides(p, -0.82)
+    fringe(p, [(-0.4, -0.02), (0.4, -0.02), (-0.365, 0.1), (0.36, 0.1), (-0.27, 0.19), (0.27, 0.19), (-0.14, 0.27), (0.14, 0.27)], 0, 0.085, 0)
+    return finish(p, [face_cut(0.42, 0.29), below(1.4)])
+
+
+def hair_wavy():
+    p = Part('hair_wavy')
+    long_sides(p, -0.62, 0.035, 14, 0.112)
+    fringe(p, [(0.41, -0.06), (-0.41, 0.0), (0.38, 0.08), (-0.34, 0.13), (0.28, 0.17), (-0.22, 0.22), (0.13, 0.21), (-0.1, 0.27)], -0.16, 0.092, -0.04)
+    return finish(p, [face_cut(0.42, 0.29), below(1.4)])
+
+
+def hair_ponytail():
+    p = Part('hair_ponytail')
+    tie = (0, 1.9, -0.47)
+    combed(p, tie, range(-170, 190, 20))
+    fringe(p, [(0.38, 0.06), (0.32, 0.15), (0.2, 0.2), (-0.38, 0.1), (0.07, 0.235)], -0.2, 0.075, -0.05)
+    for i, (x, z, e) in enumerate(((0, 0, 1.12), (0.09, 0.03, 1.2), (-0.09, 0.03, 1.18), (0.05, -0.06, 1.24), (-0.05, -0.06, 1.22))):
+        strand(p, [tie, (x * 0.6, 1.98, -0.6 + z), (x, 1.86, -0.74 + z), (x * 1.3, 1.6, -0.79 + z), (x * 1.1, 1.38, -0.72 + z), (x * 0.5 + 0.02, e, -0.6 + z)], 0.1, 0.075, rings=11, tip=0.6)
+    band(p, (0, 1.925, -0.52), (0, 0.5, -1), 0.075)
+    return finish(p, [face_cut(0.43, 0.29), below(1.45)])
+
+
+def parted(p, s, to, wide=0.085):
+    """One half of the head, combed to `to`."""
+    # from the parting, which runs over the head from the forehead to the neck
+    line = []
+    for i in range(9):
+        a = math.radians(38 + 170 * i / 8)
+        q = power((0, math.sin(a), math.cos(a)), ROUND) * 1.05
+        line.append(Vector((s * 0.012, HEAD[1] + q.y * SIZE[1], q.z * SIZE[2] - 0.012)))
+    combed(p, to, [s * d for d in (28, 50, 74, 100, 128, 152)], wide, more=line)
+
+
 def hair_buns():
     p = Part('hair_buns')
-    cap(p, 1.075)
-    fringe(p, 0, 6, 0.14, 0.3, 0.075)
     for s in (1, -1):
-        p.ball((s * 0.34, 2.08, -0.06), (0.17, 0.165, 0.16), 'hair', 2)
-        lock(p, [on_head(s * 0.38, 0.2, 1.05), on_head(s * 0.43, 0.02, 1.07), on_head(s * 0.435, -0.12, 1.06)], 0.06)
-    ob = melt(p, [face_cut(0.405, 0.2), below(1.46)], faces=1800)
-    return with_band(ob, [((s * 0.285, 1.975, -0.045), (s * 0.5, 1, 0), 0.105) for s in (1, -1)])
+        parted(p, s, (s * 0.29, 1.99, -0.05))
+        bun(p, (s * 0.35, 2.1, -0.06), 0.165, (s * 0.5, 1, 0))
+        band(p, (s * 0.285, 1.985, -0.055), (s * 0.5, 1, 0), 0.11, 0.028)
+        strand(p, [around(s * 58, 0.2, 1.05), around(s * 64, 0.06, 1.08), around(s * 62, -0.1, 1.07), around(s * 57, -0.2, 1.05)], 0.05)
+    fringe(p, [(-0.2, 0.19), (0.2, 0.19), (-0.07, 0.205), (0.08, 0.2)], 0, 0.07, 0)
+    return finish(p, [face_cut(0.43, 0.29), below(1.46)])
+
+
+def hair_topbun():
+    p = Part('hair_topbun')
+    combed(p, (0, 2.1, -0.08), range(-170, 190, 20), 0.09)
+    bun(p, (0, 2.205, -0.09), 0.19)
+    band(p, (0, 2.095, -0.085), (0, 1, 0), 0.115, 0.03)
+    for s in (1, -1):
+        strand(p, [around(s * 56, 0.24, 1.05), around(s * 64, 0.08, 1.08), around(s * 62, -0.1, 1.08), around(s * 55, -0.24, 1.05)], 0.045)
+    return finish(p, [face_cut(0.43, 0.29), below(1.46)])
+
+
+def hair_pigtails():
+    p = Part('hair_pigtails')
+    for s in (1, -1):
+        tie = Vector((s * 0.47, 1.8, -0.1))
+        parted(p, s, tie)
+        for x, z, e in ((0, 0, 1.15), (0.06, 0.05, 1.18), (0.06, -0.06, 1.17), (-0.03, 0.07, 1.2), (-0.02, -0.08, 1.18)):
+            strand(p, [tie, tie + Vector((s * (0.13 + x), 0.09, z * 0.6)), tie + Vector((s * (0.22 + x), -0.06, z)), tie + Vector((s * (0.21 + x), -0.32, z * 1.3)), Vector((s * (0.6 + x * 0.6), e, -0.06 + z * 0.6))], 0.088, 0.07, rings=12, tip=0.35)
+        band(p, tie + Vector((s * 0.05, 0.03, 0)), (s, 0.5, 0), 0.075, 0.032)
+    fringe(p, [(-0.33, 0.14), (0.33, 0.14), (-0.2, 0.18), (0.2, 0.18), (-0.07, 0.19), (0.07, 0.195)], 0, 0.08, 0)
+    return finish(p, [face_cut(0.43, 0.29), below(1.46)])
+
+
+def hair_side():
+    p = Part('hair_side')
+    shell(p, 62, 298, 15, short_sides, 1.09, 0.1)
+    fringe(p, [(-0.42, 0.03), (-0.38, 0.13), (-0.31, 0.21), (0.42, 0.0), (0.4, 0.09), (0.35, 0.16), (0.26, 0.2), (0.15, 0.235), (0.02, 0.26)], -0.25, 0.098, -0.06, out=1.11)
+    return finish(p)
+
+
+def hair_spiky():
+    p = Part('hair_spiky')
+    shell(p, 66, 294, 13, short_sides, 1.08, 0.1)
+    c = Vector((0, HEAD[1], -0.012))
+    for row, (h, n, long) in enumerate(((0.66, 8, 0.15), (0.86, 9, 0.2), (0.975, 6, 0.22))):
+        for i in range(n):
+            a = math.pi * ((i + 0.5) / n if row < 2 else (i + 0.3) / n) if row == 0 else (i + 0.5 * row) / n * TAU
+            d = Vector((math.cos(a) * math.sqrt(1 - h * h), h, math.sin(a) * math.sqrt(1 - h * h)))
+            q = power(d, ROUND)
+            q = Vector((q.x * SIZE[0], q.y * SIZE[1], q.z * SIZE[2]))
+            up = Vector((d.x * 0.9 + 0.12 * math.sin(i * 5), 0.85, d.z * 0.5 - 0.25)).normalized()
+            strand(p, [c + q * 0.93, c + q * 1.06 + up * long * 0.25, c + q * 1.08 + up * long * 0.65, c + q * 1.06 + up * long + Vector((0, 0, -0.05))], 0.1, 0.075, rings=7, root=0.95, tip=0.1)
+    fringe(p, [(-0.4, 0.09), (0.4, 0.09), (-0.32, 0.22), (0.32, 0.22), (-0.16, 0.25), (0.17, 0.25), (0.0, 0.245)], 0, 0.085, 0)
+    return finish(p)
+
+
+def puffs(p, n, out, r, front):
+    for i in range(n):
+        y = 1 - (i + 0.5) / n * 1.5
+        a = i * 2.39996
+        d = Vector((math.cos(a) * math.sqrt(max(0, 1 - y * y)), y, math.sin(a) * math.sqrt(max(0, 1 - y * y))))
+        if d.z > 0.35 and d.y < front:
+            continue
+        p.ball(Vector(HEAD) + Vector((d.x * SIZE[0], d.y * SIZE[1], d.z * SIZE[2])) * out, r + 0.02 * rnd.random(), 'hair', 2, (12, 8))
 
 
 def hair_curly():
     p = Part('hair_curly')
     cap(p, 1.07)
-    n = 74
-    for i in range(n):
-        y = 1 - (i + 0.5) / n * 1.45
+    puffs(p, 84, 1.13, 0.098, 0.45)
+    return melt(p, [face_cut(0.4, 0.2)], faces=3400, smooth=1, voxel=0.019)
+
+
+def hair_afro():
+    p = Part('hair_afro')
+    p.ball((0, HEAD[1] + 0.09, -0.06), (0.63, 0.57, 0.55), 'hair', 2.1, (30, 20))
+    for i in range(150):
+        y = 1 - (i + 0.5) / 150 * 1.7
         a = i * 2.39996
-        d = Vector((math.cos(a) * math.sqrt(max(0, 1 - y * y)), y, math.sin(a) * math.sqrt(max(0, 1 - y * y))))
-        if d.z > 0.35 and d.y < 0.45:
-            continue
-        p.ball(Vector(HEAD) + Vector((d.x * SIZE[0], d.y * SIZE[1], d.z * SIZE[2])) * 1.12, 0.115 + 0.02 * rnd.random(), 'hair', 2, (12, 8))
-    return melt(p, [face_cut(0.4, 0.2)], faces=2600, smooth=2)
+        k = math.sqrt(max(0, 1 - y * y))
+        p.ball((math.cos(a) * k * 0.62, HEAD[1] + 0.09 + y * 0.56, -0.06 + math.sin(a) * k * 0.54), 0.062, 'hair', 2, (10, 6))
+    return melt(p, [face_cut(0.41, 0.225, -0.75)], faces=3600, smooth=1, voxel=0.021)
 
 
 def hair_braids():
     p = Part('hair_braids')
-    cap(p, 1.075)
     for s in (1, -1):
-        lock(p, [on_head(s * 0.01, 0.4, 1.04), on_head(s * 0.16, 0.31, 1.07), on_head(s * 0.31, 0.18, 1.07), on_head(s * 0.42, 0.0, 1.05)], 0.1)
-        for i in range(5):
-            p.ball((s * (0.46 - i * 0.02), 1.42 - i * 0.115, 0.03 + i * 0.03), (0.09 - i * 0.004, 0.078, 0.085 - i * 0.004), 'hair', 2, (14, 8))
-        p.ball((s * 0.375, 0.79, 0.17), (0.05, 0.075, 0.05), 'hair', 2, (12, 8))
-    ob = melt(p, [face_cut(0.4, 0.215)], faces=2000, voxel=0.018, smooth=2)
-    return with_band(ob, [((s * 0.38, 0.875, 0.158), (0, 1, 0), 0.052) for s in (1, -1)])
+        parted(p, s, (s * 0.46, 1.5, 0.0))
+        for i in range(7):
+            at = Vector((s * (0.475 - i * 0.014), 1.45 - i * 0.082, 0.01 + i * 0.024))
+            k = 1 - i * 0.045
+            for side in (1, -1):
+                q = Matrix.Rotation(side * 0.6, 3, 'Z').to_quaternion()
+                p.ball(at + Vector((side * 0.034 * k, 0.02 if side > 0 else -0.02, 0.012 * side)), (0.05 * k, 0.076 * k, 0.062 * k), 'hair', 2, (12, 8), q)
+        end = Vector((s * 0.375, 0.875, 0.178))
+        band(p, end + Vector((0, 0.01, 0)), (0, 1, 0), 0.042, 0.024)
+        for x, z in ((0, 0.02), (0.035, -0.01), (-0.035, -0.01)):
+            strand(p, [end + Vector((x * 0.3, 0.02, z * 0.3)), end + Vector((x, -0.06, z)), end + Vector((x * 0.8, -0.15, z))], 0.04, 0.035, rings=6)
+    fringe(p, [(-0.36, 0.12), (0.36, 0.12), (-0.24, 0.2), (0.24, 0.2), (-0.11, 0.26), (0.11, 0.26)], 0, 0.075, 0)
+    return finish(p, [face_cut(0.43, 0.29), below(1.46)])
+
+
+def shirt():
+    p = Part('top_shirt')
+    p.up(TORSO, 'top')
+    p.up([(0.4, 0.262, 0.2), (0.405, 0.29, 0.226), (0.45, 0.292, 0.228), (0.455, 0.27, 0.21)], 'top')
+    sleeves(p, 'top', 0.38, 0.016)
+    p.arms([(0.355, 0.07, 0.07), (0.36, 0.096, 0.094), (0.4, 0.096, 0.094), (0.405, 0.06, 0.06)], 'trim')
+    line = [(0.43, 0.23), (0.6, 0.226), (0.75, 0.218), (0.9, 0.204), (1.05, 0.184), (1.14, 0.155)]
+    p.faces([[(-0.032, y, z - 0.02), (-0.032, y, z + 0.004), (0.032, y, z + 0.004), (0.032, y, z - 0.02)] for y, z in line], 'trim')
+    for y, z in ((0.52, 0.236), (0.66, 0.231), (0.8, 0.221), (0.94, 0.205), (1.07, 0.186)):
+        p.ball((0, y, z), (0.017, 0.017, 0.009), 'white', seg=(10, 5))
+    for s in (1, -1):
+        # the two points of the collar
+        p.faces([[(s * 0.012, 1.17, 0.135), (s * 0.13, 1.2, 0.07), (s * 0.15, 1.185, 0.085), (s * 0.02, 1.15, 0.158)], [(s * 0.05, 1.085, 0.188), (s * 0.125, 1.125, 0.155), (s * 0.13, 1.115, 0.166), (s * 0.055, 1.072, 0.202)]], 'trim')
+    p.tube([(math.cos(a) * 0.14, 1.195, math.sin(a) * 0.125) for a in [math.pi / 2 + 0.35 + i / 14 * (TAU - 0.7) for i in range(15)]], 0.027, 'trim', 8)
+    p.box((0.13, 0.93, 0.186), (0.1, 0.1, 0.02), 'trim', 0.008, Matrix.Rotation(0.25, 3, 'Y').to_quaternion())
+    return p.object()
+
+
+def jumper():
+    p = Part('top_jumper')
+    p.up(wider(0.026), 'top')
+    ribs = 40
+    for (y0, y1, r) in ((0.4, 0.475, 0.042),):
+        p.faces([[(q.x * (0.272 + r + (0.008 if k % 2 else 0)), y, q.z * (0.212 + r + (0.008 if k % 2 else 0))) for k in range(ribs) for q in [power((math.cos(k / ribs * TAU), 0, math.sin(k / ribs * TAU)), 2.4)]] for y in (y0, y0 + 0.008, y1 - 0.008, y1)], 'trim')
+    sleeves(p, 'top', 0.66, 0.024)
+    p.arms([(0.64, 0.07, 0.07), (0.65, 0.092, 0.09), (0.7, 0.088, 0.086), (0.71, 0.06, 0.06)], 'trim')
+    p.tube([(math.cos(a / 20 * TAU) * 0.14, 1.205, math.sin(a / 20 * TAU) * 0.128) for a in range(20)], 0.04, 'trim', 8, loop=True)
+    # a row of diamonds between two lines
+    for y in (0.625, 0.825):
+        p.up([(y, 0.28, 0.215), (y + 0.003, 0.311, 0.251), (y + 0.02, 0.31, 0.25), (y + 0.023, 0.28, 0.215)], 'white', 28)
+    for k in range(13):
+        a = math.pi / 2 + k / 13 * TAU
+        q = power((math.cos(a), 0, math.sin(a)), 2.4)
+        t = Vector((0, 0, 1)).rotation_difference(Vector((q.x / 0.29 ** 1.4, 0, q.z / 0.23 ** 1.4)).normalized())
+        p.box((q.x * 0.301, 0.735, q.z * 0.244), (0.062, 0.062, 0.014), 'trim' if k % 2 else 'white', 0.004, t @ Matrix.Rotation(math.pi / 4, 3, 'Z').to_quaternion())
+    return p.object()
+
+
+def football():
+    p = Part('top_football')
+    p.up(TORSO, 'top')
+    sleeves(p, 'top', 0.37, 0.018)
+    p.arms([(0.345, 0.07, 0.07), (0.35, 0.098, 0.096), (0.385, 0.098, 0.096), (0.39, 0.06, 0.06)], 'trim')
+    p.tube([(math.cos(a / 18 * TAU) * 0.136, 1.195 - (0.05 * max(0, math.sin(a / 18 * TAU)) ** 6), math.sin(a / 18 * TAU) * 0.124 + 0.03 * max(0, math.sin(a / 18 * TAU)) ** 6) for a in range(18)], 0.022, 'trim', 7, loop=True)
+    for s in (1, -1):
+        p.tube([(s * 0.283, 0.43, 0), (s * 0.288, 0.6, 0), (s * 0.276, 0.78, 0), (s * 0.262, 0.94, 0)], 0.021, 'trim', 6)
+    # number 7 on the chest and on the back
+    for s, z in ((1, 0.21), (-1, -0.21)):
+        p.tube([(-s * 0.075, 0.95, z * 0.98), (s * 0.075, 0.95, z * 0.98), (s * 0.05, 0.86, z * 1.02), (s * 0.005, 0.72, z * 1.05)], [0.02, 0.022, 0.02, 0.02], 'white', 6)
+    p.up([(0.415, 0.262, 0.2), (0.42, 0.289, 0.224), (0.445, 0.289, 0.224), (0.45, 0.262, 0.2)], 'trim')
+    return p.object()
+
+
+def jeans():
+    p = Part('bottom_jeans')
+    p.up(HIPS, 'bottom')
+    trouser_legs(p, 0.15, 0.004)
+    for s in (1, -1):
+        x = s * (LEG - 0.006)
+        p.up([(0.138, 0.1, 0.104), (0.14, 0.128, 0.132), (0.192, 0.126, 0.13), (0.196, 0.1, 0.104)], 'hem', 14, 2.2, x=x)
+        p.box((s * 0.12, 0.5, -0.205), (0.11, 0.1, 0.02), 'hem', 0.008)
+    # a patch on one knee
+    p.box((LEG, 0.31, 0.118), (0.085, 0.085, 0.016), 'hem', 0.006)
+    return p.object()
+
+
+def leggings():
+    p = Part('bottom_leggings')
+    p.up([(y, rx - 0.012, rz - 0.012) for y, rx, rz in HIPS], 'bottom')
+    for s in (1, -1):
+        x = s * LEG
+        p.up([(0.5, 0.1, 0.105, x, 0), (0.4, 0.1, 0.104, x, 0), (0.3, 0.092, 0.095, x, 0), (0.2, 0.088, 0.09, x, 0), (0.13, 0.086, 0.088, x, 0), (0.128, 0.05, 0.05, x, 0)], 'bottom', 14, 2.1)
+        for i in range(3):
+            p.up([(0.15 + i * 0.035, 0.07, 0.07, x, 0), (0.152 + i * 0.035, 0.093, 0.095, x, 0), (0.163 + i * 0.035, 0.093, 0.095, x, 0), (0.165 + i * 0.035, 0.07, 0.07, x, 0)], 'hem', 14, 2.1)
+    return p.object()
+
+
+def sole(p, x, slot, k=0.0, high=0.05):
+    p.up([(0.002, 0.098 + k, 0.165 + k, x, 0.055), (0.02, 0.108 + k, 0.176 + k, x, 0.055), (high, 0.104 + k, 0.172 + k, x, 0.055), (high + 0.002, 0.06, 0.1, x, 0.05)], slot, 18, 2.6)
+
+
+def boots():
+    p = Part('shoes_boots')
+    for s in (1, -1):
+        x = s * (LEG + 0.008)
+        sole(p, x, 'ink', 0.003)
+        p.up([(0.05, 0.1, 0.168, x, 0.055), (0.09, 0.1, 0.165, x, 0.052), (0.125, 0.096, 0.13, x, 0.026), (0.16, 0.093, 0.102, x, 0.002), (0.24, 0.096, 0.1, x, -0.004), (0.245, 0.06, 0.06, x, -0.004)], 'shoes', 18, 2.4)
+        p.up([(0.215, 0.08, 0.08, x, -0.004), (0.217, 0.106, 0.11, x, -0.004), (0.262, 0.108, 0.112, x, -0.004), (0.264, 0.08, 0.08, x, -0.004)], 'shoesTrim', 18, 2.3)
+        for i in range(3):
+            y, z = 0.125 + i * 0.03, 0.15 - i * 0.032
+            p.tube([(x - 0.045, y, z - 0.004), (x, y + 0.01, z + 0.002), (x + 0.045, y, z - 0.004)], 0.0085, 'white', 6)
+    return p.object()
+
+
+def wellies():
+    p = Part('shoes_wellies')
+    for s in (1, -1):
+        x = s * (LEG + 0.008)
+        sole(p, x, 'shoesTrim', 0.004, 0.036)
+        p.up([(0.036, 0.102, 0.168, x, 0.055), (0.08, 0.104, 0.17, x, 0.052), (0.12, 0.099, 0.135, x, 0.026), (0.155, 0.096, 0.106, x, 0.002), (0.22, 0.1, 0.106, x, -0.004), (0.272, 0.108, 0.113, x, -0.004), (0.274, 0.08, 0.08, x, -0.004)], 'shoes', 18, 2.3)
+        p.tube([(x + math.cos(i / 16 * TAU) * 0.106, 0.272, math.sin(i / 16 * TAU) * 0.111 - 0.004) for i in range(16)], 0.013, 'shoesTrim', 6, loop=True)
+        p.box((x, 0.235, 0.105), (0.06, 0.035, 0.014), 'shoesTrim', 0.005)
+    return p.object()
+
+
+def sandals():
+    p = Part('shoes_sandals')
+    for s in (1, -1):
+        x = s * (LEG + 0.008)
+        sole(p, x, 'brown', 0.0, 0.032)
+        p.up([(0.03, 0.07, 0.13, x, 0.045), (0.05, 0.078, 0.14, x, 0.045), (0.085, 0.072, 0.115, x, 0.025), (0.12, 0.07, 0.08, x, 0.0), (0.16, 0.072, 0.072, x, 0.0)], 'skin', 16, 2.2)
+        for i in range(4):
+            p.ball((x - 0.05 + i * 0.033, 0.052, 0.185 - 0.012 * abs(i - 1.3)), (0.018, 0.02, 0.024), 'skin', seg=(8, 6))
+        for z, h, w in ((0.125, 0.082, 0.086), (0.045, 0.118, 0.082)):
+            p.tube([(x + math.cos(a) * w, 0.03 + math.sin(a) * (h - 0.018), z) for a in [i / 10 * math.pi for i in range(11)]], 0.019, 'shoes', 7)
+        p.tube([(x + math.cos(a) * 0.08, 0.125, math.sin(a) * 0.082) for a in [i / 14 * TAU for i in range(14)]], 0.013, 'shoes', 6, loop=True)
+        p.ball((x + s * 0.082, 0.127, 0.02), (0.012, 0.018, 0.018), 'metal', seg=(8, 5))
+    return p.object()
+
+
+def slippers():
+    p = Part('shoes_slippers')
+    for s in (1, -1):
+        x = s * (LEG + 0.012)
+        sole(p, x, 'white', 0.004, 0.03)
+        p.ball((x, 0.075, 0.075), (0.112, 0.075, 0.155), 'shoes', 2.3, (18, 12))
+        p.tube([(x + math.cos(i / 16 * TAU) * 0.088, 0.13, math.sin(i / 16 * TAU) * 0.092 - 0.012) for i in range(16)], 0.028, 'white', 8, loop=True)
+        for k in (1, -1):
+            q = Matrix.Rotation(-k * 0.35, 3, 'Z').to_quaternion() @ Matrix.Rotation(-0.25, 3, 'X').to_quaternion()
+            p.ball(Vector((x + k * 0.05, 0.185, 0.158)), (0.026, 0.072, 0.017), 'shoes', 2, (10, 8), q)
+            p.ball(Vector((x + k * 0.05, 0.185, 0.158)) + q @ Vector((0, 0, 0.01)), (0.014, 0.052, 0.012), 'shoesTrim', 2, (8, 6), q)
+            p.ball((x + k * 0.042, 0.1, 0.202), (0.012, 0.015, 0.009), 'ink', seg=(8, 6))
+        p.ball((x, 0.078, 0.228), (0.016, 0.012, 0.01), 'tongue', seg=(8, 6))
+    return p.object()
 
 
 # ---- Hats and other things ----
@@ -570,7 +1009,7 @@ def hat_scarf():
 
 def hat_bow():
     p = Part('hat_bow')
-    at = Vector((0.27, 2.0, 0.2))
+    at = Vector((0.31, 2.075, 0.25))
     q = Matrix.Rotation(-0.5, 3, 'Z').to_quaternion() @ Matrix.Rotation(-0.35, 3, 'X').to_quaternion()
     for s in (1, -1):
         p.ball(at + q @ Vector((s * 0.105, 0, 0)), (0.105, 0.085, 0.045), 'hat', 2.6, (14, 8), q @ Matrix.Rotation(s * 0.2, 3, 'Z').to_quaternion())
@@ -628,16 +1067,16 @@ def hat_crown():
     n = 30
     rings = []
     for r, side in ((1, 0), (0.88, 1)):
-        low = [(math.cos(k / n * TAU) * 0.33 * r, 1.99, math.sin(k / n * TAU) * 0.31 * r - 0.01) for k in range(n)]
-        high = [(math.cos(k / n * TAU) * 0.37 * r, 2.16 + 0.12 * abs(math.cos(k / n * math.pi * 6)) ** 1.5, math.sin(k / n * TAU) * 0.35 * r - 0.01) for k in range(n)]
+        low = [(math.cos(k / n * TAU) * 0.33 * r, 2.03, math.sin(k / n * TAU) * 0.31 * r - 0.01) for k in range(n)]
+        high = [(math.cos(k / n * TAU) * 0.37 * r, 2.2 + 0.12 * abs(math.cos(k / n * math.pi * 6)) ** 1.5, math.sin(k / n * TAU) * 0.35 * r - 0.01) for k in range(n)]
         rings += [low, high] if not side else [high, low]
     p.faces(rings + [rings[0]], 'gold', caps=False)
     for k in range(6):
         a = k / 6 * TAU
-        p.ball((math.cos(a) * 0.37, 2.3, math.sin(a) * 0.35 - 0.01), 0.034, 'gold', seg=(10, 6))
+        p.ball((math.cos(a) * 0.37, 2.34, math.sin(a) * 0.35 - 0.01), 0.034, 'gold', seg=(10, 6))
         b = a + TAU / 12
-        p.ball((math.cos(b) * 0.352, 2.085, math.sin(b) * 0.332 - 0.01), 0.036, 'hat', seg=(10, 6))
-    p.tube([(math.cos(k / 24 * TAU) * 0.338, 2.0, math.sin(k / 24 * TAU) * 0.318 - 0.01) for k in range(24)], 0.026, 'gold', 7, loop=True)
+        p.ball((math.cos(b) * 0.352, 2.125, math.sin(b) * 0.332 - 0.01), 0.036, 'hat', seg=(10, 6))
+    p.tube([(math.cos(k / 24 * TAU) * 0.338, 2.04, math.sin(k / 24 * TAU) * 0.318 - 0.01) for k in range(24)], 0.026, 'gold', 7, loop=True)
     return p.object()
 
 
@@ -815,6 +1254,7 @@ NEW = [f() for f in (hat_straw, hat_crown, hat_pirate, hat_headphones, hat_flowe
 
 
 PERSON = [head(), hands(), bare_arms(), bare_legs(), shoes()]
+NEW += moods() + [f() for f in (hair_side, hair_wavy, hair_pigtails, hair_topbun, hair_spiky, hair_afro, shirt, jumper, football, jeans, leggings, boots, wellies, sandals, slippers)]
 REST = [f() for f in (tee, stripes, hoodie, jacket, dress, trousers, shorts, skirt, dungarees, hair_short, hair_messy, hair_bob, hair_long, hair_ponytail, hair_buns, hair_curly, hair_braids, hat_cap, hat_beanie, hat_scarf, hat_bow, freckles, backpack)]
 REST += [glasses('face_glasses', 'frame'), glasses('face_shades', 'frame', 'lens')] + NEW
 
@@ -833,18 +1273,37 @@ RAYS = []
 for i in range(28):
     z = 1 - (i + 0.5) / 28
     RAYS.append(Vector((math.cos(i * 2.39996) * math.sqrt(1 - z * z), math.sin(i * 2.39996) * math.sqrt(1 - z * z), z)))
+
+
+def shade(slot, co):
+    """The iris is dark at the top; the cheeks fade into the skin (0 is the skin)."""
+    at, q, rx, ry = min(FADES[slot], key=lambda f: (f[0] - co).length)
+    d = co - at
+    d = q.inverted() @ Vector((d.x, d.z, -d.y))
+    if slot == 'eye':
+        return 0.42 + 0.58 * min(1, max(0, 0.62 - 0.62 * d.y / ry))
+    r = min(1, math.hypot(d.x / rx, d.y / ry))
+    return 1 - r * r * (3 - 2 * r)
+
+
 find = {o.name: o for o in PERSON + REST}
 torso = find['top_tee']
 for ob in PERSON + REST:
     name = ob.name
     around = [ob, find['head'], torso] if not name.startswith(('top', 'hat', 'back')) else [ob, find['head']]
-    if name in ('legs', 'shoes'):
+    if name == 'legs' or name.startswith('shoes'):
         around = [ob, find['bottom_shorts']]
     bvh = tree(around)
     layer = ob.data.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
-    flat = {i for p in ob.data.polygons if ob.data.materials[p.material_index].name in ('white', 'eye', 'ink', 'blush', 'mouth', 'freckle') and name in ('head', 'face_freckles') for i in p.vertices}
+    slot_of = {i: ob.data.materials[p.material_index].name for p in ob.data.polygons for i in p.vertices}
+    drawn = name == 'head' or name.startswith(('mood', 'face_freckles'))
     for v in ob.data.vertices:
-        if v.index in flat:
+        slot = slot_of.get(v.index, '')
+        if slot in ('eye', 'blush') and drawn:
+            k = shade(slot, v.co)
+            layer.data[v.index].color = (k, k, k, 1)
+            continue
+        if drawn and slot != 'skin':
             layer.data[v.index].color = (1, 1, 1, 1)
             continue
         q = Vector((0, 0, 1)).rotation_difference(v.normal)

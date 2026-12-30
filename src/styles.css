@@ -167,6 +167,7 @@ p {
   place-items: center;
   background: #1587c5;
   overflow: hidden;
+  overflow: clip; /* unlike hidden, this lets the character stay in view while the page scrolls */
 }
 
 /* A picture of the finished island, taken by scripts/start-pictures.mjs. It stays in place while the
@@ -384,6 +385,7 @@ p {
   border-radius: 50%;
   border: var(--line);
   background: var(--avatar-bg);
+  overflow: hidden;
   line-height: 1;
   flex: none;
 }
@@ -586,124 +588,6 @@ p {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.avatar-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 10px;
-}
-
-.avatar-group {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 8px 8px;
-  border: 2px solid rgba(31, 42, 68, 0.25);
-  border-radius: 16px;
-  background: var(--paper-2);
-  color: var(--ink);
-  font: inherit;
-}
-
-.avatar-group.is-open {
-  border: var(--line);
-  background: #fff;
-  box-shadow: var(--lift-sm);
-  transform: translateY(-2px);
-}
-
-.group-art {
-  height: 52px;
-  display: grid;
-  place-items: center;
-}
-
-.group-animals {
-  display: flex;
-  font-size: 2rem;
-  line-height: 1;
-}
-
-/* The three animals huddle together, the middle one in front. */
-.group-animals > span:nth-child(1) {
-  transform: translate(10px, 6px) rotate(-12deg);
-}
-.group-animals > span:nth-child(2) {
-  position: relative;
-  z-index: 1;
-  font-size: 2.5rem;
-}
-.group-animals > span:nth-child(3) {
-  transform: translate(-10px, 6px) rotate(12deg);
-}
-
-.group-logo {
-  display: block;
-  width: 112px;
-  height: auto;
-}
-
-.group-name {
-  font-weight: 800;
-}
-
-.group-count {
-  font-weight: 600;
-  opacity: 0.6;
-}
-
-.group-current {
-  position: absolute;
-  top: -10px;
-  right: -8px;
-  display: flex;
-}
-
-.avatar-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
-  gap: 8px;
-}
-
-.avatar-option {
-  aspect-ratio: 1;
-  max-width: 100%;
-  border: 2px solid rgba(31, 42, 68, 0.25);
-  border-radius: 14px;
-  background: var(--paper-2);
-  font-size: 1.7rem;
-  line-height: 1;
-}
-
-.avatar-option.is-on {
-  border: 2px solid var(--ink);
-  background: var(--avatar-bg);
-  box-shadow: var(--lift-sm);
-  transform: translateY(-2px);
-}
-
-/* Manifest photos fill the whole avatar instead of sitting in it like an emoji. */
-.avatar.is-photo,
-.avatar-option.is-photo {
-  padding: 0;
-  overflow: hidden;
-}
-
-/* Drawn avatars (the canary) sit in the tile at about the size of an emoji. */
-.drawn-avatar {
-  display: block;
-  width: 86%;
-  height: 86%;
-}
-
-.manifest-photo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .color-row {
@@ -3635,7 +3519,6 @@ button.stage-node {
 /* ---------- The explorer's own character ---------- */
 .hero-picture { display: block; width: 100%; height: 100%; object-fit: contain; }
 .hero-picture.is-coming { border-radius: 50%; background: radial-gradient(circle at 50% 42%, #ffffffb0 0 30%, transparent 31%), radial-gradient(circle at 50% 100%, #ffffffb0 0 38%, transparent 39%); }
-.group-me { width: 64px; height: 64px; }
 .wardrobe { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 14px; text-align: left; }
 .wardrobe-mirror { position: relative; min-height: 300px; border-radius: 20px; background: radial-gradient(circle at 50% 40%, #dff4ff, #a9dcf3); overflow: hidden; }
 .hero-stage { position: absolute; inset: 0; touch-action: pan-y; cursor: grab; }
@@ -3656,13 +3539,22 @@ button.stage-node {
 .wardrobe-part .is-body { height: 78px; }
 .wardrobe-part b { font-size: 0.84rem; }
 .wardrobe-part small { font-size: 0.76rem; opacity: 0.75; }
-.wardrobe-check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-.wardrobe-check input { width: 22px; height: 22px; }
+/* The character in the middle: it stays in view while the choices below scroll. */
+.wardrobe.is-big { --stage-high: clamp(230px, 46vh, 430px); display: flex; flex-direction: column; gap: 12px; }
+.is-big .wardrobe-mirror { position: sticky; top: 8px; z-index: 3; min-height: 0; height: var(--stage-high); border: 4px solid var(--paper); background: radial-gradient(circle at 50% 42%, #ffffffe6, #ffffff70 46%, #ffffff00 75%), var(--stage, #a9dcf3); box-shadow: 0 8px 18px #1f2a4426; }
+.is-big .wardrobe-dice { left: auto; right: 12px; bottom: 12px; transform: none; }
+.is-big .wardrobe-tabs { position: sticky; top: calc(var(--stage-high) + 8px); z-index: 2; padding-block: 8px 6px; background: var(--paper); }
+.is-big .wardrobe-lines { max-height: none; overflow: visible; }
+.is-big .wardrobe-parts { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.is-big .wardrobe-part .hero-picture { width: 78px; height: 78px; }
+.is-big .wardrobe-part :is(.is-body, .is-back) { height: 98px; }
 .island-card.is-wardrobe { width: min(760px, calc(100vw - 24px)); max-width: none; }
 @media (max-width: 620px) {
   .wardrobe { grid-template-columns: 1fr; gap: 8px; }
   .wardrobe-mirror { min-height: 0; height: clamp(170px, 30vh, 260px); }
   .wardrobe-lines { max-height: 27vh; }
+  .wardrobe.is-big { --stage-high: clamp(200px, 34vh, 310px); }
+  .is-big .wardrobe-parts { grid-template-columns: repeat(3, 1fr); }
   .wardrobe-dice { left: auto; right: 8px; bottom: 8px; transform: none; }
 }
 .wardrobe-part .hero-picture { margin-bottom: 4px; border-radius: 12px; }

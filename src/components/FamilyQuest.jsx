@@ -55,7 +55,7 @@ export default function FamilyQuest({ cards, won, onWonSeen }) {
         <ul className="family-members">
           {week.members.map((m) => (
             <li key={m.id}>
-              <Avatar avatar={m.avatar} color={m.color} size={34} />
+              <Avatar who={m} size={34} />
               <span className="family-name">{m.name}</span>
               <span className="tabular">{m.xp} XP</span>
             </li>

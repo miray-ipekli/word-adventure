@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 
 // The picture of an explorer's own character (see src/lib/look.js). The 3D code that takes it is only
 // loaded when a picture is not there yet; faces are kept in this browser for the next visit.
-const STORE = 'word-adventure.faces.1' // count up when the characters look different
+const STORE = 'word-adventure.faces.2' // count up when the characters look different
 const KEEP = 12
 const seen = new Map()
 const coming = new Map()
 
 try {
+  localStorage.removeItem('word-adventure.faces.1')
   for (const [k, url] of JSON.parse(localStorage.getItem(STORE) ?? '[]')) seen.set(k, url)
 } catch {
   // no stored pictures: they are taken again

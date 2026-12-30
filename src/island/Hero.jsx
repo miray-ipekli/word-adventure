@@ -17,7 +17,7 @@ export function useHero(look) {
     model.position.set(0, 0, 0)
     const mixer = new THREE.AnimationMixer(model)
     const clip = (move) => mixer.clipAction(people.animations.find((a) => a.name === `${BODY}:${move}`))
-    return { model, mixer, idle: clip('Idle'), steps: clip('Walking_A'), joy: clip('Cheer'), until: 0, glad: 0, walk: 0, mesh: null }
+    return { model, mixer, idle: clip('Idle'), steps: clip('Walking_A'), joy: clip('Cheer'), until: 0, blink: 2, glad: 0, walk: 0, mesh: null }
   }, [people])
   useMemo(() => {
     const old = hero.mesh
@@ -40,6 +40,10 @@ export function useHero(look) {
     hero.steps.setEffectiveWeight(hero.walk * (1 - hero.glad))
     hero.idle.setEffectiveWeight((1 - hero.walk) * (1 - hero.glad))
     hero.mixer.update(dt)
+    // the eyes close for a moment, now and then twice
+    hero.blink -= dt
+    if (hero.blink < -0.17) hero.blink = Math.random() < 0.2 ? 0.12 : 1.8 + Math.random() * 3.4
+    hero.mesh.morphTargetInfluences[0] = hero.blink < 0 ? Math.min(1, Math.sin((-hero.blink / 0.17) * Math.PI) * 1.6) : 0
   })
   return hero
 }

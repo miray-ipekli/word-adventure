@@ -501,7 +501,6 @@ export default function IslandWorld({ guest, plots, open, look, onMist, active, 
       </Suspense>
       {signs && plots.map((p) => <Sign key={p.id} {...p} plot={plotById(p.id)} active={active === p.id} onTap={() => onPlot(p.id)} />)}
       {signs && <Sign plot={HOME} lift={1.9} step={4} icon="🏠" name={guest ?? t('Your home')} active={active === 'home'} onTap={() => onPlot('home')} />}
-      {signs && !hero && !guest && <Sign plot={{ x: 0.6, z: -2.4 }} lift={0.8} step={4} icon="✨" name={t('Create your character')} onTap={onHero} />}
       {signs && <Sign plot={CASTLE} lift={3.3} step={4} icon="🏰" name={t('Castle')} active={active === 'castle'} onTap={() => onPlot('castle')} />}
       {signs &&
         !guest &&

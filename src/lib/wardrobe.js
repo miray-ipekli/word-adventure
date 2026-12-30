@@ -7,7 +7,7 @@ import { bestBox } from './srs.js'
 import { coinsOf, hasFlag, isBuilt, PARTS, stepOf } from './village.js'
 import { TOPICS } from '../data/topics.js'
 
-export const PRICED = { face_hearts: 30, hat_flowers: 40, hat_cat: 50, top_raincoat: 60, back_guitar: 80, back_balloon: 100 }
+export const PRICED = { face_hearts: 30, hat_flowers: 40, shoes_slippers: 45, hat_cat: 50, top_football: 55, top_raincoat: 60, back_guitar: 80, back_balloon: 100 }
 
 // The longest row of days with practice, whenever it was.
 export function bestStreak(profile) {

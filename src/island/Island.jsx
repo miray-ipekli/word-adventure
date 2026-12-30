@@ -32,7 +32,7 @@ import FlatIsland from './FlatIsland.jsx'
 import IslandWorld from './IslandWorld.jsx'
 import Wardrobe from '../components/Wardrobe.jsx'
 import { buyPiece, earned, earnPieces, goalOf, missingParts, nameOf, newPieces, nextGoal, owns, PRICED } from '../lib/wardrobe.js'
-import { isLook, lookOf, randomLook, tabOf, wearing } from '../lib/look.js'
+import { lookOf, tabOf, wearing } from '../lib/look.js'
 import { canPlace, freeSpot } from './placing.js'
 import { plotById } from './terrain.js'
 import { DecorCard, PlaceBar, Shop } from './Shop.jsx'
@@ -665,7 +665,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             stage={guest ? guest.view.pip : stage.id}
             moment={moment}
             paused={paused || active === 'wardrobe'}
-            hero={guest ? guest.view.look : lookOf(profile)}
+            hero={guest ? (guest.view.look ?? lookOf(guest)) : lookOf(profile)}
             heroAt={heroAt}
             onHero={() => !guest && pick('wardrobe')}
             onSlot={setSlot}
@@ -720,7 +720,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
         <>
           <header className="island-top">
             <button type="button" className="island-who" onClick={() => pick('me')} aria-label={t('{name}: your explorer', { name: profile.name })}>
-              <Avatar avatar={profile.avatar} color={profile.color} size={36} />
+              <Avatar who={profile} size={36} />
               <span>{profile.name}</span>
               {['offline', 'gone'].includes(sync) && <span aria-hidden="true">⚠️</span>}
             </button>
@@ -1043,7 +1043,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
             {t('Add or see words')}
           </button>
           <button type="button" className="btn btn-block" onClick={() => pick('wardrobe')}>
-            <span aria-hidden="true">👕</span> {lookOf(profile) ? t('Open the wardrobe') : t('Create your character')}
+            <span aria-hidden="true">👕</span> {t('Open the wardrobe')}
           </button>
         </Card>
       )
@@ -1143,22 +1143,15 @@ function Dock({ profile, wishes, family, flat, ready, open, onLand, onCard, onOp
 function WardrobeCard({ profile, coins, trying, onBuy, onClose, onSave }) {
   const t = useT()
   const [look, setLook] = useState(() => {
-    const now = lookOf(profile) ?? randomLook(Math.random, (part) => owns(profile, part))
+    const now = lookOf(profile)
     return trying ? wearing(now, trying) : now
   })
   const missing = missingParts(profile, look)[0]
   const goal = missing && goalOf(profile, missing)
   const price = missing && PRICED[missing]
-  const [asPicture, setAsPicture] = useState(true)
-  const other = !isLook(profile.avatar)
   return (
     <Card title={`👕 ${t('My character')}`} onClose={onClose} className="is-wardrobe">
       <Wardrobe look={look} onChange={setLook} profile={profile} shop start={trying ? tabOf(trying) : undefined} />
-      {other && (
-        <label className="wardrobe-check">
-          <input type="checkbox" checked={asPicture} onChange={(e) => setAsPicture(e.target.checked)} /> {t('Also use it as my profile picture')}
-        </label>
-      )}
       {goal && (
         <div className="island-growth">
           <span>
@@ -1173,7 +1166,7 @@ function WardrobeCard({ profile, coins, trying, onBuy, onClose, onSave }) {
         </button>
       )}
       {price > coins && <p className="muted">{t.plural(price - coins, '{n} more coin and it is yours.', '{n} more coins and it is yours.')}</p>}
-      {!missing && <button type="button" className="btn btn-primary btn-block" onClick={() => onSave({ look, ...(!other || asPicture ? { avatar: look } : {}) })}>
+      {!missing && <button type="button" className="btn btn-primary btn-block" onClick={() => onSave({ avatar: look })}>
         {t('Save')}
       </button>}
     </Card>
