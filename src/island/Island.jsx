@@ -173,6 +173,7 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
   const [moment, setMoment] = useState({ mood: 'idle', say: null, at: -9999, n: 0 })
   const [ready, setReady] = useState(false)
   const [under, setUnder] = useState(false)
+  const [lost, setLost] = useState([]) // when the picture of the 3D world was lost
   const [splash, setSplash] = useState(0)
   const [slot, setSlot] = useState(null) // where the 3D world lets a game draw its cards or its word
   const [placing, setPlacing] = useState(null) // the decoration in hand: { id, kind, isNew, x, z, turn }
@@ -642,6 +643,16 @@ export default function Island({ profile, update, actions, paused, wish, onWishD
           }}
         >
           <IslandWorld
+            key={`world-${lost.length}`}
+            onLost={() => {
+              // three times within two minutes: this device cannot carry it, the plain island takes over
+              const now = Date.now()
+              setReady(false)
+              if (lost.filter((at) => now - at < 120_000).length < 2) return setLost([...lost, now])
+              setFlat(true)
+              setRun(null)
+              setUnder(false)
+            }}
             {...(guest ? guestMap : map)}
             guest={guest?.name ?? null}
             alwaysDay={profile.light === 'day'}

@@ -226,6 +226,69 @@ const keepNear = (open) => (e) => {
   c.target.y = 0
 }
 
+// Moving the map with a finger or the mouse. The controls connect themselves again whenever `onChange` is another
+// function. With a finger on the screen they then never hear that it was lifted, and the map stays stuck, so the
+// function must stay the same one for as long as the island is there.
+function Controls({ controls, open, calm }) {
+  const lands = useRef(open)
+  lands.current = open
+  const near = useRef((e) => keepNear(lands.current)(e)).current
+  const el = useThree((s) => s.events.connected ?? s.gl.domElement)
+  // A browser can also lose the end of a touch itself (Safari does when the touched thing goes away). When the
+  // next first finger comes down, fingers that are still counted are taken back.
+  useEffect(() => {
+    const down = new Set()
+    const release = el.releasePointerCapture
+    el.releasePointerCapture = (id) => el.hasPointerCapture(id) && release.call(el, id) // it throws for a finger that is gone
+    const press = (e) => {
+      if (e.isPrimary)
+        for (const id of [...down]) {
+          down.delete(id)
+          el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: id, pointerType: e.pointerType }))
+        }
+      down.add(e.pointerId)
+    }
+    const lift = (e) => down.delete(e.pointerId)
+    el.addEventListener('pointerdown', press, true)
+    window.addEventListener('pointerup', lift, true)
+    window.addEventListener('pointercancel', lift, true)
+    return () => {
+      delete el.releasePointerCapture
+      el.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('pointerup', lift, true)
+      window.removeEventListener('pointercancel', lift, true)
+    }
+  }, [el])
+  return <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={calm ? 4.5 : 1} maxDistance={open.length > 1 ? 58 : 46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={near} touches={TOUCHES} />
+}
+const TOUCHES = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }
+
+// A device short of memory (or a phone that was put away) can take the picture away from the page: it freezes.
+// `onLost` then starts the 3D world anew, as soon as somebody looks at it.
+function Watch({ onLost }) {
+  const gl = useThree((s) => s.gl)
+  const lost = useRef(onLost)
+  lost.current = onLost
+  useEffect(() => {
+    const canvas = gl.domElement
+    let timer = 0
+    const again = () => {
+      clearTimeout(timer)
+      if (!document.hidden && gl.getContext().isContextLost()) timer = setTimeout(() => lost.current(), 400)
+    }
+    canvas.addEventListener('webglcontextlost', again)
+    document.addEventListener('visibilitychange', again)
+    window.addEventListener('pageshow', again)
+    return () => {
+      clearTimeout(timer)
+      canvas.removeEventListener('webglcontextlost', again)
+      document.removeEventListener('visibilitychange', again)
+      window.removeEventListener('pageshow', again)
+    }
+  }, [gl])
+  return null
+}
+
 // Frames per second and what is drawn, for the measuring scripts.
 function Meter() {
   const seen = useRef({ n: 0, from: performance.now() })
@@ -307,7 +370,7 @@ const WISHING = { current: { talking: true } }
 // `hero` is the look of the explorer's character (look.js); it stands at the plot `heroAt`, or strolls at home.
 // `moment` is what Pip and the resident react to: { mood, say, at, n }.
 // `guest` is the name of the owner while the island of somebody else is visited; only names of things are left then.
-export default function IslandWorld({ guest, plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, places, week, onWeek, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero }) {
+export default function IslandWorld({ guest, plots, open, look, onMist, active, visit, flags, game, under, scene, stage, moment, places, week, onWeek, onPlot, onGame, onPip, onSlot, paused, ready, onReady, decor, onDecor, hungry, joy, onFeed, wild, cleared, onWild, placing, onSpot, aim, alwaysDay, hero, heroAt, onHero, onLost }) {
   const t = useT()
   const controls = useRef()
   const visited = visit ? [...PLOTS, CASTLE, HOME].find((p) => p.id === visit) : null
@@ -469,7 +532,8 @@ export default function IslandWorld({ guest, plots, open, look, onMist, active, 
             </button>
           </Html>
         ))}
-      <MapControls ref={controls} makeDefault enableDamping dampingFactor={0.08} minDistance={calm ? 4.5 : 1} maxDistance={open.length > 1 ? 58 : 46} minPolarAngle={0.35} maxPolarAngle={1.2} onChange={keepNear(open)} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
+      <Controls controls={controls} open={open} calm={calm} />
+      <Watch onLost={onLost} />
       <Camera controls={controls} visit={visited} game={game} under={under} scene={scene} look={look} wide={open.length > 1} />
       <Meter />
     </Canvas>
